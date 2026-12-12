@@ -1,0 +1,489 @@
+# KẾ HOẠCH CÔNG VIỆC CHI TIẾT THEO NGÀY (DAILY WORK PLAN)
+
+**Dự án:** Hệ thống Đặt bàn và Đặt trước món Nhà hàng (`Restaurant-booking`)  
+**Người thực hiện:** Nguyễn Văn Kiên | **GVHD:** Nguyễn Quảng An  
+**Đặc tả tham chiếu:** [SRS_He_thong_dat_ban_nha_hang_v1_2.docx](../SRS_He_thong_dat_ban_nha_hang_v1_2.docx)  
+**Kế hoạch nguồn:** [Ke_hoach_du_an_dat_ban_nha_hang_theo_SRS_v1_2.xlsx](../Ke_hoach_du_an_dat_ban_nha_hang_theo_SRS_v1_2.xlsx)  
+**Trello Board:** `https://trello.com/b/3eb8Et0n/h%E1%BB%87-th%E1%BB%91ng-%C4%91%E1%BA%B7t-b%C3%A0n-%C4%91%E1%BA%B7t-m%C3%B3n-nh%C3%A0-h%C3%A0ng`  
+**GitHub Repo:** `https://github.com/nguyenvankien20042006/Restaurant-booking`
+
+---
+
+## 1. Quy trình chuẩn khi bạn prompt mỗi ngày
+
+Mỗi khi bạn nhắn:
+> **`"Hoàn thành công việc của ngày DD/MM/YYYY theo docs/DAILY_WORK_PLAN.md, cập nhật Trello và commit chi tiết bằng tiếng Việt lên nhánh ..."`**
+
+Trình tự thực hiện chuẩn:
+1. **Đọc đúng mục ngày `DD/MM/YYYY`** (`Txx`) trong tài liệu này và kiểm tra các điểm `CX` / rủi ro liên quan.
+2. **Triển khai code Backend & Frontend** theo đúng ranh giới module Modular Monolith trong [ARCHITECTURE.md](ARCHITECTURE.md) và hợp đồng SRS v1.2.
+3. **Chạy kiểm thử bắt buộc trước khi commit:**
+   - Backend: `cd backend && ./gradlew.bat --no-daemon test build`
+   - Frontend: `cd frontend && npm test && npm run lint && npm run build`
+4. **Cập nhật tiến độ đồng bộ:**
+   - Đánh dấu `[x]` và trạng thái `Hoàn thành` trong `docs/DAILY_WORK_PLAN.md`.
+   - Tick hoàn thành các mục Checklist, cập nhật ghi chú nếu có, và chuyển thẻ `Txx` sang cột **`Đã xong`** trên Trello.
+5. **Commit chi tiết bằng tiếng Việt & Push lên nhánh:**
+   - Commit code theo chuẩn Conventional Commits tiếng Việt (ví dụ `feat(iam): ...`, `test(booking): ...`), thân commit liệt kê chi tiết các file/chức năng/test đã đạt.
+   - Commit cập nhật tiến độ `docs(plan,trello): cập nhật trạng thái hoàn thành công việc ngày DD/MM/YYYY`.
+
+---
+
+## 2. Tổng quan lộ trình 6 tuần (22 Tasks)
+
+| Mã | Tuần | Ngày mục tiêu | Phân hệ | Tính năng | Ước tính | Trạng thái | Trello Card |
+| :---: | :---: | :---: | --- | :---: | :---: | :---: | --- |
+| `T01` | 1 | 2026-12-08 | Quản lý & Kiến trúc | MVP | 2h | `Đã xong` | https://trello.com/c/jVqEayK5 |
+| `T02` | 1 | 2026-12-09 | Database | MVP | 3h | `Đã xong` | https://trello.com/c/bbft2786 |
+| `T03` | 1 | 2026-12-10 | Infrastructure & Kiến trúc | MVP | 2h | `Kiểm thử` | https://trello.com/c/t4UFhBVa |
+| `T04` | 1 | 2026-12-12 | IAM (Backend) | `F01` | 3h | `Hoàn thành` | https://trello.com/c/bYwenM4n |
+| `T05` | 1 | 2026-12-13 | IAM (Frontend) | `F01` | 2h | `Cần làm` | https://trello.com/c/r2VbaVMM |
+| `T06` | 2 | 2026-12-16 | Menu (Backend) | `F02` | 3h | `Cần làm` | https://trello.com/c/Euyt7XPn |
+| `T07` | 2 | 2026-12-18 | Menu (Frontend) | `F02` | 3h | `Cần làm` | https://trello.com/c/13BXniMG |
+| `T08` | 2 | 2026-12-19 | Floor (Backend) | `F03` | 3h | `Cần làm` | https://trello.com/c/r7BFapD8 |
+| `T09` | 2 | 2026-12-20 | Floor (Frontend) | `F03` | 3h | `Cần làm` | https://trello.com/c/l37wsHKr |
+| `T10` | 3 | 2026-12-23 | Booking - Tìm bàn (Backend) | `F04` | 4h | `Cần làm` | https://trello.com/c/mwbenrB0 |
+| `T11` | 3 | 2026-12-25 | Booking - Tạo/Tra cứu đơn (Backend) | `F04` | 4h | `Cần làm` | https://trello.com/c/H65hj3wN |
+| `T12` | 3 | 2026-12-27 | Booking (Frontend) | `F04` | 4h | `Cần làm` | https://trello.com/c/vTLkH4XN |
+| `T13` | 4 | 2026-12-30 | Pre-order - Đặt/Sửa món (Backend) | `F05` | 4h | `Cần làm` | https://trello.com/c/Ufl3NUcs |
+| `T14` | 4 | 2027-01-02 | Pre-order (Frontend) | `F05` | 4h | `Cần làm` | https://trello.com/c/w6ZwHhrF |
+| `T15` | 4 | 2027-01-03 | QA & Integration Testing | `F04–F05` | 3h | `Cần làm` | https://trello.com/c/uUGaH09b |
+| `T16` | 5 | 2027-01-07 | Operations - Lễ tân (BE & FE) | `F06` | 4h | `Cần làm` | https://trello.com/c/kGe1klcq |
+| `T17` | 5 | 2027-01-09 | Operations & Job - Check-in/Sơ đồ | `F07` | 4h | `Cần làm` | https://trello.com/c/aeWiz3sy |
+| `T18` | 5 | 2027-01-10 | Chatbot AI (Backend) | `F10` | 4h | `Cần làm` | https://trello.com/c/6wE6EbaG |
+| `T19` | 6 | 2027-01-13 | Chatbot AI (Frontend) | `F10` | 2h | `Cần làm` | https://trello.com/c/IgFLni5f |
+| `T20` | 6 | 2027-01-14 | Nghiệm thu, Load Test & Security | Toàn hệ thống | 4h | `Cần làm` | https://trello.com/c/SIrrjmcA |
+| `T21` | 6 | 2027-01-16 | DevOps VPS, OpenAPI & Backup | Hạ tầng | 3h | `Cần làm` | https://trello.com/c/WV6C9GLC |
+| `T22` | 6 | 2027-01-17 | Tài liệu & Video Demo | Bàn giao | 3h | `Cần làm` | https://trello.com/c/wYQ92hmk |
+
+---
+
+## 3. Chi tiết công việc từng ngày
+
+---
+
+### TUẦN 1: Nền tảng Kiến trúc, Database & Tài khoản Phân quyền (`F01`)
+
+#### Ngày 08/12/2026 — `T01`: Soạn SRS v1.2 và khoanh phạm vi MVP
+- **Trạng thái:** `Đã xong` | **Ước tính:** 2h (Thực tế: 2h) | **Trello:** https://trello.com/c/jVqEayK5
+- **Chi tiết công việc:**
+  - [x] Chốt phạm vi MVP (`F01–F06` bắt buộc, `F07/F10` nên có, `F08/F09` để sau).
+  - [x] Hoàn thiện đặc tả `SRS_He_thong_dat_ban_nha_hang_v1_2.docx` theo IEEE 830-1998 & ISO/IEC/IEEE 29148:2018.
+  - [x] Lập 13 điểm cần xác nhận `CX-01..CX-13` và ma trận truy vết Phụ lục A.
+- **Đầu ra:** `SRS_He_thong_dat_ban_nha_hang_v1_2.docx`, `Ke_hoach_du_an_dat_ban_nha_hang_theo_SRS_v1_2.xlsx`.
+
+#### Ngày 09/12/2026 — `T02`: Thiết kế ERD MySQL và quan hệ đơn, món, bàn, tài khoản
+- **Trạng thái:** `Đã xong` | **Ước tính:** 3h (Thực tế: 3h) | **Trello:** https://trello.com/c/bbft2786
+- **Chi tiết công việc:**
+  - [x] Thiết kế ERD MySQL 8.4 (`users`, `areas`, `dining_tables`, `menu_categories`, `menu_items`, `menu_item_allergens`, `reservations`, `reservation_items`, `reservation_logs`, `chat_sessions`, `chat_drafts`).
+  - [x] Viết Flyway migrations nền `V1__create_menu.sql`, `V2__create_booking.sql`.
+  - [x] Chốt chỉ mục chồng lấn khung giờ `(table_id, status, start_time, end_time)`.
+- **Mã SRS:** `DR-01`, `DR-02`, `DR-03` | **Chờ chốt:** `CX-07`, `CX-12`.
+
+#### Ngày 10/12/2026 — `T03`: Dựng khung Spring Boot, React, Docker & kết nối MySQL
+- **Trạng thái:** `Kiểm thử` | **Ước tính:** 2h | **Trello:** https://trello.com/c/t4UFhBVa
+- **Chi tiết công việc:**
+  - [x] Dựng khung Spring Boot 4.2 Modular Monolith (`common`, `health`, `menu`, `booking`, `chat`, `iam`, `floor`, `operations`, `job`) + OpenAPI (`/swagger-ui.html`, `/v3/api-docs`).
+  - [x] Chuẩn hóa Frontend React + Vite (`frontend/src/api`, `types`, `components`, `utils`), pass `npm test`, `npm run lint`, `npm run build`.
+  - [x] Tách Docker/Nginx/Caddy vào `deployments/`, tạo `compose.local.yml`, `compose.prod.yml`, `scripts/backup-db.sh`, cập nhật CI/CD.
+  - [x] Tạo `.env` local, cấu hình `RestaurantProperties` (`CX-01..CX-06`), `GeminiLlmAssistantClient`, `PiiSanitizer`, `LocalMenuDataSeeder` và đẩy lên GitHub `main`.
+  - [ ] Bật Docker Desktop chạy `docker compose -f compose.local.yml up -d --wait` và kiểm thử MySQL 8.4 + Flyway + Swagger UI thực tế.
+- **Mẫu commit khi hoàn tất bước cuối:**
+  `chore(infra): xác nhận chạy thành công MySQL 8.4 local, Flyway migration và OpenAPI Swagger UI`
+
+#### Ngày 12/12/2026 — `T04`: Xây API đăng ký, đăng nhập JWT, hồ sơ và phân quyền tài khoản (`F01`)
+- **Trạng thái:** `Hoàn thành` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/bYwenM4n
+- **Phạm vi kỹ thuật (Backend `iam/`):**
+  - Flyway migration `V3__create_iam_users.sql`: bảng `users` (`id`, `email` unique case-insensitive, `password_hash`, `full_name`, `phone`, `preferred_language`, `role`, `status`, `created_at`, `updated_at`) và bổ sung khóa ngoại `fk_reservation_customer` trên `reservations(customer_id)`.
+  - Thêm `spring-boot-starter-security` và thư viện JWT (`jjwt`) vào `backend/build.gradle`.
+  - Cấu hình `SecurityConfig` & `JwtAuthenticationFilter`: hỗ trợ Bearer JWT (hạn 24 giờ theo `app.security`), chặn token nếu tài khoản đang `LOCKED` (`NFR-S01.2`), bảo vệ `/api/v1/admin/**` (`ADMIN`), `/api/v1/staff/**` (`RECEPTIONIST`/`ADMIN`), `/api/v1/users/me` (đã đăng nhập).
+  - Controller & Service:
+    - `POST /api/v1/auth/register` (ép role `CUSTOMER`, chuẩn hóa email trim/lowercase, chuẩn hóa SĐT `+84`/`0` → `0...`, BCrypt mật khẩu 8–72 byte UTF-8, trả `201` kèm token).
+    - `POST /api/v1/auth/login` (cùng thông báo lỗi chung cho sai email/mật khẩu, rate limit 5 lần sai/5 phút theo IP + email trả `429` kèm `Retry-After`).
+    - `GET /api/v1/auth/me`, `PUT /api/v1/users/me` (`fullName`, `phone`, `preferredLanguage`).
+    - `GET /api/v1/admin/users`, `POST /api/v1/admin/users` (tạo `RECEPTIONIST`), `PATCH /api/v1/admin/users/{id}/status` (`ACTIVE`/`LOCKED`, chặn tự khóa và làm mất `ADMIN` hoạt động cuối cùng).
+- **Checklist & Kiểm chứng:**
+  - [x] Migration `V3__create_iam_users.sql` + khóa ngoại `reservations.customer_id`. Đã thử nâng cấp MySQL 8.4 từ V2 có đơn cũ. V3 giữ ID chủ đơn bằng tài khoản lưu trữ bị khóa và không có mật khẩu đăng nhập.
+  - [x] `POST /auth/register`, `POST /auth/login` (JWT 24h), giới hạn đăng nhập sai 5 lần/5 phút theo cặp IP và email. API giới hạn 120 yêu cầu/phút/IP. Cả hai trả `429` kèm `Retry-After` khi vượt ngưỡng.
+  - [x] `GET /auth/me`, `PUT /users/me`, `/admin/users/**` đầy đủ kiểm tra phân quyền. Khởi tạo quản trị viên đầu tiên bằng thao tác cấp vai trò `ADMIN` cho tài khoản đã được xác minh qua quyền quản trị cơ sở dữ liệu.
+  - [x] Kiểm thử tích hợp `AC-01.1..01.5` và phần IAM của `AC-S.1..S.3`. Backend `gradlew.bat --no-daemon test build` đạt 18/18 bài khi chạy với MySQL 8.4, gồm 8 bài IAM. Frontend `npm test`, `npm run lint` và `npm run build` đều đạt. Đã thử HTTPS qua Caddy với chứng chỉ CA cục bộ và xác nhận `/api/v1/auth/me` trả `401` khi thiếu token.
+- **Commit triển khai:** `f0dc969`.
+- **Trello:** Chờ quyền ghi để đánh dấu bốn mục kiểm chứng và chuyển thẻ sang cột `Đã xong`.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(iam): hoàn thành API đăng ký, đăng nhập JWT, hồ sơ và phân quyền tài khoản ngày 12/12/2026
+
+  - Bổ sung Flyway migration V3 tạo bảng users và khóa ngoại customer_id
+  - Cấu hình Spring Security, JWT 24h và kiểm tra trạng thái tài khoản LOCKED/ACTIVE
+  - Triển khai API đăng ký (chuẩn hóa SĐT +84/0, ép role CUSTOMER), đăng nhập kèm rate limit 5 lần/5 phút
+  - Triển khai API hồ sơ cá nhân (/auth/me, /users/me) và quản trị nhân viên (/admin/users)
+  - Bổ sung integration tests cho AC-01.1..01.5 và AC-S.1..S.3
+  ```
+
+#### Ngày 13/12/2026 — `T05`: Dựng giao diện tài khoản, hồ sơ và quản trị lễ tân (`F01`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 2h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/r2VbaVMM
+- **Phạm vi kỹ thuật (Frontend `frontend/src/`):**
+  - Cài `react-router-dom` (hoặc router gọn nhẹ) và tách layout điều hướng theo vai trò (`CUSTOMER`, `RECEPTIONIST`, `ADMIN`).
+  - Tạo `src/api/authApi.ts`, `src/stores/useAuthStore.ts` (lưu token + thông tin user, tự gắn `Authorization: Bearer ...` trong `httpClient.ts`).
+  - Dựng các trang: `LoginPage`, `RegisterPage`, `ProfilePage` (đổi họ tên, SĐT, ngôn ngữ `vi`/`en`), `AdminUsersPage` (lọc role/status, form tạo `RECEPTIONIST`, nút khóa/mở khóa tài khoản).
+  - Đảm bảo giao diện mặc định tiếng Việt, hỗ trợ 360px (khách) và 1024px+ (admin), có focus keyboard (`NFR-U01.1–01.2`).
+- **Checklist & Kiểm chứng:**
+  - [ ] `authApi.ts`, auth store và route guard theo vai trò.
+  - [ ] Trang Đăng ký, Đăng nhập, Hồ sơ (responsive 360px).
+  - [ ] Trang Quản trị tài khoản cho `ADMIN` (responsive 1024px+).
+  - [ ] Kiểm tra `npm test`, `npm run lint`, `npm run build` và đối chiếu `AC-01.1..01.5`, `AC-IF.1`.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(frontend,iam): hoàn thành giao diện tài khoản, hồ sơ và quản trị lễ tân ngày 13/12/2026
+
+  - Xây dựng authApi, auth store và điều hướng bảo vệ route theo vai trò
+  - Dựng màn hình Đăng nhập, Đăng ký, Hồ sơ cá nhân hỗ trợ mobile 360px
+  - Dựng trang Quản trị tài khoản cho Admin (tạo lễ tân, lọc và khóa/mở khóa)
+  ```
+
+---
+
+### TUẦN 2: Thực đơn (`F02`) & Khu vực / Bàn ăn (`F03`)
+
+#### Ngày 16/12/2026 — `T06`: Xây API danh mục và món, phân quyền giá và tình trạng phục vụ (`F02`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/Euyt7XPn
+- **Phạm vi kỹ thuật (Backend `menu/`):**
+  - Mở rộng public API: `GET /api/v1/menu/categories`, `GET /api/v1/menu/items/{id}`.
+  - Staff API (`RECEPTIONIST`/`ADMIN`): `GET /api/v1/staff/menu/items` (hiển thị cả món ẩn), `PATCH /api/v1/staff/menu/items/{id}/availability` (`AVAILABLE`/`SOLD_OUT`).
+  - Admin API (`ADMIN`): `GET/POST/PUT/DELETE /api/v1/admin/menu/categories` (chặn xóa nếu còn món chưa xóa), `GET/POST/PUT/DELETE /api/v1/admin/menu/items`, `PATCH /api/v1/admin/menu/items/{id}/visibility`.
+  - Xử lý xóa mềm (`deleted_at`) khi món đã từng được tham chiếu bởi `reservation_items` (`BR-02.02`).
+- **Checklist & Kiểm chứng:**
+  - [ ] Public endpoints `/menu/categories`, `/menu/items/{id}`.
+  - [ ] Staff endpoints kiểm tra đúng quyền lễ tân (chặn sửa giá với `403`).
+  - [ ] Admin CRUD danh mục/món, xóa mềm món có lịch sử, tests `AC-02.1..02.4`.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(menu): hoàn thành API danh mục, quản lý thực đơn và phân quyền phục vụ ngày 16/12/2026
+
+  - Bổ sung API công khai danh mục và chi tiết món ăn
+  - Triển khai API nhân viên xem món ẩn và cập nhật trạng thái Còn món/Hết món
+  - Triển khai API quản trị CRUD danh mục/món, xóa mềm món đã có đơn và ràng buộc BR-02.01..02
+  - Bổ sung integration tests cho AC-02.1..02.4
+  ```
+
+#### Ngày 18/12/2026 — `T07`: Dựng trang thực đơn công khai, quản lý món và cập nhật Hết món (`F02`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/13BXniMG
+- **Phạm vi kỹ thuật (Frontend `frontend/src/`):**
+  - Tạo `src/api/menuApi.ts`, trang `MenuPage` (tìm theo tên, lọc danh mục, khoảng giá, món chay, loại trừ chất gây dị ứng, gắn nhãn `Hết món` và vô hiệu hóa nút thêm với `SOLD_OUT`).
+  - Trang nhân viên `StaffMenuAvailabilityPage` bật/tắt `Còn món`/`Hết món`.
+  - Trang quản trị `AdminMenuPage` CRUD danh mục & món, ẩn/hiện, khai báo dị ứng (`allergensDeclared` + danh sách chất).
+- **Checklist & Kiểm chứng:**
+  - [ ] Trang Thực đơn công khai đầy đủ bộ lọc và trạng thái `SOLD_OUT`.
+  - [ ] Trang Lễ tân & Quản trị thực đơn đúng quyền.
+  - [ ] Kiểm tra tải trang 50 món < 2s trên Fast 4G (`AC-P.1`), pass `npm test && npm run lint && npm run build`.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(frontend,menu): hoàn thành trang thực đơn công khai và quản lý món ngày 18/12/2026
+
+  - Xây dựng menuApi và trang Thực đơn công khai hỗ trợ lọc đa tiêu chí và cảnh báo dị ứng
+  - Dựng giao diện Lễ tân cập nhật nhanh Còn món/Hết món và trang Admin CRUD thực đơn
+  - Kiểm thử hiệu năng hiển thị danh sách món (AC-02.1..02.4, AC-P.1)
+  ```
+
+#### Ngày 19/12/2026 — `T08`: Xây API quản lý khu vực, bàn và danh sách bàn theo bộ lọc (`F03`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/r7BFapD8
+- **Phạm vi kỹ thuật (Backend `floor/`):**
+  - Flyway migration `V4__create_floor.sql`: bảng `areas`, `dining_tables` và bổ sung khóa ngoại `fk_reservation_table` trên `reservations(table_id)`.
+  - Public API: `GET /api/v1/areas`, `GET /api/v1/tables` (lọc `areaId`, `minCapacity`, chỉ trả khu vực hoạt động & bàn `ACTIVE` chưa xóa).
+  - Admin API: `GET/POST/PUT/DELETE /api/v1/admin/areas`, `/admin/tables`, `PATCH /admin/tables/{id}/status` (`ACTIVE`/`INACTIVE`).
+  - Ràng buộc `BR-03.01–03`: chuẩn hóa mã bàn uppercase 2–20 ký tự `[A-Z0-9-]`, sức chứa 1–20; chặn xóa khu vực còn bàn; chặn ngừng khu vực nếu bàn chưa ngừng; chặn xóa bàn đang có đơn chưa kết thúc hoặc giảm sức chứa dưới số khách đơn tương lai; khi ngừng dùng bàn (`INACTIVE`), trả danh sách đơn tương lai bị ảnh hưởng (`Cần đổi bàn`).
+- **Checklist & Kiểm chứng:**
+  - [ ] Migration `V4__create_floor.sql` + khóa ngoại `reservations.table_id`.
+  - [ ] Public & Admin CRUD khu vực, bàn ăn đúng `BR-03.01–03`.
+  - [ ] Ngừng bàn trả danh sách đơn tương lai cần đổi bàn, tests `AC-03.1..03.3`.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(floor): hoàn thành API quản lý khu vực, bàn ăn và ràng buộc đơn tương lai ngày 19/12/2026
+
+  - Bổ sung Flyway migration V4 tạo bảng areas, dining_tables và khóa ngoại cho reservations
+  - Triển khai API công khai và quản trị CRUD khu vực, bàn ăn theo BR-03.01..03
+  - Xử lý ngừng dùng bàn trả danh sách đơn bị ảnh hưởng và chặn xung đột sức chứa/xóa bàn
+  - Bổ sung integration tests cho AC-03.1..03.3
+  ```
+
+#### Ngày 20/12/2026 — `T09`: Dựng giao diện quản lý khu vực, bàn và bộ lọc công khai (`F03`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Trung bình | **Trello:** https://trello.com/c/l37wsHKr
+- **Phạm vi kỹ thuật (Frontend `frontend/src/`):**
+  - Tạo `src/api/floorApi.ts`.
+  - Giao diện công khai xem khu vực hoạt động và lọc bàn theo khu vực/sức chứa.
+  - Giao diện Admin quản lý khu vực & bàn ăn, hiển thị hộp thoại cảnh báo các đơn tương lai cần đổi bàn khi chuyển bàn sang `Ngừng sử dụng`.
+- **Checklist & Kiểm chứng:**
+  - [ ] `floorApi.ts` và bộ lọc bàn công khai.
+  - [ ] Trang Quản lý khu vực & bàn cho Admin kèm cảnh báo đơn bị ảnh hưởng.
+  - [ ] Pass `npm test`, `npm run lint`, `npm run build` (`AC-03.1..03.3`, `AC-IF.1`).
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(frontend,floor): hoàn thành giao diện quản lý khu vực, bàn ăn và bộ lọc công khai ngày 20/12/2026
+
+  - Xây dựng floorApi và màn hình tra cứu khu vực/bàn công khai theo sức chứa
+  - Dựng trang Admin CRUD khu vực, bàn ăn và cảnh báo đơn tương lai khi ngừng dùng bàn
+  ```
+
+---
+
+### TUẦN 3: Tìm bàn, Đặt bàn & Đơn của tôi (`F04`)
+
+#### Ngày 23/12/2026 — `T10`: Xây API tìm bàn, kiểm tra khung giờ và gợi ý lựa chọn còn chỗ (`F04`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/mwbenrB0
+- **Phạm vi kỹ thuật (Backend `booking/`):**
+  - `GET /api/v1/availability?date=&time=&partySize=&areaId=` công khai.
+  - Kiểm tra quy tắc thời gian `BR-04.01` từ `RestaurantProperties` (giờ nhà hàng `Asia/Ho_Chi_Minh`, mở 10:00–22:00, bước 30p, lượt 120p, đặt trước ≥ 120p, tối đa hôm nay + 30 ngày).
+  - Lọc bàn thỏa `BR-04.02–03`, nhóm theo khu vực và sắp bàn vừa sức chứa nhất lên đầu.
+  - Khi hết bàn đúng yêu cầu: tìm phương án thay thế (`BR-04.05`): cùng khu vực lệch ±30, ±60, ±90 phút → khu vực khác cùng giờ (ưu tiên ít nhất 2 phương án nếu đủ).
+- **Checklist & Kiểm chứng:**
+  - [ ] `GET /api/v1/availability` đúng biên giờ mở cửa, bước 30p, ngày +30.
+  - [ ] Nhóm theo khu vực, ưu tiên sức chứa nhỏ nhất phù hợp.
+  - [ ] Thuật toán gợi ý phương án thay thế & unit/integration tests `AC-04.1..04.3`, `AC-P.3a`.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(booking): hoàn thành API tìm bàn trống, kiểm tra khung giờ và gợi ý thay thế ngày 23/12/2026
+
+  - Triển khai GET /api/v1/availability áp dụng quy tắc thời gian BR-04.01 theo Asia/Ho_Chi_Minh
+  - Lọc bàn khả dụng, nhóm theo khu vực và ưu tiên sức chứa tối thiểu phù hợp
+  - Bổ sung thuật toán đề xuất phương án thay thế khi hết bàn theo BR-04.05
+  - Bổ sung kiểm thử biên và gợi ý (AC-04.1..04.3)
+  ```
+
+#### Ngày 25/12/2026 — `T11`: Xây API tạo đơn, kiểm tra xung đột, `Idempotency-Key` và tra cứu đơn (`F04`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/H65hj3wN
+- **Phạm vi kỹ thuật (Backend `booking/`):**
+  - Flyway migration `V5__create_booking_logs_and_idempotency.sql`: bảng `reservation_logs` (append-only) & `idempotency_keys` (scope caller + endpoint + key + payload hash + response).
+  - `POST /api/v1/reservations` (`CUSTOMER`): nhận `tableId`, `startTime` (`+07:00`), `partySize`, `contactName`, `contactPhone`, `note`, `items` tùy chọn, `expectedTotal`, header `Idempotency-Key` (UUID v4).
+  - Dùng transaction + Pessimistic lock trên bàn (`dining_tables` row lock) chống Race Condition (`R01`, `NFR-R02`), kiểm tra giới hạn ≤ 3 đơn tương lai/khách và không chồng lấn đơn của cùng khách trên bàn khác (`BR-04.04`), sinh mã `RByyMMdd-XXXXX`, lưu `reservation_items` + log `CREATE`.
+  - `GET /api/v1/reservations/me` (phân trang, lọc `status`) và `GET /api/v1/reservations/{code}` (kiểm tra chủ sở hữu — không thuộc quyền trả `404` theo `NFR-S01.2`).
+- **Checklist & Kiểm chứng:**
+  - [ ] Migration `V5` (`reservation_logs`, `idempotency_keys`).
+  - [ ] `POST /reservations` an toàn đồng thời (50 cặp race condition test `AC-NFR.3`) & `Idempotency-Key` (`AC-04.5`).
+  - [ ] `GET /reservations/me`, `GET /reservations/{code}` đúng phân quyền (`AC-04.4`, `AC-04.6`).
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(booking): hoàn thành API tạo đơn đặt bàn, Idempotency-Key và chống xung đột đồng thời ngày 25/12/2026
+
+  - Bổ sung Flyway migration V5 cho bảng reservation_logs và idempotency_keys
+  - Triển khai POST /reservations với khóa chống đặt trùng bàn, giới hạn 3 đơn tương lai và log CREATE
+  - Hỗ trợ Idempotency-Key UUID v4 chống gửi lặp và phát hiện xung đột payload
+  - Triển khai GET /reservations/me, GET /reservations/{code} và test đồng thời 50 cặp (AC-04.4..04.6, AC-NFR.3)
+  ```
+
+#### Ngày 27/12/2026 — `T12`: Dựng luồng đặt bàn 4 bước và trang Đơn của tôi (`F04`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/vTLkH4XN
+- **Phạm vi kỹ thuật (Frontend `frontend/src/`):**
+  - Tạo `src/api/bookingApi.ts`.
+  - Dựng Wizard đặt bàn tối đa 4 bước (`IF-01`): Bước 1 (Ngày, giờ, số khách, khu vực) → Bước 2 (Chọn bàn / phương án thay thế) → Bước 3 (Chọn món đặt trước tùy chọn hoặc bỏ qua) → Bước 4 (Xác nhận thông tin liên hệ + sinh `Idempotency-Key`), hiển thị mã đơn & trạng thái `Chờ duyệt`.
+  - Dựng trang `MyReservationsPage` (lọc trạng thái, phân trang) & `ReservationDetailPage` (chi tiết giờ, bàn, món, tạm tính, lý do hủy/từ chối).
+- **Checklist & Kiểm chứng:**
+  - [ ] `bookingApi.ts` và Wizard đặt bàn 4 bước chuẩn mobile 360px.
+  - [ ] Trang Đơn của tôi & Chi tiết đơn hiển thị đúng định dạng `dd/MM/yyyy HH:mm` và `VND` (`IF-04`).
+  - [ ] Pass `npm test && npm run lint && npm run build`.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(frontend,booking): hoàn thành luồng đặt bàn 4 bước và trang Đơn của tôi ngày 27/12/2026
+
+  - Xây dựng bookingApi và luồng Wizard đặt bàn tối đa 4 bước hỗ trợ mobile 360px
+  - Hiển thị phương án bàn thay thế khi hết chỗ và quản lý Idempotency-Key khi gửi đơn
+  - Dựng trang Đơn của tôi và Chi tiết đơn hàng đầy đủ trạng thái, món và lý do hủy
+  ```
+
+---
+
+### TUẦN 4: Đặt trước & Sửa món (`F05`) + Kiểm thử Tích hợp (`T15`)
+
+#### Ngày 30/12/2026 — `T13`: Xây API tạo/sửa món đặt trước, đối chiếu giá và tạm tính (`F05`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/Ufl3NUcs
+- **Phạm vi kỹ thuật (Backend `booking/`):**
+  - `PUT /api/v1/reservations/{id}/items` cho chủ đơn khi đơn `PENDING`/`CONFIRMED` và còn ≥ 120 phút trước `startTime`.
+  - Kiểm tra `BR-05.01–04`: gộp dòng trùng `menuItemId`, tối đa 30 món/đơn, số lượng 1–50, ghi chú món ≤ 255 ký tự.
+  - Đối chiếu giá từng dòng `expectedUnitPrice` + `expectedTotal`: nếu có bất kỳ món nào đổi giá (kể cả khi 2 thay đổi bù nhau giữ nguyên tổng) → trả `409 PRICE_CHANGED` kèm chi tiết chênh lệch (`CX-05`).
+  - Snapshot `item_name` & `unit_price` trên dòng còn lại; món đã hết/ẩn đã có trong đơn chỉ cho giữ/giảm/bỏ, chặn thêm mới hoặc tăng số lượng (`BR-05.04`); ghi 1 log `UPDATE_ITEMS`.
+- **Checklist & Kiểm chứng:**
+  - [ ] `PUT /reservations/{id}/items` đầy đủ quy tắc `BR-05.01–04`.
+  - [ ] Trả `409 PRICE_CHANGED` chi tiết từng dòng khi lệch giá.
+  - [ ] Unit/Integration tests đạt ≥ 80% line coverage thành phần tính giá (`NFR-M01.2`, `AC-05.1..05.3`).
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(booking): hoàn thành API sửa món đặt trước, đối chiếu giá từng dòng và tính tạm tính ngày 30/12/2026
+
+  - Triển khai PUT /reservations/{id}/items kiểm tra hạn sửa 120 phút và quy tắc BR-05.01..04
+  - Đối chiếu expectedUnitPrice từng dòng, trả 409 PRICE_CHANGED kèm chênh lệch khi giá thay đổi
+  - Bảo toàn snapshot tên/giá cũ, chặn tăng món hết/ẩn và ghi log UPDATE_ITEMS
+  - Bổ sung unit/integration tests đạt >= 80% coverage cho phần tính giá (AC-05.1..05.3)
+  ```
+
+#### Ngày 02/01/2027 — `T14`: Dựng giỏ món, bước xác nhận lại giá và giao diện sửa món (`F05`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/w6ZwHhrF
+- **Phạm vi kỹ thuật (Frontend `frontend/src/`):**
+  - Xây dựng giỏ món đặt trước trong luồng đặt bàn (thêm/bớt/xóa/ghi chú, giữ trạng thái trong phiên `sessionStorage`, tự tính lại tạm tính).
+  - Giao diện sửa món trên trang Chi tiết đơn (vô hiệu hóa khi quá hạn 120p hoặc đơn kết thúc).
+  - Modal đối chiếu giá khi backend trả `409 PRICE_CHANGED` (hiển thị rõ từng dòng thay đổi ngay cả khi tổng tiền không đổi) để khách xác nhận lại.
+- **Checklist & Kiểm chứng:**
+  - [ ] Giỏ món đặt trước giữ phiên & cập nhật tạm tính tức thời.
+  - [ ] Modal xác nhận lại giá chi tiết từng dòng & UI sửa món.
+  - [ ] Pass `npm test && npm run lint && npm run build` (`AC-05.1..05.3`).
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(frontend,booking): hoàn thành giỏ món đặt trước, giao diện sửa món và xác nhận giá ngày 02/01/2027
+
+  - Hoàn thiện giỏ chọn món đặt trước giữ trạng thái phiên và tính tạm tính VND
+  - Bổ sung màn hình sửa món trên chi tiết đơn theo hạn 120 phút
+  - Xây dựng Modal đối chiếu chênh lệch giá từng dòng khi nhận lỗi 409 PRICE_CHANGED
+  ```
+
+#### Ngày 03/01/2027 — `T15`: Kiểm thử tích hợp đặt bàn, đặt món và rollback giao dịch
+- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Trung bình | **Trello:** https://trello.com/c/uUGaH09b
+- **Phạm vi kỹ thuật (QA & Tests):**
+  - Bổ sung integration test giả lập lỗi ở bước ghi log để chứng minh toàn bộ đơn/món/tổng được rollback (`AC-NFR.2`).
+  - Rà soát và bổ sung test đồng thời 50 cặp (`AC-NFR.3`), idempotency, sửa món tại biên 120/119 phút, các ca `AC-04.1..04.6`, `AC-05.1..05.3`, `AC-DR.1–2`.
+- **Checklist & Kiểm chứng:**
+  - [ ] Test rollback transaction (`AC-NFR.2`).
+  - [ ] Full suite `AC-04`, `AC-05`, `AC-DR.1–2`, `AC-NFR.2–3` pass 100%.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  test(booking): hoàn thành kiểm thử tích hợp đặt bàn, đặt món và rollback giao dịch ngày 03/01/2027
+
+  - Bổ sung kiểm thử rollback transaction khi phát sinh lỗi ghi log (AC-NFR.2)
+  - Hoàn thiện kịch bản kiểm thử đồng thời, idempotency và các mốc biên 120/119 phút
+  ```
+
+---
+
+### TUẦN 5: Vận hành Quầy (`F06`, `F07`) & Chatbot AI (`F10`)
+
+#### Ngày 07/01/2027 — `T16`: Xây trang lễ tân, duyệt, từ chối, đổi bàn và hủy đơn (`F06`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/kGe1klcq
+- **Phạm vi kỹ thuật (`operations/` & `booking/` & Frontend):**
+  - Backend:
+    - `GET /api/v1/staff/reservations` (lọc `date`, `status`, `areaId`, `keyword`, `page`, mặc định ngày hôm nay tăng dần `startTime`, 20 dòng/trang).
+    - `GET /api/v1/staff/reservations/{id}` & `/logs` (kèm cảnh báo món đã hết/ẩn và cờ `Cần đổi bàn`).
+    - `POST /api/v1/staff/reservations/{id}/{action}` cho `confirm`, `reject` (lý do 5–255), `cancel` (lý do 5–255), `change-table` (`tableId` đích hoạt động, đủ chỗ, không chồng lấn, trống khách nếu đang `CHECKED_IN`).
+    - `POST /api/v1/reservations/{id}/cancel` cho chủ đơn tự hủy trước 120 phút.
+  - Frontend: trang `StaffReservationsPage` & chi tiết đơn quầy lễ tân (1024px+).
+- **Checklist & Kiểm chứng:**
+  - [ ] API lễ tân & khách tự hủy tuân thủ ma trận vòng đời SRS §5.3 (`BR-06.01`).
+  - [ ] Giao diện lễ tân lọc/tìm kiếm, duyệt/từ chối/đổi bàn/hủy có modal nhập lý do.
+  - [ ] Tests `AC-06.1..06.4`, `AC-DR.2`.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(operations): hoàn thành phân hệ lễ tân duyệt, từ chối, đổi bàn và hủy đơn ngày 07/01/2027
+
+  - Triển khai API /staff/reservations (lọc, xem log, confirm, reject, cancel, change-table) và khách tự hủy
+  - Áp dụng nghiêm ngặt máy trạng thái SRS §5.3 và ghi nhận nhật ký append-only
+  - Dựng giao diện quầy lễ tân trên Frontend và bổ sung test AC-06.1..06.4
+  ```
+
+#### Ngày 09/01/2027 — `T17`: Xây check-in, hoàn thành, tác vụ quá hạn và sơ đồ bàn (`F07`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Trung bình (Nên có) | **Trello:** https://trello.com/c/aeWiz3sy
+- **Phạm vi kỹ thuật (`operations/`, `job/` & Frontend):**
+  - Backend:
+    - `GET /api/v1/staff/check-in/lookup?q=` (tra theo mã đơn hoặc SĐT chuẩn hóa).
+    - `POST /api/v1/staff/reservations/{id}/check-in` (`CONFIRMED -> CHECKED_IN` trong cửa sổ -30p..+15p) và `/complete` (`CHECKED_IN -> COMPLETED`).
+    - `GET /api/v1/staff/floor-map` (xác định trạng thái bàn theo thứ tự `Ngừng sử dụng` → `Đang phục vụ` → `Đã đặt` → `Trống`, kèm cảnh báo lượt kế tiếp trong 30p).
+    - Hoàn thiện `ReservationExpirationJob`: chuyển `PENDING` quá hạn duyệt (`startTime + 15p`) → `CANCELLED` (`SYSTEM_EXPIRED`) và `CONFIRMED` quá hạn giữ bàn → `NO_SHOW`, idempotent trong vòng 60s (`NFR-R03.1`).
+  - Frontend: trang Check-in & Sơ đồ bàn tự làm mới mỗi 30 giây, hiển thị trạng thái bằng chữ + màu (`NFR-U01.2`).
+- **Checklist & Kiểm chứng:**
+  - [ ] Lookup check-in, check-in/complete, floor-map APIs.
+  - [ ] `ReservationExpirationJob` chạy idempotent và check-in muộn bị chặn ngay.
+  - [ ] UI Sơ đồ bàn làm mới 30s & tests `AC-07.1..07.4`.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(operations,job): hoàn thành check-in, hoàn thành đơn, sơ đồ bàn và tác vụ quá hạn ngày 09/01/2027
+
+  - Triển khai API tra cứu check-in, check-in, complete và sơ đồ bàn theo thứ tự ưu tiên BR-07.01
+  - Hoàn thiện ReservationExpirationJob tự động xử lý quá hạn duyệt và NO_SHOW idempotent
+  - Dựng giao diện Sơ đồ vận hành tự làm mới 30 giây và bổ sung test AC-07.1..07.4
+  ```
+
+#### Ngày 10/01/2027 — `T18`: Nâng cấp chatbot Gemini, tạo nháp và xác nhận đơn an toàn (`F10`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Trung bình (Nên có) | **Trello:** https://trello.com/c/6wE6EbaG
+- **Phạm vi kỹ thuật (`chat/`):**
+  - Lưu trữ `chat_sessions` & `chat_drafts` (ngữ cảnh 30p, nháp hết hạn 10p, tối đa 10 lượt LLM theo `DR-04`).
+  - Kết hợp `GeminiLlmAssistantClient` + `PiiSanitizer` với kiểm chứng dữ liệu thật từ `MenuItemService`, `FloorService` & `AvailabilityService`: chatbot hỏi bổ sung ngày/giờ/số người, tra đơn sắp tới cho khách đã đăng nhập, tạo nháp đặt bàn (không sinh đơn thật cho tới khi khách xác nhận).
+  - `POST /api/v1/chat/drafts/{draftId}/confirm` kèm `Idempotency-Key` (kiểm tra chủ nháp, còn hạn 10p, kiểm tra lại bàn/giá, tạo đơn nguồn `CHATBOT`, trả `410 DRAFT_EXPIRED` nếu đã hết hạn/đã dùng với key khác).
+- **Checklist & Kiểm chứng:**
+  - [ ] Bảng/Store `chat_sessions` & `chat_drafts` + xác nhận nháp `Idempotency-Key`.
+  - [ ] Chặn LLM tự tạo đơn trái quyền (`NFR-S04`), xác thực mọi thẻ đề xuất từ DB.
+  - [ ] Kiểm thử 20 câu Việt–Anh (`AC-10.1..10.5`, `AC-IF.4`, `AC-S.2..S.4`).
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(chat): hoàn thành chatbot Gemini, quản lý nháp đặt bàn và xác nhận đơn an toàn ngày 10/01/2027
+
+  - Lưu trữ phiên hội thoại 30 phút và nháp đặt bàn 10 phút kèm ràng buộc chủ sở hữu
+  - Triển khai POST /chat/drafts/{draftId}/confirm với Idempotency-Key tạo đơn nguồn CHATBOT
+  - Kết nối GeminiLlmAssistantClient qua PiiSanitizer và xác thực mọi dữ liệu món/bàn từ DB
+  - Bổ sung bộ kiểm thử 20 câu Việt-Anh và an toàn LLM (AC-10.1..10.5, AC-IF.4)
+  ```
+
+---
+
+### TUẦN 6: Hoàn thiện Chatbot UI (`F10`), Nghiệm thu & Triển khai Production
+
+#### Ngày 13/01/2027 — `T19`: Hoàn thiện giao diện chat, thẻ nháp, xác nhận và fallback biểu mẫu (`F10`)
+- **Trạng thái:** `Cần làm` | **Ước tính:** 2h | **Ưu tiên:** Trung bình (Nên có) | **Trello:** https://trello.com/c/IgFLni5f
+- **Phạm vi kỹ thuật (Frontend `components/chat/`):**
+  - Nâng cấp `ChatPanel`: hiển thị thẻ bàn trống, thẻ nháp đặt bàn (ngày giờ tuyệt đối, bàn, món, tạm tính, nút `Xác nhận đặt bàn` gọi `/chat/drafts/{draftId}/confirm` kèm `Idempotency-Key`).
+  - Xử lý chuyển sang biểu mẫu đặt bàn thường (điền sẵn ngày/giờ/số khách nếu có) trong ≤ 8s khi LLM gián đoạn (`NFR-P02.2`, `NFR-R03.2`).
+- **Checklist & Kiểm chứng:**
+  - [ ] Thẻ nháp & xác nhận đặt bàn trực tiếp từ widget chat.
+  - [ ] Fallback biểu mẫu đặt bàn khi tắt/lỗi LLM (`AC-10.5`, `AC-IF.1`).
+- **Mẫu commit tiếng Việt:**
+  ```text
+  feat(frontend,chat): hoàn thiện giao diện thẻ nháp đặt bàn và fallback biểu mẫu ngày 13/01/2027
+
+  - Nâng cấp ChatPanel hiển thị thẻ bàn trống, thẻ nháp và nút xác nhận kèm Idempotency-Key
+  - Bổ sung điều hướng dự phòng sang biểu mẫu đặt bàn điền sẵn khi dịch vụ LLM gián đoạn
+  ```
+
+#### Ngày 14/01/2027 — `T20`: Nghiệm thu toàn luồng, đo tải 50CCU, bảo mật và coverage
+- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/SIrrjmcA
+- **Phạm vi kỹ thuật (QA & Performance):**
+  - Viết script seed hiệu năng (100 bàn, 50.000 đơn lịch sử) & kịch bản load test (k6/JMeter) theo SRS §7.2: 50 người dùng đồng thời (1p tăng tải, 5p giữ tải, 0 lỗi `5xx`), đo `p95` từng API (`AC-P.1..P.4`).
+  - Kiểm thử bảo mật (`AC-S.1..S.4`), kiểm thử bàn phím/accessibility (`AC-NFR.5`), và báo cáo JaCoCo coverage ≥ 80% cho chính sách đặt bàn, chuyển trạng thái và tính giá (`AC-NFR.6`).
+- **Checklist & Kiểm chứng:**
+  - [ ] Báo cáo load test 50 CCU (0 lỗi 5xx, đạt ngưỡng p95).
+  - [ ] Báo cáo bảo mật & JaCoCo coverage ≥ 80%.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  test(qa): hoàn thành kiểm thử tải 50 CCU, bảo mật và báo cáo độ phủ >= 80% ngày 14/01/2027
+
+  - Bổ sung kịch bản đo tải theo hồ sơ SRS §7.2 cho 100 bàn và 50.000 đơn lịch sử
+  - Xác minh 0 lỗi 5xx ở 50 người dùng đồng thời, phân quyền 401/403/404 và rate limit 429
+  - Tổng hợp báo cáo độ phủ JaCoCo đạt >= 80% cho các thành phần cốt lõi
+  ```
+
+#### Ngày 16/01/2027 — `T21`: Triển khai VPS HTTPS, hoàn thiện OpenAPI và diễn tập sao lưu/khôi phục
+- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/WV6C9GLC
+- **Phạm vi kỹ thuật (DevOps & Release):**
+  - Cấu hình VPS, Domain DNS, GitHub Secrets/Variables (`DEPLOY_ENABLED=true`), kích hoạt pipeline `ci-cd.yml` deploy stack production (`mysql`, `backend`, `frontend`, `caddy` HTTPS).
+  - Đối chiếu OpenAPI `/v3/api-docs` & `/swagger-ui.html` khớp 100% hợp đồng Bảng 17–19 (`AC-IF.2–4`).
+  - Thiết lập cronjob chạy `scripts/backup-db.sh` hằng ngày & diễn tập khôi phục dữ liệu (`AC-NFR.4`).
+- **Checklist & Kiểm chứng:**
+  - [ ] Deploy production thành công qua HTTPS trên domain thật.
+  - [ ] OpenAPI docs đồng bộ 100% và diễn tập restore DB thành công.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  chore(devops): hoàn thành triển khai production HTTPS, OpenAPI và diễn tập sao lưu DB ngày 16/01/2027
+
+  - Kích hoạt CI/CD triển khai thành công lên VPS qua Caddy HTTPS
+  - Đồng bộ tài liệu OpenAPI theo hợp đồng SRS §4.3-4.4
+  - Thiết lập sao lưu MySQL hằng ngày với backup-db.sh và xác minh quy trình khôi phục
+  ```
+
+#### Ngày 17/01/2027 — `T22`: Hoàn thiện README, hồ sơ nghiệm thu và quay video demo
+- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Trung bình | **Trello:** https://trello.com/c/wYQ92hmk
+- **Phạm vi kỹ thuật (Handover):**
+  - Cập nhật `README.md`, `docs/ARCHITECTURE.md`, tổng hợp báo cáo nghiệm thu `AC-01..AC-NFR`, ảnh chụp màn hình và ghi nhận các điểm `CX` đã chốt/còn mở.
+  - Quay video demo end-to-end các luồng Khách hàng, Lễ tân, Quản lý & Chatbot.
+- **Checklist & Kiểm chứng:**
+  - [ ] Tài liệu bàn giao hoàn chỉnh trong `docs/` và `README.md`.
+  - [ ] Video demo đầy đủ & rà soát lần cuối toàn bộ board Trello.
+- **Mẫu commit tiếng Việt:**
+  ```text
+  docs(handover): hoàn thiện hồ sơ bàn giao, bằng chứng nghiệm thu và hướng dẫn demo ngày 17/01/2027
+
+  - Hoàn thiện README.md, tổng hợp báo cáo kiểm chứng AC và cập nhật danh sách CX
+  - Lưu trữ ảnh chụp màn hình và tài liệu bàn giao dự án đặt bàn nhà hàng
+  ```

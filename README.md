@@ -60,7 +60,7 @@ API dùng `POST /api/v1/chat/messages` với `message` và `sessionId` tùy ch�
 
 Biểu mẫu đặt bàn nhận ngày, giờ và số khách từ hội thoại để khách chỉnh lại. Biểu mẫu hiện giữ dữ liệu ở trình duyệt. Tra bàn, tra đơn cá nhân, tạo nháp và xác nhận đơn qua chat phụ thuộc vào xác thực, dữ liệu bàn và API ghi đơn của các module IAM, FLOOR và BOOK. `CX-10` tiếp tục cần xác nhận nhà cung cấp LLM, dữ liệu được phép gửi và thời hạn lưu. Phiên bản này xử lý tin nhắn tại máy chủ ứng dụng.
 
-Chi tiết kiến trúc hệ thống và lý do thiết kế xem thêm tại [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Chi tiết kiến trúc hệ thống và lý do thiết kế xem thêm tại [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Kế hoạch công việc chi tiết theo từng ngày xem tại [docs/DAILY_WORK_PLAN.md](docs/DAILY_WORK_PLAN.md).
 
 ## Chạy local
 
