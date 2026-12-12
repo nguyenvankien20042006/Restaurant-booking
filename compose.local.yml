@@ -1,0 +1,35 @@
+name: restaurant-booking-local
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: restaurant-local-mysql
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-restaurant_booking}
+      MYSQL_USER: ${MYSQL_USER:-restaurant_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-replace_with_app_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-replace_with_root_password}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_local_data:/var/lib/mysql
+      - ./deployments/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - restaurant-local-net
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP --host=127.0.0.1 --user=\"$$MYSQL_USER\" --database=\"$$MYSQL_DATABASE\" --execute='SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  mysql_local_data:
+    name: restaurant_mysql_local_data
+
+networks:
+  restaurant-local-net:
+    name: restaurant-local-net
+    driver: bridge

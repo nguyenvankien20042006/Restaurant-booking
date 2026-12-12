@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.idea/
+*.iml
+
+# Backend build artifacts
+backend/.gradle/
+backend/build/
+backend/bin/
+
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/

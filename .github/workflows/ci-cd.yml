@@ -1,0 +1,122 @@
+name: CI/CD
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Test and build backend
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon test build
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  deploy:
+    needs: [backend, frontend]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build and push commit-tagged images
+        id: images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image_base="ghcr.io/${GITHUB_REPOSITORY,,}"
+          backend_image="$image_base-backend:$GITHUB_SHA"
+          frontend_image="$image_base-frontend:$GITHUB_SHA"
+          source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --push --metadata-file "$RUNNER_TEMP/backend-image.json" \
+            --label "org.opencontainers.image.source=$source" --tag "$backend_image" \
+            --file deployments/docker/backend.Dockerfile .
+          docker buildx build --push --metadata-file "$RUNNER_TEMP/frontend-image.json" \
+            --label "org.opencontainers.image.source=$source" --tag "$frontend_image" \
+            --file deployments/docker/frontend.Dockerfile .
+
+          backend_digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/backend-image.json")
+          frontend_digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/frontend-image.json")
+          printf 'backend=%s@%s\nfrontend=%s@%s\n' \
+            "$backend_image" "$backend_digest" "$frontend_image" "$frontend_digest" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy over SSH
+        env:
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          BACKEND_IMAGE: ${{ steps.images.outputs.backend }}
+          FRONTEND_IMAGE: ${{ steps.images.outputs.frontend }}
+        run: |
+          set -euo pipefail
+          main_tip=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$main_tip" != "$GITHUB_SHA" ]]; then
+            echo 'A newer commit is on main. Skipping deployment.'
+            exit 0
+          fi
+
+          : "${SSH_PRIVATE_KEY:?Missing SSH_PRIVATE_KEY}" "${SSH_KNOWN_HOSTS:?Missing SSH_KNOWN_HOSTS}"
+          [[ "$DEPLOY_PATH" =~ ^(/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)+$ ]] || { echo 'Set DEPLOY_PATH to an absolute VPS directory'; exit 1; }
+          [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$SSH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_.-]*$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] || { echo 'Set valid SSH_HOST, SSH_USER and SSH_PORT'; exit 1; }
+
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          host_entry="$SSH_HOST"
+          if [[ "$SSH_PORT" != 22 ]]; then host_entry="[$SSH_HOST]:$SSH_PORT"; fi
+          ssh-keygen -F "$host_entry" -f "$ssh_dir/known_hosts" >/dev/null || { echo 'SSH_KNOWN_HOSTS has no entry for the configured host'; exit 1; }
+
+          release_dir="$DEPLOY_PATH/releases/$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tar -cf - compose.prod.yml deployments/caddy/Caddyfile deployments/mysql/init.sql scripts/deploy.sh scripts/backup-db.sh |
+            ssh -p "$SSH_PORT" -l "$SSH_USER" -i "$ssh_dir/key" \
+              -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+              -o UserKnownHostsFile="$ssh_dir/known_hosts" "$SSH_HOST" \
+              "umask 077; mkdir -p '$release_dir' && tar -xf - -C '$release_dir' && bash '$release_dir/scripts/deploy.sh' '$DEPLOY_PATH' '$release_dir' '$BACKEND_IMAGE' '$FRONTEND_IMAGE'"

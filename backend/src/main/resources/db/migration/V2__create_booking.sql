@@ -1,0 +1,51 @@
+CREATE TABLE reservations (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    code VARCHAR(14) NOT NULL,
+    customer_id BIGINT NOT NULL,
+    table_id BIGINT NOT NULL,
+    start_time DATETIME(6) NOT NULL,
+    end_time DATETIME(6) NOT NULL,
+    party_size INT NOT NULL,
+    contact_name VARCHAR(100) NOT NULL,
+    contact_phone VARCHAR(10) NOT NULL,
+    note VARCHAR(500),
+    source VARCHAR(16) NOT NULL,
+    estimated_total DECIMAL(24, 4) NOT NULL DEFAULT 0,
+    status VARCHAR(16) COLLATE utf8mb4_0900_as_cs NOT NULL DEFAULT 'PENDING',
+    cancellation_reason VARCHAR(255),
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    confirmed_at DATETIME(6),
+    checked_in_at DATETIME(6),
+    completed_at DATETIME(6),
+    cancelled_at DATETIME(6),
+    PRIMARY KEY (id),
+    CONSTRAINT uk_reservation_code UNIQUE (code),
+    CONSTRAINT ck_reservation_party_refs CHECK (customer_id > 0 AND table_id > 0),
+    CONSTRAINT ck_reservation_interval CHECK (start_time < end_time),
+    CONSTRAINT ck_reservation_party CHECK (party_size BETWEEN 1 AND 20),
+    CONSTRAINT ck_reservation_total CHECK (estimated_total >= 0),
+    CONSTRAINT ck_reservation_status CHECK (
+        status IN ('PENDING', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED', 'NO_SHOW')
+    ),
+    INDEX ix_reservation_table_interval (table_id, status, start_time, end_time),
+    INDEX ix_reservation_customer_interval (customer_id, status, start_time, end_time)
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE reservation_items (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    reservation_id BIGINT NOT NULL,
+    menu_item_id BIGINT NOT NULL,
+    item_name VARCHAR(255) NOT NULL,
+    unit_price DECIMAL(19, 4) NOT NULL,
+    quantity INT NOT NULL,
+    note VARCHAR(255),
+    line_total DECIMAL(21, 4) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_reservation_menu_item UNIQUE (reservation_id, menu_item_id),
+    CONSTRAINT fk_reservation_item_reservation FOREIGN KEY (reservation_id) REFERENCES reservations (id),
+    CONSTRAINT fk_reservation_item_menu FOREIGN KEY (menu_item_id) REFERENCES menu_items (id),
+    CONSTRAINT ck_reservation_item_price CHECK (unit_price > 0),
+    CONSTRAINT ck_reservation_item_quantity CHECK (quantity BETWEEN 1 AND 50),
+    CONSTRAINT ck_reservation_item_total CHECK (line_total = unit_price * quantity)
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;

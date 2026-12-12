@@ -1,0 +1,93 @@
+.restaurant-chat {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #d2dfd3;
+}
+
+.restaurant-chat h2,
+.restaurant-chat h3 {
+  margin: 0;
+}
+
+.chat-transcript:not(:empty) {
+  display: grid;
+  gap: 0.75rem;
+  max-height: 25rem;
+  margin-block: 1rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.chat-turn {
+  padding: 0.75rem;
+  background: #f2f6f0;
+  border-radius: 0.625rem;
+}
+
+.chat-turn p {
+  margin: 0.5rem 0;
+}
+
+.chat-user-message {
+  font-weight: 600;
+}
+
+.chat-menu-cards {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-menu-cards li {
+  display: grid;
+  gap: 0.25rem;
+  border: 1px solid #d2dfd3;
+  border-radius: 0.5rem;
+  padding: 0.625rem;
+  background: #fff;
+}
+
+.chat-actions,
+.chat-booking-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.restaurant-chat label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.restaurant-chat textarea,
+.restaurant-chat input {
+  box-sizing: border-box;
+  padding: 0.5rem;
+  border: 1px solid #859c8c;
+  border-radius: 0.5rem;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+
+.restaurant-chat textarea {
+  width: 100%;
+  margin: 0.25rem 0 0.625rem;
+  resize: vertical;
+}
+
+.chat-booking-fields input {
+  max-width: 100%;
+}
+
+.chat-booking-fields input[type='number'] {
+  width: 6rem;
+}
+
+.chat-booking-form {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px solid #d2dfd3;
+  border-radius: 0.625rem;
+}

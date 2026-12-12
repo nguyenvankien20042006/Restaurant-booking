@@ -1,0 +1,17 @@
+**
+!backend/gradlew
+!backend/gradle/
+!backend/gradle/**
+!backend/build.gradle
+!backend/settings.gradle
+!backend/src/
+!backend/src/**
+!frontend/index.html
+!frontend/package*.json
+!frontend/tsconfig*.json
+!frontend/vite.config.ts
+!frontend/src/
+!frontend/src/**
+!frontend/public/
+!frontend/public/**
+!deployments/nginx/frontend-spa.conf
