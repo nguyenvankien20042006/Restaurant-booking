@@ -3,7 +3,9 @@
 
 	@api path /api /api/*
 	handle @api {
-		reverse_proxy backend:8080
+		reverse_proxy backend:8080 {
+			header_up -Forwarded
+		}
 	}
 
 	handle {

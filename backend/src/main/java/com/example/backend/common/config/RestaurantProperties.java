@@ -29,7 +29,9 @@ public record RestaurantProperties(
 
     public record SecurityProperties(
             String jwtSecret,
-            int jwtExpirationHours
+            int jwtExpirationHours,
+            String bootstrapAdminEmail,
+            String bootstrapAdminPassword
     ) {}
 
     public record LlmProperties(

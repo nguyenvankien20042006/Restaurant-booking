@@ -30,7 +30,7 @@ public class Reservation {
     @Column(nullable = false, unique = true, length = 14)
     private String code;
 
-    @Column(nullable = false)
+    @Column(name = "customer_id", nullable = false)
     private long customerId;
 
     @Column(nullable = false)

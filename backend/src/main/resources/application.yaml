@@ -15,7 +15,7 @@ spring:
     time-zone: Asia/Ho_Chi_Minh
 
 server:
-  forward-headers-strategy: framework
+  forward-headers-strategy: none
 
 management:
   endpoints:
@@ -47,8 +47,10 @@ app:
     max-active-bookings-per-customer: 3
     draft-expiry-minutes: 10
   security:
-    jwt-secret: ${JWT_SECRET:dev-only-change-in-production-secret-key-min-32-bytes}
+    jwt-secret: ${JWT_SECRET:}
     jwt-expiration-hours: 24
+    bootstrap-admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   llm:
     provider: gemini
     api-key: ${GEMINI_API_KEY:}
