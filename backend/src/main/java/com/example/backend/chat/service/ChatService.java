@@ -25,10 +25,12 @@ public class ChatService {
     private static final ZoneId RESTAURANT_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private final MenuItemService menu;
     private final ChatSessions sessions;
+    private final LlmAssistantClient llmClient;
 
-    public ChatService(MenuItemService menu, ChatSessions sessions) {
+    public ChatService(MenuItemService menu, ChatSessions sessions, LlmAssistantClient llmClient) {
         this.menu = menu;
         this.sessions = sessions;
+        this.llmClient = llmClient;
     }
 
     public ChatMessageResponse reply(String message, UUID sessionId, UUID owner, Instant now) {
@@ -42,9 +44,18 @@ public class ChatService {
             case BOOKING -> bookingForm(session, today);
             case LOOKUP -> response(session, "Tra cứu đơn cần đăng nhập. Tính năng này đang được chuẩn bị.",
                     "Looking up reservations requires signing in. This feature is still being prepared.", true, List.of(), null);
-            case HELP -> response(session, "Bạn muốn xem thực đơn, gợi ý món hay chuẩn bị đặt bàn?",
-                    "Would you like the menu, dish suggestions, or help preparing a reservation?", false, List.of(), null);
+            case HELP -> helpReply(session, message);
         };
+    }
+
+    private ChatMessageResponse helpReply(ChatSessions.Session session, String message) {
+        String lang = session.context().english() ? "en" : "vi";
+        var llmReply = llmClient.generateReply(message, List.of(), lang);
+        if (llmReply.isPresent()) {
+            return new ChatMessageResponse(session.id(), lang, llmReply.get(), false, List.of(), null);
+        }
+        return response(session, "Bạn muốn xem thực đơn, gợi ý món hay chuẩn bị đặt bàn?",
+                "Would you like the menu, dish suggestions, or help preparing a reservation?", false, List.of(), null);
     }
 
     private ChatMessageResponse recommendOrFallback(ChatSessions.Session session) {

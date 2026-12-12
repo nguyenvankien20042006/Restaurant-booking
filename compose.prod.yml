@@ -33,6 +33,9 @@ services:
       DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-restaurant_booking}?connectionTimeZone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true"
       MYSQL_USER: ${MYSQL_USER:?Set MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       JAVA_OPTS: ${JAVA_OPTS:--XX:+UseContainerSupport -Xms64m -Xmx256m -XX:+UseSerialGC -Djava.security.egd=file:/dev/./urandom -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Ho_Chi_Minh}
     depends_on:
       mysql:

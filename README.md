@@ -73,7 +73,7 @@ docker compose -f compose.local.yml up -d --wait
 
 Hoặc dùng MySQL 8.4 cài sẵn trên máy, tạo `.env` tại gốc từ `.env.example`, thay hai mật khẩu mẫu và chuẩn bị database `restaurant_booking`. Dùng giá trị mật khẩu không cần dấu nháy khi chia sẻ `.env` giữa Spring Boot và Docker Compose.
 
-Từ thư mục `backend/`, chạy `./gradlew bootRun` trên Linux/macOS hoặc `./gradlew.bat bootRun` trên PowerShell. Để thử riêng màn hình kết nối khi chưa cài MySQL, thêm `--args="--spring.profiles.active=health"` vào lệnh. Profile `health` chạy HTTP với cấu hình datasource tắt và được dùng trong kiểm thử backend.
+Từ thư mục `backend/`, chạy `./gradlew bootRun --args="--spring.profiles.active=local"` (hoặc `.\gradlew.bat bootRun --args="--spring.profiles.active=local"` trên PowerShell) để tự động nạp dữ liệu thực đơn mẫu khi database trống. Sau khi khởi động, có thể xem tài liệu OpenAPI tại `http://localhost:8080/swagger-ui.html` (và `/v3/api-docs`). Để thử riêng màn hình kết nối khi chưa bật MySQL, thêm `--args="--spring.profiles.active=health"` vào lệnh. Profile `health` chạy HTTP với cấu hình datasource tắt và được dùng trong kiểm thử backend.
 
 Khi khởi động với MySQL, Flyway chạy các file trong `backend/src/main/resources/db/migration/` trước khi Hibernate kiểm tra schema. Khởi tạo trên một database trống do dự án quản lý và cấp tài khoản ứng dụng quyền chạy các migration trong database đó. Nếu đã có bảng được tạo thủ công, đối chiếu schema và lập kế hoạch chuyển dữ liệu trước khi dùng các migration này. Menu của database mới trả `[]` cho tới khi có dữ liệu thật. [Tài liệu migration của Spring Boot](https://docs.spring.io/spring-boot/how-to/data-initialization.html#howto.data-initialization.migration-tool.flyway)
 

@@ -1,0 +1,25 @@
+package com.example.backend.chat.service;
+
+import java.util.regex.Pattern;
+
+/**
+ * Strips contact details and secrets before sending messages to external LLM providers (SRS NFR-S02.2).
+ */
+public final class PiiSanitizer {
+
+    private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+    private static final Pattern PHONE = Pattern.compile("(?<!\\w)(?:\\+?84|0)(?:[\\s.-]?\\d){8,10}(?!\\d)");
+    private static final Pattern SECRET_TOKEN = Pattern.compile("(?i)\\b(?:bearer\\s+[A-Za-z0-9._-]+|AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,})");
+
+    private PiiSanitizer() {}
+
+    public static String sanitize(String input) {
+        if (input == null || input.isBlank()) {
+            return "";
+        }
+        String sanitized = EMAIL.matcher(input).replaceAll("[email]");
+        sanitized = PHONE.matcher(sanitized).replaceAll("[phone]");
+        sanitized = SECRET_TOKEN.matcher(sanitized).replaceAll("[secret]");
+        return sanitized.trim();
+    }
+}

@@ -164,6 +164,16 @@ class CatalogAndBookingTests {
         assertEquals(404, chat("menu", session, owner).statusCode());
     }
 
+    @Test
+    void openApiDocsExposeRestaurantContract() throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/v3/api-docs"))
+                .timeout(Duration.ofSeconds(5))
+                .build();
+        var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Restaurant Booking & Pre-Order API"));
+    }
+
     private HttpResponse<String> chat(String message, String session, String cookie) throws Exception {
         var payload = new org.json.JSONObject();
         payload.put("message", message);

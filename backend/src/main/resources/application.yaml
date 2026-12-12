@@ -25,3 +25,34 @@ management:
   endpoint:
     health:
       show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+# SRS v1.2 business & integration configuration (CX-01..CX-06, CX-10)
+app:
+  booking:
+    opening-time: "10:00"
+    closing-time: "22:00"
+    last-booking-time: "20:00"
+    slot-step-minutes: 30
+    turn-duration-minutes: 120
+    min-lead-time-minutes: 120
+    max-advance-days: 30
+    hold-grace-minutes: 15
+    early-checkin-minutes: 30
+    max-active-bookings-per-customer: 3
+    draft-expiry-minutes: 10
+  security:
+    jwt-secret: ${JWT_SECRET:dev-only-change-in-production-secret-key-min-32-bytes}
+    jwt-expiration-hours: 24
+  llm:
+    provider: gemini
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    api-url: ${GEMINI_API_URL:https://generativelanguage.googleapis.com/v1beta/models}
+    timeout-ms: 5000
+    max-turns: 10
