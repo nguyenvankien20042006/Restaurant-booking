@@ -36,8 +36,8 @@ Trình tự thực hiện chuẩn:
 | `T01` | 1 | 2026-12-08 | Quản lý & Kiến trúc | MVP | 2h | `Đã xong` | https://trello.com/c/jVqEayK5 |
 | `T02` | 1 | 2026-12-09 | Database | MVP | 3h | `Đã xong` | https://trello.com/c/bbft2786 |
 | `T03` | 1 | 2026-12-10 | Infrastructure & Kiến trúc | MVP | 2h | `Kiểm thử` | https://trello.com/c/t4UFhBVa |
-| `T04` | 1 | 2026-12-12 | IAM (Backend) | `F01` | 3h | `Hoàn thành` | https://trello.com/c/bYwenM4n |
-| `T05` | 1 | 2026-12-13 | IAM (Frontend) | `F01` | 2h | `Cần làm` | https://trello.com/c/r2VbaVMM |
+| `T04` | 1 | 2026-12-12 | IAM (Backend) | `F01` | 3h | `Đã xong` | https://trello.com/c/bYwenM4n |
+| `T05` | 1 | 2026-12-13 | IAM (Frontend) | `F01` | 2h | `Đã xong` | https://trello.com/c/r2VbaVMM |
 | `T06` | 2 | 2026-12-16 | Menu (Backend) | `F02` | 3h | `Cần làm` | https://trello.com/c/Euyt7XPn |
 | `T07` | 2 | 2026-12-18 | Menu (Frontend) | `F02` | 3h | `Cần làm` | https://trello.com/c/13BXniMG |
 | `T08` | 2 | 2026-12-19 | Floor (Backend) | `F03` | 3h | `Cần làm` | https://trello.com/c/r7BFapD8 |
@@ -92,7 +92,7 @@ Trình tự thực hiện chuẩn:
   `chore(infra): xác nhận chạy thành công MySQL 8.4 local, Flyway migration và OpenAPI Swagger UI`
 
 #### Ngày 12/12/2026 — `T04`: Xây API đăng ký, đăng nhập JWT, hồ sơ và phân quyền tài khoản (`F01`)
-- **Trạng thái:** `Hoàn thành` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/bYwenM4n
+- **Trạng thái:** `Đã xong` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/bYwenM4n
 - **Phạm vi kỹ thuật (Backend `iam/`):**
   - Flyway migration `V3__create_iam_users.sql`: bảng `users` (`id`, `email` unique case-insensitive, `password_hash`, `full_name`, `phone`, `preferred_language`, `role`, `status`, `created_at`, `updated_at`) và bổ sung khóa ngoại `fk_reservation_customer` trên `reservations(customer_id)`.
   - Thêm `spring-boot-starter-security` và thư viện JWT (`jjwt`) vào `backend/build.gradle`.
@@ -105,10 +105,10 @@ Trình tự thực hiện chuẩn:
 - **Checklist & Kiểm chứng:**
   - [x] Migration `V3__create_iam_users.sql` + khóa ngoại `reservations.customer_id`. Đã thử nâng cấp MySQL 8.4 từ V2 có đơn cũ. V3 giữ ID chủ đơn bằng tài khoản lưu trữ bị khóa và không có mật khẩu đăng nhập.
   - [x] `POST /auth/register`, `POST /auth/login` (JWT 24h), giới hạn đăng nhập sai 5 lần/5 phút theo cặp IP và email. API giới hạn 120 yêu cầu/phút/IP. Cả hai trả `429` kèm `Retry-After` khi vượt ngưỡng.
-  - [x] `GET /auth/me`, `PUT /users/me`, `/admin/users/**` đầy đủ kiểm tra phân quyền. Khởi tạo quản trị viên đầu tiên bằng thao tác cấp vai trò `ADMIN` cho tài khoản đã được xác minh qua quyền quản trị cơ sở dữ liệu.
-  - [x] Kiểm thử tích hợp `AC-01.1..01.5` và phần IAM của `AC-S.1..S.3`. Backend `gradlew.bat --no-daemon test build` đạt 18/18 bài khi chạy với MySQL 8.4, gồm 8 bài IAM. Frontend `npm test`, `npm run lint` và `npm run build` đều đạt. Đã thử HTTPS qua Caddy với chứng chỉ CA cục bộ và xác nhận `/api/v1/auth/me` trả `401` khi thiếu token.
-- **Commit triển khai:** `f0dc969`.
-- **Trello:** Chờ quyền ghi để đánh dấu bốn mục kiểm chứng và chuyển thẻ sang cột `Đã xong`.
+  - [x] `GET /auth/me`, `PUT /users/me`, `/admin/users/**` đầy đủ kiểm tra phân quyền, đồng bộ mã lỗi Bảng 19 (`AUTH_INVALID_CREDENTIALS`, `AUTH_TOKEN_EXPIRED`, `AUTH_TOKEN_INVALID`, `AUTH_REQUIRED`, `ACCOUNT_LOCKED` 403, `ACCESS_DENIED` 403). Bổ sung `BootstrapAdminRunner` (tạo `ADMIN` đầu tiên một lần qua `BOOTSTRAP_ADMIN_EMAIL`/`BOOTSTRAP_ADMIN_PASSWORD` khi chưa có `ADMIN`, hoặc cấp trực tiếp trong DB).
+  - [x] Kiểm thử tích hợp `AC-01.1..01.5`, `AC-S.1..S.3` và `BootstrapAdminTests`. Backend `gradlew.bat --no-daemon test build` đạt (18/19 pass, 1 bài test MySQL skip khi không truyền `IAM_TEST_MYSQL_URL`; bản gốc trước bổ sung đã chạy 18/18 với MySQL 8.4), Frontend `npm test`, `npm run lint`, `npm run build` đều đạt.
+- **Tình trạng triển khai:** Đã hoàn thành mã nguồn `T04` (bao gồm chuẩn hóa mã lỗi Bảng 19 và `BootstrapAdminRunner`).
+- **Trello:** Đã tick đủ 4 mục kiểm chứng, thêm ghi chú đối chiếu và chuyển thẻ sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(iam): hoàn thành API đăng ký, đăng nhập JWT, hồ sơ và phân quyền tài khoản ngày 12/12/2026
@@ -121,17 +121,19 @@ Trình tự thực hiện chuẩn:
   ```
 
 #### Ngày 13/12/2026 — `T05`: Dựng giao diện tài khoản, hồ sơ và quản trị lễ tân (`F01`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 2h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/r2VbaVMM
+- **Trạng thái:** `Đã xong` | **Ước tính:** 2h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/r2VbaVMM
 - **Phạm vi kỹ thuật (Frontend `frontend/src/`):**
   - Cài `react-router-dom` (hoặc router gọn nhẹ) và tách layout điều hướng theo vai trò (`CUSTOMER`, `RECEPTIONIST`, `ADMIN`).
   - Tạo `src/api/authApi.ts`, `src/stores/useAuthStore.ts` (lưu token + thông tin user, tự gắn `Authorization: Bearer ...` trong `httpClient.ts`).
   - Dựng các trang: `LoginPage`, `RegisterPage`, `ProfilePage` (đổi họ tên, SĐT, ngôn ngữ `vi`/`en`), `AdminUsersPage` (lọc role/status, form tạo `RECEPTIONIST`, nút khóa/mở khóa tài khoản).
   - Đảm bảo giao diện mặc định tiếng Việt, hỗ trợ 360px (khách) và 1024px+ (admin), có focus keyboard (`NFR-U01.1–01.2`).
 - **Checklist & Kiểm chứng:**
-  - [ ] `authApi.ts`, auth store và route guard theo vai trò.
-  - [ ] Trang Đăng ký, Đăng nhập, Hồ sơ (responsive 360px).
-  - [ ] Trang Quản trị tài khoản cho `ADMIN` (responsive 1024px+).
-  - [ ] Kiểm tra `npm test`, `npm run lint`, `npm run build` và đối chiếu `AC-01.1..01.5`, `AC-IF.1`.
+  - [x] `authApi.ts`, auth store và route guard cho `CUSTOMER`, `RECEPTIONIST`, `ADMIN`. Lưu JWT theo phiên trình duyệt và xác minh lại hồ sơ khi tải lại trang.
+  - [x] Đăng ký, đăng nhập và cập nhật hồ sơ trên Chrome ở 360px. Xác minh chuẩn hóa số điện thoại, lỗi email trùng, lỗi xác nhận mật khẩu, lưu ngôn ngữ ưu tiên và focus bàn phím.
+  - [x] Quản trị tài khoản trên Chrome ở 1024px. Xác minh lọc vai trò/trạng thái, tạo lễ tân, khóa/mở khóa, từ chối phiên của lễ tân bị khóa và chặn truy cập quản trị sai vai trò.
+  - [x] `npm test` đạt 9/9 bài, `npm run lint` và `npm run build` đều đạt. Backend `test build` đạt 19/19 bài với MySQL 8.4. Đã đối chiếu `AC-01.1..01.5` và các màn hình tài khoản thuộc `AC-IF.1`.
+- **Tình trạng triển khai:** Đã hoàn thành giao diện tài khoản `T05`, kiểm thử frontend/backend và đồng bộ Trello.
+- **Trello:** Đã tick đủ 3 mục kiểm chứng, thêm ghi chú đối chiếu và chuyển thẻ sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(frontend,iam): hoàn thành giao diện tài khoản, hồ sơ và quản trị lễ tân ngày 13/12/2026
