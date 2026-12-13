@@ -1,8 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { getCurrentUser } from './api/authApi'
 import { checkConnection } from './api/healthApi'
 import type { ConnectionStatus } from './types/api'
 import ChatPanel from './components/chat/ChatPanel'
+import AdminUsersPage from './pages/AdminUsersPage'
+import LoginPage from './pages/LoginPage'
+import ProfilePage from './pages/ProfilePage'
+import RegisterPage from './pages/RegisterPage'
+import { endAuthSession, updateAuthUser } from './stores/authSession'
+import { useAuthStore } from './stores/useAuthStore'
+import type { UserRole } from './types/auth'
 import './App.css'
+import './components/account/AccountPages.css'
 
 const messages: Record<ConnectionStatus, string> = {
   checking: 'Đang kiểm tra kết nối…',
@@ -10,7 +20,7 @@ const messages: Record<ConnectionStatus, string> = {
   unavailable: 'Không thể kết nối với máy chủ.',
 }
 
-function App() {
+function HomePage() {
   const [status, setStatus] = useState<ConnectionStatus>('checking')
   const [attempt, setAttempt] = useState(0)
 
@@ -31,8 +41,8 @@ function App() {
   }
 
   return (
-    <main className="status-card">
-      <h1>Đặt bàn nhà hàng</h1>
+    <section className="status-card" aria-labelledby="home-title">
+      <h1 id="home-title">Đặt bàn nhà hàng</h1>
       <p className="connection-status" data-status={status} role="status">
         {messages[status]}
       </p>
@@ -40,7 +50,147 @@ function App() {
         Kiểm tra lại
       </button>
       <ChatPanel />
-    </main>
+    </section>
+  )
+}
+
+function destination(role: UserRole, from: unknown) {
+  if (from === '/profile' || (from === '/admin/users' && role === 'ADMIN')
+    || (from === '/staff' && role !== 'CUSTOMER')) return from
+  if (role === 'ADMIN') return '/admin/users'
+  if (role === 'RECEPTIONIST') return '/staff'
+  return '/profile'
+}
+
+function App() {
+  const { session, user } = useAuthStore()
+  const token = session?.token
+  const [attempt, setAttempt] = useState(0)
+  const [failedToken, setFailedToken] = useState<string>()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const main = useRef<HTMLElement>(null)
+  const lastPath = useRef(location.pathname)
+
+  useEffect(() => {
+    if (lastPath.current !== location.pathname) {
+      main.current?.focus()
+      lastPath.current = location.pathname
+    }
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (!session) return
+    const timer = window.setTimeout(() => endAuthSession(session.token, 'expired'),
+      Math.max(0, session.expiresAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [session])
+
+  useEffect(() => {
+    if (!token || user) return
+    const controller = new AbortController()
+    void getCurrentUser(controller.signal).then(
+      (account) => {
+        if (!controller.signal.aborted) updateAuthUser(token, account)
+      },
+      () => {
+        if (!controller.signal.aborted) setFailedToken(token)
+      },
+    )
+    return () => controller.abort()
+  }, [token, user, attempt])
+
+  function signOut() {
+    endAuthSession()
+    void navigate('/login', { replace: true })
+  }
+
+  function restoreNotice() {
+    if (failedToken !== token) return <p role="status">Đang kiểm tra phiên đăng nhập…</p>
+    return (
+      <section className="account-card account-card--auth">
+        <h1>Chưa thể kiểm tra phiên đăng nhập</h1>
+        <p>Kiểm tra kết nối rồi thử lại.</p>
+        <div className="account-actions">
+          <button className="account-button account-button--primary" type="button" onClick={() => {
+            setFailedToken(undefined)
+            setAttempt((value) => value + 1)
+          }}>Thử lại</button>
+          <button className="account-button" type="button" onClick={signOut}>Đăng xuất</button>
+        </div>
+      </section>
+    )
+  }
+
+  function guestPage(page: React.ReactNode) {
+    if (user) return <Navigate replace to={destination(user.role, location.state?.from)} />
+    return session ? restoreNotice() : page
+  }
+
+  function protectedPage(page: (account: NonNullable<typeof user>, accessToken: string) => React.ReactNode,
+    allowed?: UserRole[]) {
+    if (!session) return <Navigate replace to="/login" state={{ from: location.pathname }} />
+    if (!user) return restoreNotice()
+    if (allowed && !allowed.includes(user.role)) {
+      return (
+        <section className="account-card account-card--auth">
+          <h1>Bạn không có quyền truy cập</h1>
+          <Link to="/profile">Về hồ sơ cá nhân</Link>
+        </section>
+      )
+    }
+    return page(user, session.token)
+  }
+
+  return (
+    <>
+      <a className="skip-link" href="#main-content">Đến nội dung chính</a>
+      <header className="site-header">
+        <div className="site-header-inner">
+          <Link className="site-brand" to="/">Đặt bàn nhà hàng</Link>
+          <nav aria-label="Điều hướng chính" className="site-nav">
+            {user && (
+              <>
+                {user.role !== 'CUSTOMER' && <NavLink to="/staff">Quầy lễ tân</NavLink>}
+                {user.role === 'ADMIN' && <NavLink to="/admin/users">Quản trị</NavLink>}
+                <NavLink to="/profile">Hồ sơ</NavLink>
+                <button type="button" className="account-button" onClick={signOut}>Đăng xuất</button>
+              </>
+            )}
+            {!session && (
+              <>
+                <NavLink to="/login">Đăng nhập</NavLink>
+                <NavLink to="/register">Đăng ký</NavLink>
+              </>
+            )}
+          </nav>
+        </div>
+      </header>
+      <main ref={main} className="site-main" id="main-content" tabIndex={-1}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={guestPage(<LoginPage />)} />
+          <Route path="/register" element={guestPage(<RegisterPage />)} />
+          <Route path="/profile" element={protectedPage((account, accessToken) =>
+            <ProfilePage key={account.id} user={account} token={accessToken} />)} />
+          <Route path="/admin/users" element={protectedPage((account) =>
+            <AdminUsersPage key={account.id} user={account} />, ['ADMIN'])} />
+          <Route path="/staff" element={protectedPage((account) => (
+            <section className="account-card account-card--auth">
+              <h1>Quầy lễ tân</h1>
+              <p>{account.fullName}</p>
+              <Link to="/profile">Xem hồ sơ cá nhân</Link>
+            </section>
+          ), ['RECEPTIONIST', 'ADMIN'])} />
+          <Route path="*" element={
+            <section className="account-card account-card--auth">
+              <h1>Trang không tồn tại</h1>
+              <Link to="/">Về trang chủ</Link>
+            </section>
+          } />
+        </Routes>
+      </main>
+    </>
   )
 }
 

@@ -10,13 +10,11 @@ body {
 }
 
 #root {
-  display: grid;
   min-height: 100svh;
-  box-sizing: border-box;
-  place-items: center;
-  padding: 1rem;
 }
 
-button {
+button,
+input,
+select {
   font: inherit;
 }
