@@ -12,3 +12,8 @@ backend/bin/
 # Frontend build & dependencies
 frontend/node_modules/
 frontend/dist/
+
+# Qodana & Office temporary lock files
+.qodana/
+~$*.xlsx
+~$*.docx

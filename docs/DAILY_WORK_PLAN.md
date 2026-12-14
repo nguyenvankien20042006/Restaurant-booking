@@ -38,7 +38,7 @@ Trình tự thực hiện chuẩn:
 | `T03` | 1 | 2026-12-10 | Infrastructure & Kiến trúc | MVP | 2h | `Kiểm thử` | https://trello.com/c/t4UFhBVa |
 | `T04` | 1 | 2026-12-12 | IAM (Backend) | `F01` | 3h | `Đã xong` | https://trello.com/c/bYwenM4n |
 | `T05` | 1 | 2026-12-13 | IAM (Frontend) | `F01` | 2h | `Đã xong` | https://trello.com/c/r2VbaVMM |
-| `T06` | 2 | 2026-12-16 | Menu (Backend) | `F02` | 3h | `Hoàn thành` | https://trello.com/c/Euyt7XPn |
+| `T06` | 2 | 2026-12-16 | Menu (Backend) | `F02` | 3h | `Đã xong` | https://trello.com/c/Euyt7XPn |
 | `T07` | 2 | 2026-12-18 | Menu (Frontend) | `F02` | 3h | `Cần làm` | https://trello.com/c/13BXniMG |
 | `T08` | 2 | 2026-12-19 | Floor (Backend) | `F03` | 3h | `Cần làm` | https://trello.com/c/r7BFapD8 |
 | `T09` | 2 | 2026-12-20 | Floor (Frontend) | `F03` | 3h | `Cần làm` | https://trello.com/c/l37wsHKr |
@@ -148,7 +148,7 @@ Trình tự thực hiện chuẩn:
 ### TUẦN 2: Thực đơn (`F02`) & Khu vực / Bàn ăn (`F03`)
 
 #### Ngày 16/12/2026 — `T06`: Xây API danh mục và món, phân quyền giá và tình trạng phục vụ (`F02`)
-- **Trạng thái:** `Hoàn thành` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/Euyt7XPn
+- **Trạng thái:** `Đã xong` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/Euyt7XPn
 - **Phạm vi kỹ thuật (Backend `menu/`):**
   - Mở rộng public API: `GET /api/v1/menu/categories`, `GET /api/v1/menu/items/{id}`.
   - Staff API (`RECEPTIONIST`/`ADMIN`): `GET /api/v1/staff/menu/items` (hiển thị cả món ẩn), `PATCH /api/v1/staff/menu/items/{id}/availability` (`AVAILABLE`/`SOLD_OUT`).
@@ -159,7 +159,7 @@ Trình tự thực hiện chuẩn:
   - [x] Lễ tân xem được món ẩn và đổi trạng thái phục vụ. API sửa giá và ẩn/hiện của quản trị trả `403` cho lễ tân.
   - [x] Admin CRUD danh mục/món, chặn xóa danh mục còn món chưa xóa và giữ nguyên dữ liệu món trong đơn khi xóa mềm. Migration `V3.1` cho phép lưu trữ danh mục chỉ còn món đã xóa mềm.
 - **Kiểm chứng:** Backend `test build` đạt với MySQL 8.4, gồm 4 bài kiểm thử tích hợp về phần API Menu của `AC-02.1..02.4`. Frontend đạt 9/9 bài, lint và build. Kiểm thử giao diện thực đơn, tạo đơn từ chối món hết/ẩn và cảnh báo trên chi tiết đơn thuộc các đầu việc `T07`, `T11` và `T16`.
-- **Commit triển khai:** `68dd2cd`.
+- **Tình trạng triển khai:** Đã hoàn thành mã nguồn `T06` (`68dd2cd`) và đồng bộ thẻ Trello sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(menu): hoàn thành API danh mục, quản lý thực đơn và phân quyền phục vụ ngày 16/12/2026
