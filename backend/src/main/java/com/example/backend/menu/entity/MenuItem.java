@@ -78,4 +78,47 @@ public class MenuItem {
     private boolean visible;
 
     private LocalDateTime deletedAt;
+
+    public MenuItem(MenuCategory category) {
+        this.category = category;
+        this.servingSize = 1;
+        this.availability = MenuAvailability.AVAILABLE;
+        this.visible = true;
+    }
+
+    public void updateDetails(MenuCategory category, String nameVi, String nameEn, BigDecimal price,
+                              String imageUrl, int spicyLevel, int servingSize, boolean vegetarian) {
+        this.category = category;
+        this.nameVi = nameVi;
+        this.nameEn = nameEn;
+        this.price = price;
+        this.imageUrl = imageUrl;
+        this.spicyLevel = spicyLevel;
+        this.servingSize = servingSize;
+        this.vegetarian = vegetarian;
+    }
+
+    public void declareAllergens(boolean declared, Set<MenuAllergen> values) {
+        this.allergensDeclared = declared;
+        this.allergens.clear();
+        this.allergens.addAll(values);
+    }
+
+    public void updateAvailability(MenuAvailability availability) {
+        this.availability = availability;
+    }
+
+    public void updateVisibility(boolean visible) {
+        this.visible = visible;
+    }
+
+    public void archive(LocalDateTime deletedAt) {
+        this.deletedAt = deletedAt;
+        this.visible = false;
+    }
+
+    public boolean isOrderable() {
+        return category.isActive() && category.getDeletedAt() == null && visible && deletedAt == null
+                && availability == MenuAvailability.AVAILABLE;
+    }
 }

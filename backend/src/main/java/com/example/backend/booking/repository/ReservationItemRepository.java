@@ -8,4 +8,6 @@ import java.util.List;
 public interface ReservationItemRepository extends JpaRepository<ReservationItem, Long> {
 
     List<ReservationItem> findAllByReservationId(long reservationId);
+
+    boolean existsByMenuItemId(long menuItemId);
 }

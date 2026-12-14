@@ -10,6 +10,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "menu_categories")
 @Getter
@@ -31,4 +33,22 @@ public class MenuCategory {
 
     @Column(nullable = false)
     private boolean active;
+
+    private LocalDateTime deletedAt;
+
+    public MenuCategory(String name, String description, int sortOrder, boolean active) {
+        update(name, description, sortOrder, active);
+    }
+
+    public void update(String name, String description, int sortOrder, boolean active) {
+        this.name = name;
+        this.description = description;
+        this.sortOrder = sortOrder;
+        this.active = active;
+    }
+
+    public void archive(LocalDateTime deletedAt) {
+        this.deletedAt = deletedAt;
+        this.active = false;
+    }
 }

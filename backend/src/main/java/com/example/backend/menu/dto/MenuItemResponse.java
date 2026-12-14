@@ -16,7 +16,9 @@ public record MenuItemResponse(
         int spicyLevel,
         int servingSize,
         boolean vegetarian,
+        boolean allergensDeclared,
         List<MenuAllergen> allergens,
         MenuAvailability availability,
+        boolean visible,
         boolean orderable
 ) {}

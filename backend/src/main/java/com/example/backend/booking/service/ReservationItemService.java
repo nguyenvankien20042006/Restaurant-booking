@@ -23,4 +23,8 @@ public class ReservationItemService {
                 .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
+
+    public boolean referencesMenuItem(long menuItemId) {
+        return repository.existsByMenuItemId(menuItemId);
+    }
 }
