@@ -45,7 +45,20 @@ export type MenuItem = {
   spicyLevel: number
   servingSize: number
   vegetarian: boolean
-  availability: 'AVAILABLE' | 'SOLD_OUT'
+  allergensDeclared: boolean
+  availability: MenuAvailability
+  visible: boolean
   orderable: boolean
-  allergens: string[] | null
+  allergens: MenuAllergen[] | null
+}
+
+export type MenuAvailability = 'AVAILABLE' | 'SOLD_OUT'
+export type MenuAllergen = 'GLUTEN' | 'PEANUT' | 'TREE_NUT' | 'SHELLFISH' | 'FISH' | 'EGG' | 'MILK' | 'SOY' | 'SESAME'
+
+export type MenuCategory = {
+  id: number
+  name: string
+  description: string | null
+  sortOrder: number
+  active: boolean
 }

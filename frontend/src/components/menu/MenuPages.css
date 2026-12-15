@@ -1,0 +1,147 @@
+.menu-page > h1 {
+  margin: 0 0 1.25rem;
+  color: var(--account-dark);
+  font-size: clamp(1.7rem, 4vw, 2.35rem);
+  line-height: 1.15;
+}
+
+.menu-filter-fields,
+.menu-editor-fields,
+.menu-grid {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.menu-allergens,
+.menu-editor-fields {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.menu-allergens {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--account-line);
+  border-radius: 0.45rem;
+}
+
+.menu-allergens legend {
+  font-size: 0.925rem;
+  font-weight: 650;
+}
+
+.menu-checks,
+.menu-section-heading,
+.menu-results-summary,
+.menu-dish-heading,
+.menu-dish-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.menu-checks label,
+.menu-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 2rem;
+}
+
+.menu-checks input,
+.menu-check input {
+  accent-color: var(--account-green);
+}
+
+.menu-results {
+  margin-block-start: 1rem;
+}
+
+.menu-results-summary,
+.menu-section-heading,
+.menu-dish-heading,
+.menu-dish-footer {
+  justify-content: space-between;
+}
+
+.menu-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.menu-dish {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.menu-dish :is(h2, p),
+.menu-section-heading h2,
+.menu-editor h3 {
+  margin: 0;
+}
+
+.menu-dish p {
+  font-size: 0.9rem;
+}
+
+.menu-dish img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 5 / 3;
+  object-fit: cover;
+  border-radius: 0.55rem;
+}
+
+.menu-dish-footer {
+  margin-block-start: auto;
+}
+
+.menu-availability[data-status='SOLD_OUT'] {
+  background: #fff0ec;
+  color: #902f20;
+}
+
+.menu-management {
+  display: grid;
+  gap: 1rem;
+}
+
+.menu-section-heading,
+.menu-editor {
+  margin-block-end: 1rem;
+}
+
+.menu-editor {
+  padding: 1rem;
+  border: 1px solid var(--account-line);
+  border-radius: 0.5rem;
+}
+
+.menu-editor-fields {
+  padding: 0;
+  border: 0;
+}
+
+.menu-field-wide {
+  grid-column: 1 / -1;
+}
+
+.menu-editor textarea {
+  border: 1px solid #8ba397;
+  border-radius: 0.45rem;
+  padding: 0.5rem 0.7rem;
+  font: inherit;
+  resize: vertical;
+}
+
+.menu-editor textarea:focus-visible {
+  outline: 3px solid #316d50;
+  outline-offset: 3px;
+}
