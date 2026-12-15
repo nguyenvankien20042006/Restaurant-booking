@@ -39,7 +39,7 @@ Trình tự thực hiện chuẩn:
 | `T04` | 1 | 2026-12-12 | IAM (Backend) | `F01` | 3h | `Đã xong` | https://trello.com/c/bYwenM4n |
 | `T05` | 1 | 2026-12-13 | IAM (Frontend) | `F01` | 2h | `Đã xong` | https://trello.com/c/r2VbaVMM |
 | `T06` | 2 | 2026-12-16 | Menu (Backend) | `F02` | 3h | `Đã xong` | https://trello.com/c/Euyt7XPn |
-| `T07` | 2 | 2026-12-18 | Menu (Frontend) | `F02` | 3h | `Cần làm` | https://trello.com/c/13BXniMG |
+| `T07` | 2 | 2026-12-18 | Menu (Frontend) | `F02` | 3h | `Đã xong` | https://trello.com/c/13BXniMG |
 | `T08` | 2 | 2026-12-19 | Floor (Backend) | `F03` | 3h | `Cần làm` | https://trello.com/c/r7BFapD8 |
 | `T09` | 2 | 2026-12-20 | Floor (Frontend) | `F03` | 3h | `Cần làm` | https://trello.com/c/l37wsHKr |
 | `T10` | 3 | 2026-12-23 | Booking - Tìm bàn (Backend) | `F04` | 4h | `Cần làm` | https://trello.com/c/mwbenrB0 |
@@ -171,15 +171,17 @@ Trình tự thực hiện chuẩn:
   ```
 
 #### Ngày 18/12/2026 — `T07`: Dựng trang thực đơn công khai, quản lý món và cập nhật Hết món (`F02`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/13BXniMG
+- **Trạng thái:** `Đã xong` ngày 15/12/2026 | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/13BXniMG
 - **Phạm vi kỹ thuật (Frontend `frontend/src/`):**
   - Tạo `src/api/menuApi.ts`, trang `MenuPage` (tìm theo tên, lọc danh mục, khoảng giá, món chay, loại trừ chất gây dị ứng, gắn nhãn `Hết món` và vô hiệu hóa nút thêm với `SOLD_OUT`).
   - Trang nhân viên `StaffMenuAvailabilityPage` bật/tắt `Còn món`/`Hết món`.
   - Trang quản trị `AdminMenuPage` CRUD danh mục & món, ẩn/hiện, khai báo dị ứng (`allergensDeclared` + danh sách chất).
 - **Checklist & Kiểm chứng:**
-  - [ ] Trang Thực đơn công khai đầy đủ bộ lọc và trạng thái `SOLD_OUT`.
-  - [ ] Trang Lễ tân & Quản trị thực đơn đúng quyền.
-  - [ ] Kiểm tra tải trang 50 món < 2s trên Fast 4G (`AC-P.1`), pass `npm test && npm run lint && npm run build`.
+  - [x] Chrome ở chiều rộng 360 px kiểm tra bộ lọc kết hợp, nhãn `Hết món` và nút thêm bị vô hiệu hóa với `SOLD_OUT`.
+  - [x] Chrome kiểm tra phân quyền khách, lễ tân và quản trị, đổi `Còn món`/`Hết món`, CRUD danh mục/món, ẩn/hiện, lưu khai báo dị ứng và báo lỗi khi danh mục còn món.
+  - [x] `AC-P.1` trên môi trường local với MySQL 8.4, bản build frontend, Chrome ở 1280 × 900, cache tắt, Fast 4G và 50 ảnh JPEG 400 × 240 px (trung bình 16,6 kB). Ba lượt đo từ lúc điều hướng đến khi hiển thị đủ ảnh và thông tin đạt 1,797 giây, 1,746 giây và 1,746 giây. Đo riêng 100 lượt gọi API local, p95 đạt 19,24 ms.
+- **Kiểm chứng tự động:** Backend `gradlew.bat --no-daemon --rerun-tasks test build` đạt 23/23 bài với MySQL 8.4. Frontend đạt 12/12 bài, lint và build.
+- **Trello:** Chờ đồng bộ checklist và chuyển thẻ sang `Đã xong` bằng tài khoản có quyền sửa thẻ.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(frontend,menu): hoàn thành trang thực đơn công khai và quản lý món ngày 18/12/2026
