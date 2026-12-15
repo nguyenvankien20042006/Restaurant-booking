@@ -5,8 +5,9 @@ import {
   listMenuItems, listStaffMenuItems, saveMenuCategory, saveMenuItem, updateMenuAvailability,
   updateMenuVisibility,
 } from '../src/api/menuApi.ts'
+import { ApiRequestError } from '../src/api/httpClient.ts'
 import { endAuthSession, startAuthSession } from '../src/stores/authSession.ts'
-import { canSelectMenuItem } from '../src/utils/menu.ts'
+import { canSelectMenuItem, menuError } from '../src/utils/menu.ts'
 
 const category = { name: 'Món chính', description: null, sortOrder: 1, active: true }
 const item = {
@@ -89,4 +90,12 @@ test('only visible, available and orderable dishes can be selected', () => {
   assert.equal(canSelectMenuItem({ ...available, availability: 'SOLD_OUT' }), false)
   assert.equal(canSelectMenuItem({ ...available, orderable: false }), false)
   assert.equal(canSelectMenuItem({ ...available, visible: false }), false)
+})
+
+test('maps backend menu error codes to Vietnamese guidance', () => {
+  assert.match(menuError(new ApiRequestError(409, 'MENU_CATEGORY_NOT_EMPTY', ''), 'fallback'), /Danh mục còn món/)
+  assert.match(menuError(new ApiRequestError(409, 'MENU_CATEGORY_NAME_EXISTS', ''), 'fallback'), /Tên danh mục/)
+  assert.match(menuError(new ApiRequestError(409, 'MENU_ITEM_NAME_EXISTS', ''), 'fallback'), /Tên món tiếng Việt/)
+  assert.match(menuError(new ApiRequestError(403, 'ACCESS_DENIED', ''), 'fallback'), /không có quyền/)
+  assert.equal(menuError(new Error('network'), 'fallback'), 'fallback')
 })

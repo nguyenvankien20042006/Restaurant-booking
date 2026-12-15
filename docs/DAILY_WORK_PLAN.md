@@ -181,7 +181,7 @@ Trình tự thực hiện chuẩn:
   - [x] Chrome kiểm tra phân quyền khách, lễ tân và quản trị, đổi `Còn món`/`Hết món`, CRUD danh mục/món, ẩn/hiện, lưu khai báo dị ứng và báo lỗi khi danh mục còn món.
   - [x] `AC-P.1` trên môi trường local với MySQL 8.4, bản build frontend, Chrome ở 1280 × 900, cache tắt, Fast 4G và 50 ảnh JPEG 400 × 240 px (trung bình 16,6 kB). Ba lượt đo từ lúc điều hướng đến khi hiển thị đủ ảnh và thông tin đạt 1,797 giây, 1,746 giây và 1,746 giây. Đo riêng 100 lượt gọi API local, p95 đạt 19,24 ms.
 - **Kiểm chứng tự động:** Backend `gradlew.bat --no-daemon --rerun-tasks test build` đạt 23/23 bài với MySQL 8.4. Frontend đạt 12/12 bài, lint và build.
-- **Trello:** Chờ đồng bộ checklist và chuyển thẻ sang `Đã xong` bằng tài khoản có quyền sửa thẻ.
+- **Trello:** Đã tick đủ 3 mục kiểm chứng, thêm ghi chú đối chiếu và chuyển thẻ sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(frontend,menu): hoàn thành trang thực đơn công khai và quản lý món ngày 18/12/2026

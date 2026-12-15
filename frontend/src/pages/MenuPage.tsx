@@ -120,6 +120,7 @@ export default function MenuPage() {
                     </div>
                     {item.nameEn && <p lang="en" className="account-muted">{item.nameEn}</p>}
                     <p>{[categoryNames.get(item.categoryId), item.vegetarian && 'Món chay',
+                      item.spicyLevel > 0 && `Độ cay ${item.spicyLevel}/3`,
                       `Khẩu phần ${item.servingSize} người`].filter(Boolean).join(' · ')}</p>
                     <p className="account-muted">{item.allergens === null ? 'Chưa khai báo dị ứng.'
                       : item.allergens.length === 0 ? 'Đã khai báo, không có chất gây dị ứng trong danh sách.'
