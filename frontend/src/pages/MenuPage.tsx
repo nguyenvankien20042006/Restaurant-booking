@@ -126,7 +126,7 @@ export default function MenuPage() {
                       : item.allergens.length === 0 ? 'Đã khai báo, không có chất gây dị ứng trong danh sách.'
                         : `Dị ứng: ${item.allergens.map((code) => allergenLabels[code]).join(', ')}`}</p>
                     <div className="menu-dish-footer">
-                      <strong>{formatVnd(item.price)}</strong>
+                      <strong>{formatVnd(item.priceExact ?? item.price)}</strong>
                       <button className="account-button" type="button" disabled={!canSelectMenuItem(item)}
                         aria-label={`${isSelected ? 'Bỏ chọn' : 'Thêm'} ${item.nameVi}`}
                         onClick={() => setSelected((previous) => previous.includes(item.id)

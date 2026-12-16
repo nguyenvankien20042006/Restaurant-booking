@@ -10,12 +10,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -64,11 +69,42 @@ public class GlobalExceptionHandler {
                 .body(ApiErrorResponse.of(400, "VALIDATION_ERROR", "Invalid " + ex.getName(), null, currentTraceId()));
     }
 
-    @ExceptionHandler(MissingServletRequestParameterException.class)
-    public ResponseEntity<ApiErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
+    @ExceptionHandler(ServletRequestBindingException.class)
+    public ResponseEntity<ApiErrorResponse> handleRequestBinding(ServletRequestBindingException ex) {
+        String message = ex instanceof MissingServletRequestParameterException missing
+                ? "Missing " + missing.getParameterName()
+                : "Missing or invalid request parameter or header";
         return ResponseEntity.badRequest()
                 .cacheControl(CacheControl.noStore())
-                .body(ApiErrorResponse.of(400, "VALIDATION_ERROR", "Missing " + ex.getParameterName(), null, currentTraceId()));
+                .body(ApiErrorResponse.of(400, "VALIDATION_ERROR", message, null, currentTraceId()));
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ApiErrorResponse> handleMethodValidation(HandlerMethodValidationException ex) {
+        return ResponseEntity.badRequest()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiErrorResponse.of(400, "VALIDATION_ERROR", "Validation failed", null, currentTraceId()));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .cacheControl(CacheControl.noStore())
+                .body(ApiErrorResponse.of(405, "METHOD_NOT_ALLOWED", "HTTP method is not supported", null, currentTraceId()));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .cacheControl(CacheControl.noStore())
+                .body(ApiErrorResponse.of(415, "UNSUPPORTED_MEDIA_TYPE", "Unsupported Content-Type", null, currentTraceId()));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleNoResourceFound(NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .cacheControl(CacheControl.noStore())
+                .body(ApiErrorResponse.of(404, "RESOURCE_NOT_FOUND", "Endpoint not found", null, currentTraceId()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

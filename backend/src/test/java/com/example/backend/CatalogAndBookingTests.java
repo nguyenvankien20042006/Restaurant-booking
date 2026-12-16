@@ -174,6 +174,31 @@ class CatalogAndBookingTests {
         assertTrue(response.body().contains("Restaurant Booking & Pre-Order API"));
     }
 
+    @Test
+    void invalidMethodMediaTypeAndUnknownRouteReturnStructured4xxInsteadOf500() throws Exception {
+        var client = HttpClient.newHttpClient();
+        var methodNotAllowed = client.send(HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + port + "/api/v1/chat/messages"))
+                .timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(405, methodNotAllowed.statusCode());
+        JSONAssert.assertEquals("{\"status\":405,\"code\":\"METHOD_NOT_ALLOWED\"}", methodNotAllowed.body(), false);
+
+        var unsupportedMedia = client.send(HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + port + "/api/v1/chat/messages"))
+                .timeout(Duration.ofSeconds(5))
+                .header("Content-Type", "text/plain")
+                .POST(HttpRequest.BodyPublishers.ofString("hello"))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(415, unsupportedMedia.statusCode());
+        JSONAssert.assertEquals("{\"status\":415,\"code\":\"UNSUPPORTED_MEDIA_TYPE\"}", unsupportedMedia.body(), false);
+
+        var notFound = client.send(HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + port + "/api/v1/chat/missing-route"))
+                .timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(404, notFound.statusCode());
+        JSONAssert.assertEquals("{\"status\":404,\"code\":\"RESOURCE_NOT_FOUND\"}", notFound.body(), false);
+    }
+
     private HttpResponse<String> chat(String message, String session, String cookie) throws Exception {
         var payload = new org.json.JSONObject();
         payload.put("message", message);

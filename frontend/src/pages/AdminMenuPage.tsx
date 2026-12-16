@@ -158,7 +158,7 @@ export default function AdminMenuPage() {
                         <th scope="row">{item.nameVi}
                           <span className="account-table-email">{categoryNames.get(item.categoryId)}</span>
                         </th>
-                        <td>{formatVnd(item.price)}</td>
+                        <td>{formatVnd(item.priceExact ?? item.price)}</td>
                         <td><MenuAvailabilityBadge item={item} /></td>
                         <td>{item.visible ? 'Đang hiện' : 'Đang ẩn'}</td>
                         <td><div className="account-actions">

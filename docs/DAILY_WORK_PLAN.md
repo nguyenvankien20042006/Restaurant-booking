@@ -44,7 +44,7 @@ Trình tự thực hiện chuẩn:
 | `T09` | 2 | 2026-12-20 | Floor (Frontend) | `F03` | 3h | `Đã xong` | https://trello.com/c/l37wsHKr |
 | `T10` | 3 | 2026-12-23 | Booking - Tìm bàn (Backend) | `F04` | 4h | `Đã xong` | https://trello.com/c/mwbenrB0 |
 | `T11` | 3 | 2026-12-25 | Booking - Tạo/Tra cứu đơn (Backend) | `F04` | 4h | `Đã xong` | https://trello.com/c/H65hj3wN |
-| `T12` | 3 | 2026-12-27 | Booking (Frontend) | `F04` | 4h | `Cần làm` | https://trello.com/c/vTLkH4XN |
+| `T12` | 3 | 2026-12-27 | Booking (Frontend) | `F04` | 4h | `Đã xong` | https://trello.com/c/vTLkH4XN |
 | `T13` | 4 | 2026-12-30 | Pre-order - Đặt/Sửa món (Backend) | `F05` | 4h | `Cần làm` | https://trello.com/c/Ufl3NUcs |
 | `T14` | 4 | 2027-01-02 | Pre-order (Frontend) | `F05` | 4h | `Cần làm` | https://trello.com/c/w6ZwHhrF |
 | `T15` | 4 | 2027-01-03 | QA & Integration Testing | `F04–F05` | 3h | `Cần làm` | https://trello.com/c/uUGaH09b |

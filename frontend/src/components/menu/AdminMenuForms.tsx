@@ -107,7 +107,7 @@ export function ItemForm({ item, categories, busy, cancel, save }: FormControls 
             ))}
           </select>
         </label>
-        <AccountField label="Giá (VND)" name="price" inputMode="decimal" required defaultValue={item?.price} />
+        <AccountField label="Giá (VND)" name="price" inputMode="decimal" required defaultValue={item?.priceExact ?? item?.price} />
         <AccountField label="Khẩu phần (người)" name="servingSize" type="number" step="1" required
           min="1" max="20" defaultValue={item?.servingSize ?? 1} />
         <AccountField label="Độ cay (0–3)" name="spicyLevel" type="number" step="1" required
