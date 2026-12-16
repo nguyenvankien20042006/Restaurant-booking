@@ -40,7 +40,7 @@ Trình tự thực hiện chuẩn:
 | `T05` | 1 | 2026-12-13 | IAM (Frontend) | `F01` | 2h | `Đã xong` | https://trello.com/c/r2VbaVMM |
 | `T06` | 2 | 2026-12-16 | Menu (Backend) | `F02` | 3h | `Đã xong` | https://trello.com/c/Euyt7XPn |
 | `T07` | 2 | 2026-12-18 | Menu (Frontend) | `F02` | 3h | `Đã xong` | https://trello.com/c/13BXniMG |
-| `T08` | 2 | 2026-12-19 | Floor (Backend) | `F03` | 3h | `Cần làm` | https://trello.com/c/r7BFapD8 |
+| `T08` | 2 | 2026-12-19 | Floor (Backend) | `F03` | 3h | `Đã xong` | https://trello.com/c/r7BFapD8 |
 | `T09` | 2 | 2026-12-20 | Floor (Frontend) | `F03` | 3h | `Cần làm` | https://trello.com/c/l37wsHKr |
 | `T10` | 3 | 2026-12-23 | Booking - Tìm bàn (Backend) | `F04` | 4h | `Cần làm` | https://trello.com/c/mwbenrB0 |
 | `T11` | 3 | 2026-12-25 | Booking - Tạo/Tra cứu đơn (Backend) | `F04` | 4h | `Cần làm` | https://trello.com/c/H65hj3wN |
@@ -192,16 +192,19 @@ Trình tự thực hiện chuẩn:
   ```
 
 #### Ngày 19/12/2026 — `T08`: Xây API quản lý khu vực, bàn và danh sách bàn theo bộ lọc (`F03`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/r7BFapD8
+- **Trạng thái:** `Đã xong` ngày 16/12/2026 | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/r7BFapD8
 - **Phạm vi kỹ thuật (Backend `floor/`):**
   - Flyway migration `V4__create_floor.sql`: bảng `areas`, `dining_tables` và bổ sung khóa ngoại `fk_reservation_table` trên `reservations(table_id)`.
   - Public API: `GET /api/v1/areas`, `GET /api/v1/tables` (lọc `areaId`, `minCapacity`, chỉ trả khu vực hoạt động & bàn `ACTIVE` chưa xóa).
   - Admin API: `GET/POST/PUT/DELETE /api/v1/admin/areas`, `/admin/tables`, `PATCH /admin/tables/{id}/status` (`ACTIVE`/`INACTIVE`).
   - Ràng buộc `BR-03.01–03`: chuẩn hóa mã bàn uppercase 2–20 ký tự `[A-Z0-9-]`, sức chứa 1–20; chặn xóa khu vực còn bàn; chặn ngừng khu vực nếu bàn chưa ngừng; chặn xóa bàn đang có đơn chưa kết thúc hoặc giảm sức chứa dưới số khách đơn tương lai; khi ngừng dùng bàn (`INACTIVE`), trả danh sách đơn tương lai bị ảnh hưởng (`Cần đổi bàn`).
 - **Checklist & Kiểm chứng:**
-  - [ ] Migration `V4__create_floor.sql` + khóa ngoại `reservations.table_id`.
-  - [ ] Public & Admin CRUD khu vực, bàn ăn đúng `BR-03.01–03`.
-  - [ ] Ngừng bàn trả danh sách đơn tương lai cần đổi bàn, tests `AC-03.1..03.3`.
+  - [x] Migration `V4__create_floor.sql` tạo bảng khu vực, bàn và khóa ngoại `reservations.table_id`. Đã thử nâng cấp từ V2 có đơn cũ. Bàn tham chiếu trong đơn cũ được lưu trữ ở trạng thái ngừng sử dụng, giữ nguyên ID.
+  - [x] API công khai chỉ trả khu vực và bàn đang hoạt động, lọc theo khu vực và sức chứa. API quản trị CRUD khu vực và bàn thực thi `BR-03.01–03`, gồm kiểm tra mã, sức chứa, đơn chưa kết thúc và xóa mềm bàn có lịch sử.
+  - [x] Chặn ngừng bàn đang phục vụ. Khi ngừng bàn, API trả danh sách đơn tương lai cần đổi bàn và giữ nguyên các đơn. Kiểm thử `AC-03.1..03.3` và phân quyền đạt.
+- **Kiểm chứng:** Backend `gradlew.bat --offline --no-daemon test build` đạt 28/28 bài trên MySQL 8.4.13. Frontend đạt 13/13 bài, lint và build.
+- **Tình trạng triển khai:** Mã nguồn đã hoàn thành trong commit `91d3f69`.
+- **Trello:** Đồng bộ checklist và chuyển thẻ sang cột `Đã xong` đang chờ kết nối plugin Trello.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(floor): hoàn thành API quản lý khu vực, bàn ăn và ràng buộc đơn tương lai ngày 19/12/2026
