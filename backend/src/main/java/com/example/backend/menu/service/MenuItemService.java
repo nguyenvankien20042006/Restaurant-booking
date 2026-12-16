@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Collections;
@@ -35,12 +36,14 @@ public class MenuItemService {
     private final MenuItemRepository repository;
     private final MenuCategoryRepository categories;
     private final ReservationItemService reservationItems;
+    private final Clock clock;
 
     public MenuItemService(MenuItemRepository repository, MenuCategoryRepository categories,
-                           ReservationItemService reservationItems) {
+                           ReservationItemService reservationItems, Clock clock) {
         this.repository = repository;
         this.categories = categories;
         this.reservationItems = reservationItems;
+        this.clock = clock;
     }
 
     public List<MenuItemResponse> listPublicItems(
@@ -103,7 +106,7 @@ public class MenuItemService {
     public void delete(long id) {
         MenuItem item = lockItem(id);
         if (reservationItems.referencesMenuItem(id)) {
-            item.archive(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+            item.archive(LocalDateTime.now(clock.withZone(ZoneId.of("Asia/Ho_Chi_Minh"))));
         } else {
             repository.delete(item);
         }

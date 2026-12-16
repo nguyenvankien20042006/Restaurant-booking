@@ -42,9 +42,9 @@ flowchart TD
 | --- | --- | --- |
 | `common` | DTO lỗi chuẩn Bảng 19 (`ApiErrorResponse`), `GlobalExceptionHandler`, `TraceIdFilter` (`NFR-R04.2`) | Đã chuẩn hóa |
 | `health` | `GET /api/health` + Actuator health/info | Đã có |
-| `iam` | Tài khoản, xác thực JWT, RBAC (`CUSTOMER`, `RECEPTIONIST`, `ADMIN`) — F01 | Đã dựng ranh giới & domain enums |
-| `menu` | Danh mục, món ăn, lọc dị ứng & giá — F02 | Đã có API đọc công khai |
-| `floor` | Khu vực, bàn ăn, trạng thái sơ đồ — F03 | Đã dựng ranh giới & domain enums |
+| `iam` | Tài khoản, xác thực JWT, RBAC (`CUSTOMER`, `RECEPTIONIST`, `ADMIN`) — F01 | T04 đã hoàn thành API đăng ký, đăng nhập, hồ sơ và quản trị lễ tân, kèm giới hạn đăng nhập và kiểm tra tài khoản bị khóa. |
+| `menu` | Danh mục, món ăn, lọc dị ứng & giá — F02 | T06 đã hoàn thành API đọc và lọc công khai, CRUD danh mục và món cho quản trị, cập nhật tình trạng phục vụ cho lễ tân và quản trị, cùng xóa mềm món có lịch sử đơn. |
+| `floor` | Khu vực, bàn ăn, trạng thái sơ đồ — F03 | T08 đã hoàn thành migration V4, API đọc và lọc bàn công khai, CRUD khu vực và bàn cho quản trị, cùng kiểm tra đơn liên quan và trả danh sách đơn cần đổi bàn khi ngừng sử dụng bàn. |
 | `booking` | Tìm bàn, đơn đặt, món đặt trước, kiểm tra chồng lấn — F04, F05 | Đã có Entity & Service kiểm tra xung đột/tạm tính |
 | `operations` | Duyệt/từ chối/đổi bàn/hủy/check-in, sơ đồ vận hành — F06, F07 | Đã dựng ranh giới module |
 | `chat` | Hội thoại, session cookie 30p, rate limit, `LlmAssistantClient` port — F10 | Đã có parser + port LLM |
@@ -52,7 +52,10 @@ flowchart TD
 
 ## 4. Phân tầng Frontend (`frontend/src`)
 
-- `src/types/`: Định nghĩa kiểu dữ liệu hợp đồng API (`ApiErrorResponse`, `ChatResponse`, `MenuItem`).
-- `src/api/`: `httpClient.ts` xử lý lỗi chuẩn Bảng 19 (`Retry-After`, `code`, `status`), `healthApi.ts`, `chatApi.ts`.
-- `src/utils/`: Định dạng tiền `VND` và ngày giờ `dd/MM/yyyy HH:mm` theo SRS `IF-04`.
-- `src/components/`: UI component tách biệt khỏi lớp gọi API (`components/chat/ChatPanel.tsx`).
+- `src/types/` định nghĩa hợp đồng dữ liệu cho tài khoản, thực đơn, hội thoại và lỗi API.
+- `src/api/` chứa `authApi.ts`, `menuApi.ts`, `healthApi.ts` và `chatApi.ts`. `httpClient.ts` gắn Bearer token cho yêu cầu cần xác thực và đọc `Retry-After`, `code`, `status` từ phản hồi lỗi theo Bảng 19.
+- `src/utils/` định dạng tiền VND và ngày giờ `dd/MM/yyyy HH:mm` theo SRS `IF-04`. `httpErrors.ts` dùng chung thông báo tiếng Việt cho lỗi `429` ở tài khoản và thực đơn.
+- `src/components/` chứa các thành phần giao diện dùng lại cho tài khoản, thực đơn và hội thoại.
+- T05 đã hoàn thành giao diện đăng ký, đăng nhập, hồ sơ và quản trị lễ tân. `src/stores/` quản lý phiên và `App.tsx` kiểm tra vai trò trên các tuyến được bảo vệ.
+- T07 đã hoàn thành trang thực đơn công khai có bộ lọc, trang cập nhật tình trạng phục vụ cho lễ tân và trang CRUD thực đơn cho quản trị.
+- Giao diện quản lý và lọc bàn sử dụng API T08 thuộc phạm vi T09.

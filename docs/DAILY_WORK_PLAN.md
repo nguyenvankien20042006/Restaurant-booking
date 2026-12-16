@@ -35,7 +35,7 @@ Trình tự thực hiện chuẩn:
 | :---: | :---: | :---: | --- | :---: | :---: | :---: | --- |
 | `T01` | 1 | 2026-12-08 | Quản lý & Kiến trúc | MVP | 2h | `Đã xong` | https://trello.com/c/jVqEayK5 |
 | `T02` | 1 | 2026-12-09 | Database | MVP | 3h | `Đã xong` | https://trello.com/c/bbft2786 |
-| `T03` | 1 | 2026-12-10 | Infrastructure & Kiến trúc | MVP | 2h | `Kiểm thử` | https://trello.com/c/t4UFhBVa |
+| `T03` | 1 | 2026-12-10 | Infrastructure & Kiến trúc | MVP | 2h | `Đã xong` | https://trello.com/c/t4UFhBVa |
 | `T04` | 1 | 2026-12-12 | IAM (Backend) | `F01` | 3h | `Đã xong` | https://trello.com/c/bYwenM4n |
 | `T05` | 1 | 2026-12-13 | IAM (Frontend) | `F01` | 2h | `Đã xong` | https://trello.com/c/r2VbaVMM |
 | `T06` | 2 | 2026-12-16 | Menu (Backend) | `F02` | 3h | `Đã xong` | https://trello.com/c/Euyt7XPn |
@@ -81,15 +81,13 @@ Trình tự thực hiện chuẩn:
 - **Mã SRS:** `DR-01`, `DR-02`, `DR-03` | **Chờ chốt:** `CX-07`, `CX-12`.
 
 #### Ngày 10/12/2026 — `T03`: Dựng khung Spring Boot, React, Docker & kết nối MySQL
-- **Trạng thái:** `Kiểm thử` | **Ước tính:** 2h | **Trello:** https://trello.com/c/t4UFhBVa
+- **Trạng thái:** `Đã xong` | **Ước tính:** 2h | **Trello:** https://trello.com/c/t4UFhBVa
 - **Chi tiết công việc:**
   - [x] Dựng khung Spring Boot 4.2 Modular Monolith (`common`, `health`, `menu`, `booking`, `chat`, `iam`, `floor`, `operations`, `job`) + OpenAPI (`/swagger-ui.html`, `/v3/api-docs`).
   - [x] Chuẩn hóa Frontend React + Vite (`frontend/src/api`, `types`, `components`, `utils`), pass `npm test`, `npm run lint`, `npm run build`.
   - [x] Tách Docker/Nginx/Caddy vào `deployments/`, tạo `compose.local.yml`, `compose.prod.yml`, `scripts/backup-db.sh`, cập nhật CI/CD.
   - [x] Tạo `.env` local, cấu hình `RestaurantProperties` (`CX-01..CX-06`), `GeminiLlmAssistantClient`, `PiiSanitizer`, `LocalMenuDataSeeder` và đẩy lên GitHub `main`.
-  - [ ] Bật Docker Desktop chạy `docker compose -f compose.local.yml up -d --wait` và kiểm thử MySQL 8.4 + Flyway + Swagger UI thực tế.
-- **Mẫu commit khi hoàn tất bước cuối:**
-  `chore(infra): xác nhận chạy thành công MySQL 8.4 local, Flyway migration và OpenAPI Swagger UI`
+  - [x] Kiểm chứng backend kết nối MySQL 8.4 chạy trên Docker. Flyway áp dụng migration thành công, Swagger UI mở được qua `/swagger-ui.html` và `/v3/api-docs` trả đặc tả OpenAPI.
 
 #### Ngày 12/12/2026 — `T04`: Xây API đăng ký, đăng nhập JWT, hồ sơ và phân quyền tài khoản (`F01`)
 - **Trạng thái:** `Đã xong` | **Ước tính:** 3h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/bYwenM4n

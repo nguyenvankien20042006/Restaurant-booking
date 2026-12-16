@@ -1,5 +1,6 @@
 import { ApiRequestError } from '../api/httpClient.ts'
 import type { MenuAllergen, MenuAvailability, MenuItem } from '../types/api.ts'
+import { rateLimitMessage } from './httpErrors.ts'
 
 export const allergenLabels: Record<MenuAllergen, string> = {
   GLUTEN: 'Gluten',
@@ -32,5 +33,6 @@ const menuErrors: Record<string, string> = {
 }
 
 export function menuError(cause: unknown, fallback: string) {
-  return cause instanceof ApiRequestError ? menuErrors[cause.code] ?? fallback : fallback
+  if (!(cause instanceof ApiRequestError)) return fallback
+  return rateLimitMessage(cause) ?? menuErrors[cause.code] ?? fallback
 }

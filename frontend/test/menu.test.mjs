@@ -99,3 +99,17 @@ test('maps backend menu error codes to Vietnamese guidance', () => {
   assert.match(menuError(new ApiRequestError(403, 'ACCESS_DENIED', ''), 'fallback'), /không có quyền/)
   assert.equal(menuError(new Error('network'), 'fallback'), 'fallback')
 })
+
+test('shows how long to wait when the menu API returns 429 with Retry-After', async (context) => {
+  context.mock.method(globalThis, 'fetch', async () => Response.json({ code: 'RATE_LIMITED' }, {
+    status: 429,
+    headers: { 'Retry-After': '30' },
+  }))
+
+  await assert.rejects(listMenuItems(), (error) => {
+    assert.equal(menuError(error, 'fallback'), 'Quá nhiều yêu cầu. Vui lòng thử lại sau 30 giây.')
+    return true
+  })
+  assert.equal(menuError(new ApiRequestError(429, 'RATE_LIMITED', ''), 'fallback'),
+    'Quá nhiều yêu cầu. Vui lòng thử lại sau.')
+})

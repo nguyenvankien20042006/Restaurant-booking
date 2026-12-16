@@ -12,6 +12,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -23,10 +24,12 @@ public class MenuCategoryService {
 
     private final MenuCategoryRepository categories;
     private final MenuItemRepository items;
+    private final Clock clock;
 
-    public MenuCategoryService(MenuCategoryRepository categories, MenuItemRepository items) {
+    public MenuCategoryService(MenuCategoryRepository categories, MenuItemRepository items, Clock clock) {
         this.categories = categories;
         this.items = items;
+        this.clock = clock;
     }
 
     public List<MenuCategoryResponse> listPublicCategories() {
@@ -69,7 +72,7 @@ public class MenuCategoryService {
             throw new ConflictException("MENU_CATEGORY_NOT_EMPTY", "Delete or move the remaining menu items first");
         }
         if (items.existsByCategoryId(id)) {
-            category.archive(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+            category.archive(LocalDateTime.now(clock.withZone(ZoneId.of("Asia/Ho_Chi_Minh"))));
         } else {
             categories.delete(category);
         }

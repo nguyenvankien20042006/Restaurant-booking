@@ -1,4 +1,5 @@
 import { ApiRequestError } from '../api/httpClient.ts'
+import { rateLimitMessage } from './httpErrors.ts'
 
 const fieldLabels: Record<string, string> = {
   email: 'Email',
@@ -39,11 +40,8 @@ export function validateContact(fullName: string, phone: string) {
 
 export function accountError(error: unknown, fallback: string) {
   if (!(error instanceof ApiRequestError)) return fallback
-  if (error.status === 429) {
-    const wait = Number(error.retryAfter)
-    return wait > 0 ? `Quá nhiều yêu cầu. Vui lòng thử lại sau ${wait} giây.`
-      : 'Quá nhiều yêu cầu. Vui lòng thử lại sau.'
-  }
+  const rateLimit = rateLimitMessage(error)
+  if (rateLimit) return rateLimit
   if (error.code === 'VALIDATION_ERROR') {
     const fields = Object.keys(error.payload?.details ?? {}).map((field) => fieldLabels[field]).filter(Boolean)
     return fields.length ? `Vui lòng kiểm tra các trường sau: ${fields.join(', ')}.` : 'Vui lòng kiểm tra dữ liệu đã nhập.'
