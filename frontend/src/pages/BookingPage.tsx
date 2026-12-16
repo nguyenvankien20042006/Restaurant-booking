@@ -9,6 +9,7 @@ import { BookingTablesStep } from '../components/booking/BookingTablesStep'
 import type { User } from '../types/auth'
 import { bookingDateTime, reservationStatuses } from '../utils/booking'
 import type { BookingChoice, BookingDraft, BookingItem } from '../utils/booking'
+import { readBookingCart, saveBookingCart } from '../utils/bookingCart'
 
 const steps = ['Thông tin đến', 'Chọn bàn', 'Chọn món', 'Xác nhận']
 type Step = 0 | 1 | 2 | 3
@@ -24,12 +25,24 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
   const [search, setSearch] = useState<BookingSearch | null>(initial?.search ?? null)
   const [result, setResult] = useState<Availability | null>(null)
   const [choice, setChoice] = useState<BookingChoice | null>(initial?.choice ?? null)
-  const [items, setItems] = useState<BookingItem[]>(initial?.items ?? [])
+  const [items, setItems] = useState<BookingItem[]>(() => initial?.items ?? readBookingCart())
   const [confirmed, setConfirmed] = useState<Reservation | null>(null)
+
+  function changeItems(selected: BookingItem[]) {
+    setItems(selected)
+    saveBookingCart(selected)
+  }
 
   useEffect(() => {
     heading.current?.focus()
   }, [step, confirmed])
+
+  useEffect(() => {
+    if (initial) {
+      saveBookingCart(initial.items)
+      void navigate('/booking', { replace: true, state: null })
+    }
+  }, [initial, navigate])
 
   if (confirmed) {
     return (
@@ -51,7 +64,7 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
             setSearch(null)
             setResult(null)
             setChoice(null)
-            setItems([])
+            changeItems([])
             setStep(0)
           }}>Đặt bàn mới</button>
         </div>
@@ -81,15 +94,14 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
           setChoice(next)
           setStep(2)
         }} />}
-        {step === 2 && <BookingMenuStep previous={items} back={() => setStep(result ? 1 : 0)} next={(selected) => {
-          setItems(selected)
-          setStep(3)
-        }} />}
+        {step === 2 && <BookingMenuStep items={items} onChange={changeItems}
+          back={() => setStep(result ? 1 : 0)} next={() => setStep(3)} />}
         {step === 3 && search && choice && (
           <BookingReviewStep draft={{ search, choice, items }} user={user} sessionNotice={sessionNotice}
+            changeItems={changeItems}
             back={() => setStep(2)} searchAgain={() => setStep(0)} complete={(order) => {
+              changeItems([])
               setConfirmed(order)
-              if (location.state) void navigate('/booking', { replace: true, state: null })
             }} />
         )}
       </section>

@@ -67,15 +67,18 @@ export type ReservationPage = {
   totalPages: number
 }
 
-export type ReservationWrite = {
+export type ReservationItemsWrite = {
+  items: { menuItemId: number; quantity: number; expectedUnitPrice: string; note?: string }[]
+  expectedTotal: string
+}
+
+export type ReservationWrite = ReservationItemsWrite & {
   tableId: number
   startTime: string
   partySize: number
   contactName: string
   contactPhone: string
   note: string | null
-  items: { menuItemId: number; quantity: number; expectedUnitPrice: string }[]
-  expectedTotal: string
 }
 
 const reservations = '/api/v1/reservations'
@@ -103,4 +106,13 @@ export function listMyReservations(page: number, status?: ReservationStatus, sig
 
 export function getReservation(code: string, signal?: AbortSignal) {
   return requestJson<Reservation>(`${reservations}/${encodeURIComponent(code)}`, { signal })
+}
+
+export function updateReservationItems(id: number, data: ReservationItemsWrite) {
+  return requestJson<Reservation>(`${reservations}/${id}/items`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(15000),
+  })
 }

@@ -1,4 +1,4 @@
-import type { AvailableTable, BookingSearch, ReservationStatus, ReservationWrite } from '../api/bookingApi.ts'
+import type { AvailableTable, BookingSearch, ReservationItemsWrite, ReservationStatus, ReservationWrite } from '../api/bookingApi.ts'
 import { ApiRequestError } from '../api/httpClient.ts'
 import { formatDateTimeVi } from './format.ts'
 import { rateLimitMessage } from './httpErrors.ts'
@@ -26,7 +26,10 @@ const bookingErrors: Record<string, string> = {
   ACTIVE_RESERVATION_LIMIT: 'Bạn đã có tối đa số đơn đặt bàn sắp tới.',
   MENU_ITEM_SOLD_OUT: 'Có món đã hết. Vui lòng quay lại để chọn món.',
   MENU_ITEM_UNAVAILABLE: 'Có món không còn phục vụ. Vui lòng quay lại để chọn món.',
-  PRICE_CHANGED: 'Giá món đã thay đổi. Vui lòng quay lại bước chọn món để kiểm tra tạm tính.',
+  PRICE_CHANGED: 'Giá món đã thay đổi. Vui lòng kiểm tra lại danh sách món và tạm tính.',
+  INVALID_STATUS_TRANSITION: 'Trạng thái hiện tại của đơn không cho phép sửa món.',
+  ITEMS_EDIT_DEADLINE_PASSED: 'Đã qua hạn sửa món. Bạn có thể sửa món trước giờ đến ít nhất 120 phút.',
+  CONCURRENT_MODIFICATION: 'Đơn đang được cập nhật. Vui lòng thử lại.',
   IDEMPOTENCY_KEY_REUSED: 'Thông tin đặt bàn đã thay đổi. Vui lòng kiểm tra lại trước khi gửi.',
   RESERVATION_NOT_FOUND: 'Không tìm thấy đơn đặt bàn.',
   ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
@@ -41,14 +44,15 @@ export function bookingError(cause: unknown, fallback: string) {
 }
 
 export type BookingChoice = { table: AvailableTable; startTime: string; endTime: string }
-export type BookingItem = { menuItemId: number; name: string; quantity: number; expectedUnitPrice: string }
+export type BookingItem = { menuItemId: number; name: string; quantity: number; expectedUnitPrice: string; note?: string }
 export type BookingDraft = { search: BookingSearch; choice: BookingChoice; items: BookingItem[] }
 
-export function validateBookingMenuItems(items: Pick<BookingItem, 'quantity'>[], hasInvalidQuantity = false) {
+export function validateBookingMenuItems(items: Pick<BookingItem, 'quantity' | 'note'>[], hasInvalidQuantity = false) {
   if (hasInvalidQuantity || items.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 50)) {
     return 'Số lượng mỗi món phải là số nguyên từ 0 đến 50.'
   }
   if (items.length > 30) return 'Bạn có thể chọn tối đa 30 món khác nhau.'
+  if (items.some((item) => (item.note?.length ?? 0) > 255)) return 'Ghi chú mỗi món tối đa 255 ký tự.'
   return ''
 }
 
@@ -80,8 +84,16 @@ export function reservationWrite(draft: BookingDraft, contactName: string, conta
     contactName: contactName.trim(),
     contactPhone: contactPhone.trim(),
     note: note.trim() || null,
-    items: draft.items.map(({ menuItemId, quantity, expectedUnitPrice }) => ({ menuItemId, quantity, expectedUnitPrice })),
-    expectedTotal: bookingTotal(draft.items),
+    ...reservationItemsWrite(draft.items),
+  }
+}
+
+export function reservationItemsWrite(items: BookingItem[]): ReservationItemsWrite {
+  return {
+    items: items.map(({ menuItemId, quantity, expectedUnitPrice, note }) => ({
+      menuItemId, quantity, expectedUnitPrice, ...(note?.trim() ? { note: note.trim() } : {}),
+    })),
+    expectedTotal: bookingTotal(items),
   }
 }
 

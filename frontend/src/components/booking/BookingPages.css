@@ -88,7 +88,8 @@
   grid-column: 1 / -1;
 }
 
-.booking-contact textarea {
+.booking-contact textarea,
+.booking-cart textarea {
   box-sizing: border-box;
   inline-size: 100%;
   padding: 0.6rem;
@@ -98,7 +99,8 @@
   resize: vertical;
 }
 
-.booking-contact textarea:focus-visible {
+.booking-contact textarea:focus-visible,
+.booking-cart textarea:focus-visible {
   outline: 3px solid #316d50;
   outline-offset: 3px;
 }
@@ -134,7 +136,6 @@
 }
 
 .booking-table-options,
-.booking-menu,
 .booking-orders {
   list-style: none;
   padding: 0;
@@ -143,7 +144,6 @@
 }
 
 .booking-table-options li,
-.booking-menu li,
 .booking-orders li {
   display: flex;
   flex-wrap: wrap;
@@ -155,15 +155,75 @@
 }
 
 .booking-table-options li > div,
-.booking-menu li > div,
 .booking-orders li > div {
   display: grid;
   gap: 0.25rem;
   min-inline-size: 0;
 }
 
-.booking-menu li .account-field {
-  flex: 0 0 5rem;
+.booking-menu-picker,
+.booking-quantity,
+.booking-cart-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.booking-menu-picker {
+  align-items: end;
+}
+
+.booking-menu-picker .account-field {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.booking-menu-picker select {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.booking-cart {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.booking-cart > li {
+  display: grid;
+  gap: 0.6rem;
+  padding-block: 0.75rem;
+  border-block-start: 1px solid var(--account-line);
+}
+
+.booking-cart-heading {
+  justify-content: space-between;
+}
+
+.booking-cart-heading small,
+.booking-item-note {
+  display: block;
+  white-space: pre-wrap;
+}
+
+.booking-quantity .account-button {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+}
+
+.booking-price-dialog {
+  box-sizing: border-box;
+  inline-size: min(31rem, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+  overflow: auto;
+  margin: auto;
+}
+
+.booking-price-dialog::backdrop {
+  background: rgb(20 37 28 / 52%);
 }
 
 .booking-filter {

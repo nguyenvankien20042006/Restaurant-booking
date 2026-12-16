@@ -280,6 +280,8 @@ class ReservationCreationIntegrationTests {
         JSONObject details = conflict.getJSONObject("details");
         assertEquals(150000, details.getLong("expectedTotal"));
         assertEquals(150000, details.getLong("currentTotal"));
+        assertEquals(0, new BigDecimal(details.getString("currentTotalExact")).compareTo(new BigDecimal("150000")));
+        assertEquals("150000", details.getString("expectedTotalExact"));
         JSONArray changed = details.getJSONArray("items");
         assertEquals(2, changed.length());
         assertPriceChange(changed.getJSONObject(0), first, 50000, 60000);
@@ -568,6 +570,8 @@ class ReservationCreationIntegrationTests {
         assertEquals(dish, change.getLong("menuItemId"));
         assertEquals(expected, change.getInt("expectedUnitPrice"));
         assertEquals(current, change.getInt("currentUnitPrice"));
+        assertEquals(0, new BigDecimal(change.getString("expectedUnitPriceExact")).compareTo(BigDecimal.valueOf(expected)));
+        assertEquals(0, new BigDecimal(change.getString("currentUnitPriceExact")).compareTo(BigDecimal.valueOf(current)));
     }
 
     private static JSONObject edit(JSONArray items, int total) throws Exception {

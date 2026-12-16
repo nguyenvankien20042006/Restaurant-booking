@@ -19,6 +19,7 @@ import StaffMenuAvailabilityPage from './pages/StaffMenuAvailabilityPage'
 import { endAuthSession, updateAuthUser } from './stores/authSession'
 import { useAuthStore } from './stores/useAuthStore'
 import type { UserRole } from './types/auth'
+import { saveBookingCart } from './utils/bookingCart'
 import './App.css'
 import './components/account/AccountPages.css'
 import './components/menu/MenuPages.css'
@@ -114,6 +115,7 @@ function App() {
   }, [token, user, attempt])
 
   function signOut() {
+    saveBookingCart([])
     endAuthSession()
     void navigate('/login', { replace: true })
   }

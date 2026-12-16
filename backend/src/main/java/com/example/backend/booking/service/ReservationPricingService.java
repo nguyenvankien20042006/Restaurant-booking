@@ -8,6 +8,7 @@ import com.example.backend.common.exception.ValidationException;
 import com.example.backend.menu.entity.MenuAvailability;
 import com.example.backend.menu.service.MenuItemService;
 import com.example.backend.menu.service.MenuItemService.BookingItem;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
@@ -80,7 +81,8 @@ public class ReservationPricingService {
         BigDecimal expected = expectedTotal == null ? BigDecimal.ZERO : expectedTotal;
         if (!changes.isEmpty() || expected.compareTo(total) != 0) {
             throw new ConflictException("PRICE_CHANGED", "Review the current item prices and total",
-                    Map.of("items", changes, "expectedTotal", expected, "currentTotal", total));
+                    Map.of("items", changes, "expectedTotal", expected, "currentTotal", total,
+                            "expectedTotalExact", expected.toPlainString(), "currentTotalExact", total.toPlainString()));
         }
         return new Quote(items, total);
     }
@@ -108,5 +110,15 @@ public class ReservationPricingService {
         }
     }
 
-    public record PriceChange(long menuItemId, BigDecimal expectedUnitPrice, BigDecimal currentUnitPrice) {}
+    public record PriceChange(long menuItemId, BigDecimal expectedUnitPrice, BigDecimal currentUnitPrice) {
+        @JsonProperty("expectedUnitPriceExact")
+        public String expectedUnitPriceExact() {
+            return expectedUnitPrice.toPlainString();
+        }
+
+        @JsonProperty("currentUnitPriceExact")
+        public String currentUnitPriceExact() {
+            return currentUnitPrice.toPlainString();
+        }
+    }
 }

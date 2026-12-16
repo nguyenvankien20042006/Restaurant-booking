@@ -3,9 +3,9 @@ import { Link, useParams } from 'react-router'
 import { getReservation } from '../api/bookingApi'
 import type { Reservation } from '../api/bookingApi'
 import { AccountFeedback } from '../components/account/AccountFields'
+import { ReservationMenuSection } from '../components/booking/ReservationMenuSection'
 import { ReservationStatusBadge } from '../components/booking/ReservationStatusBadge'
 import { bookingDateTime, bookingError } from '../utils/booking'
-import { formatVnd } from '../utils/format'
 
 export default function ReservationDetailPage() {
   const { code = '' } = useParams()
@@ -58,24 +58,7 @@ export default function ReservationDetailPage() {
               )}
             </dl>
           </section>
-          <section className="account-card booking-stack" aria-labelledby="order-items">
-            <h2 id="order-items">Món đặt trước</h2>
-            {order.items.length ? (
-              <ul className="booking-orders">
-                {order.items.map((item) => (
-                  <li key={item.menuItemId}>
-                    <div>
-                      <strong>{item.itemName}</strong>
-                      <small>{item.quantity} phần × {formatVnd(item.unitPriceExact ?? item.unitPrice)}</small>
-                      {item.note && <small>{item.note}</small>}
-                    </div>
-                    <strong>{formatVnd(item.lineTotalExact ?? item.lineTotal)}</strong>
-                  </li>
-                ))}
-              </ul>
-            ) : <p>Không có món đặt trước.</p>}
-            <p className="booking-total">Tạm tính <strong>{formatVnd(order.estimatedTotalExact ?? order.estimatedTotal)}</strong></p>
-          </section>
+          <ReservationMenuSection order={order} onSaved={setOrder} />
         </>
       )}
     </section>

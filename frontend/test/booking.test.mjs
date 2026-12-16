@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
-import { createReservation, findAvailability, getReservation, listMyReservations } from '../src/api/bookingApi.ts'
+import { createReservation, findAvailability, getReservation, listMyReservations, updateReservationItems } from '../src/api/bookingApi.ts'
+import { ApiRequestError } from '../src/api/httpClient.ts'
 import { endAuthSession, startAuthSession } from '../src/stores/authSession.ts'
-import { bookingDateTime, bookingTotal, reservationWrite, validateBookingMenuItems } from '../src/utils/booking.ts'
+import { bookingDateTime, bookingTotal, reservationItemsWrite, reservationWrite, validateBookingMenuItems } from '../src/utils/booking.ts'
 import { bookingAttempt } from '../src/utils/bookingAttempt.ts'
+import { bookingPriceReview, itemsEditIssue, readBookingCart, saveBookingCart } from '../src/utils/bookingCart.ts'
 import { formatVnd } from '../src/utils/format.ts'
 
 const draft = {
@@ -33,18 +35,25 @@ test('sends public search without a token and authenticates order writes and rea
   await createReservation(payload, '093bcb80-998c-4052-844d-51c8f7569c2f')
   await listMyReservations(1, 'PENDING')
   await getReservation('RB261227-AB123')
+  await updateReservationItems(1024, reservationItemsWrite([{ ...draft.items[0], note: ' Ít cay ' }]))
 
   assert.deepEqual(calls.map(({ url, method, auth }) => [url, method, auth]), [
     ['/api/v1/availability?date=2026-12-27&time=19%3A00&partySize=4&areaId=2', 'GET', null],
     ['/api/v1/reservations', 'POST', 'Bearer t12-token'],
     ['/api/v1/reservations/me?page=1&status=PENDING', 'GET', 'Bearer t12-token'],
     ['/api/v1/reservations/RB261227-AB123', 'GET', 'Bearer t12-token'],
+    ['/api/v1/reservations/1024/items', 'PUT', 'Bearer t12-token'],
   ])
   assert.equal(calls[1].key, '093bcb80-998c-4052-844d-51c8f7569c2f')
   assert.deepEqual(calls[1].body, {
     tableId: 14, startTime: '2026-12-27T18:30:00+07:00', partySize: 4,
     contactName: 'Khách mẫu', contactPhone: '0901234567', note: null,
     items: [{ menuItemId: 21, quantity: 2, expectedUnitPrice: '85000.1251' }], expectedTotal: '170000.2502',
+  })
+  assert.equal(calls[4].key, null)
+  assert.deepEqual(calls[4].body, {
+    items: [{ menuItemId: 21, quantity: 2, expectedUnitPrice: '85000.1251', note: 'Ít cay' }],
+    expectedTotal: '170000.2502',
   })
 })
 
@@ -67,4 +76,58 @@ test('formats restaurant time and calculates and displays exact decimal VND tota
   assert.match(validateBookingMenuItems([{ quantity: 51 }]), /0 đến 50/)
   assert.match(validateBookingMenuItems(Array.from({ length: 31 }, () => ({ quantity: 1 }))), /30 món/)
   assert.match(validateBookingMenuItems([], true), /0 đến 50/)
+})
+
+test('restores only valid session cart lines with quantities and notes', (context) => {
+  const storage = new Map()
+  globalThis.window = {
+    sessionStorage: {
+      getItem: (key) => storage.get(key),
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
+    },
+  }
+  context.after(() => { delete globalThis.window })
+  const cart = [{ ...draft.items[0], note: 'Để riêng nước chấm' }]
+  saveBookingCart(cart)
+  assert.deepEqual(readBookingCart(), cart)
+  saveBookingCart([...cart, ...cart])
+  assert.deepEqual(readBookingCart(), [])
+  saveBookingCart([{ ...cart[0], expectedUnitPrice: 'dữ liệu cũ' }])
+  assert.deepEqual(readBookingCart(), [])
+  saveBookingCart([])
+  assert.equal(storage.size, 0)
+})
+
+test('keeps both price differences and decimal precision when the total stays the same', async () => {
+  const first = { ...draft.items[0], quantity: 1, expectedUnitPrice: '999999999999999.9998', note: 'Ít cay' }
+  const second = { ...first, menuItemId: 22, expectedUnitPrice: '1000.0001' }
+  const items = [first, second]
+  const conflict = new ApiRequestError(409, 'PRICE_CHANGED', 'Review prices', null, {
+    details: {
+      expectedTotalExact: '1000000000000999.9999', currentTotalExact: '1000000000000999.9999',
+      items: [
+        { menuItemId: 21, expectedUnitPriceExact: '999999999999999.9998', currentUnitPriceExact: '999999999999999.9999' },
+        { menuItemId: 22, expectedUnitPrice: 1000.0001, currentUnitPrice: 1000 },
+      ],
+    },
+  })
+  const review = bookingPriceReview(conflict, items)
+  assert.equal(review.beforeTotal, review.afterTotal)
+  assert.equal(review.changes.length, 2)
+  assert.equal(review.items[0].expectedUnitPrice, '999999999999999.9999')
+  assert.equal(review.items[0].note, 'Ít cay')
+  const before = reservationWrite({ ...draft, items }, 'Khách', '0901234567', '')
+  const after = reservationWrite({ ...draft, items: review.items }, 'Khách', '0901234567', '')
+  assert.equal(before.expectedTotal, after.expectedTotal)
+  const original = await bookingAttempt(1, before)
+  assert.notEqual((await bookingAttempt(1, after, original)).key, original.key)
+})
+
+test('checks editable reservation statuses and the exact 120-minute boundary', () => {
+  const startTime = '2026-12-30T19:00:00+07:00'
+  const cutoff = Date.parse('2026-12-30T17:00:00+07:00')
+  for (const status of ['PENDING', 'CONFIRMED']) assert.equal(itemsEditIssue({ startTime, status }, cutoff), '')
+  assert.match(itemsEditIssue({ startTime, status: 'CONFIRMED' }, cutoff + 1), /120 phút/)
+  assert.match(itemsEditIssue({ startTime, status: 'COMPLETED' }, cutoff), /Trạng thái/)
 })
