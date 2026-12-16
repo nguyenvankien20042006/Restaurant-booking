@@ -43,7 +43,7 @@ Trình tự thực hiện chuẩn:
 | `T08` | 2 | 2026-12-19 | Floor (Backend) | `F03` | 3h | `Đã xong` | https://trello.com/c/r7BFapD8 |
 | `T09` | 2 | 2026-12-20 | Floor (Frontend) | `F03` | 3h | `Đã xong` | https://trello.com/c/l37wsHKr |
 | `T10` | 3 | 2026-12-23 | Booking - Tìm bàn (Backend) | `F04` | 4h | `Đã xong` | https://trello.com/c/mwbenrB0 |
-| `T11` | 3 | 2026-12-25 | Booking - Tạo/Tra cứu đơn (Backend) | `F04` | 4h | `Cần làm` | https://trello.com/c/H65hj3wN |
+| `T11` | 3 | 2026-12-25 | Booking - Tạo/Tra cứu đơn (Backend) | `F04` | 4h | `Đã xong` | https://trello.com/c/H65hj3wN |
 | `T12` | 3 | 2026-12-27 | Booking (Frontend) | `F04` | 4h | `Cần làm` | https://trello.com/c/vTLkH4XN |
 | `T13` | 4 | 2026-12-30 | Pre-order - Đặt/Sửa món (Backend) | `F05` | 4h | `Cần làm` | https://trello.com/c/Ufl3NUcs |
 | `T14` | 4 | 2027-01-02 | Pre-order (Frontend) | `F05` | 4h | `Cần làm` | https://trello.com/c/w6ZwHhrF |
@@ -263,16 +263,20 @@ Trình tự thực hiện chuẩn:
   ```
 
 #### Ngày 25/12/2026 — `T11`: Xây API tạo đơn, kiểm tra xung đột, `Idempotency-Key` và tra cứu đơn (`F04`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/H65hj3wN
+- **Trạng thái:** `Đã xong` ngày 16/12/2026 | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/H65hj3wN
 - **Phạm vi kỹ thuật (Backend `booking/`):**
   - Flyway migration `V5__create_booking_logs_and_idempotency.sql`: bảng `reservation_logs` (append-only) & `idempotency_keys` (scope caller + endpoint + key + payload hash + response).
   - `POST /api/v1/reservations` (`CUSTOMER`): nhận `tableId`, `startTime` (`+07:00`), `partySize`, `contactName`, `contactPhone`, `note`, `items` tùy chọn, `expectedTotal`, header `Idempotency-Key` (UUID v4).
   - Dùng transaction + Pessimistic lock trên bàn (`dining_tables` row lock) chống Race Condition (`R01`, `NFR-R02`), kiểm tra giới hạn ≤ 3 đơn tương lai/khách và không chồng lấn đơn của cùng khách trên bàn khác (`BR-04.04`), sinh mã `RByyMMdd-XXXXX`, lưu `reservation_items` + log `CREATE`.
   - `GET /api/v1/reservations/me` (phân trang, lọc `status`) và `GET /api/v1/reservations/{code}` (kiểm tra chủ sở hữu — không thuộc quyền trả `404` theo `NFR-S01.2`).
 - **Checklist & Kiểm chứng:**
-  - [ ] Migration `V5` (`reservation_logs`, `idempotency_keys`).
-  - [ ] `POST /reservations` an toàn đồng thời (50 cặp race condition test `AC-NFR.3`) & `Idempotency-Key` (`AC-04.5`).
-  - [ ] `GET /reservations/me`, `GET /reservations/{code}` đúng phân quyền (`AC-04.4`, `AC-04.6`).
+  - [x] Flyway V5 tạo `reservation_logs` chỉ ghi thêm và `idempotency_keys` duy nhất theo người gọi, endpoint và khóa. Đơn, dòng món, tạm tính, log `CREATE` và phản hồi được lưu cùng giao dịch. Kiểm thử lỗi ghi log xác nhận giao dịch rollback.
+  - [x] `POST /reservations` tái kiểm tra giờ, trạng thái và sức chứa bàn, chuẩn hóa liên hệ, đối chiếu giá từng dòng và tổng, lưu tên và giá món tại lúc đặt. Gửi lại cùng khóa và nội dung trả `200` với kết quả đã lưu, đổi nội dung trả `409 IDEMPOTENCY_KEY_REUSED` (`AC-04.4–04.5`).
+  - [x] Mỗi cặp trong 50 cặp tranh cùng bàn, cùng giờ chỉ tạo một đơn và một log. Đã kiểm chứng thêm cặp lệch 30 phút, hai yêu cầu cùng khách trên hai bàn chồng lấn và hai yêu cầu khi khách đã có hai đơn tương lai. Kịch bản đặt mới đồng thời với đổi bàn được kiểm chứng khi có API đổi bàn ở T16 (`AC-NFR.3`).
+  - [x] `GET /reservations/me` lọc trạng thái và phân trang từ 0. `GET /reservations/{code}` trả chi tiết cho chủ đơn hoặc nhân viên có quyền, trả `404 RESERVATION_NOT_FOUND` khi khách tra đơn của người khác (`AC-04.6`).
+- **Kiểm chứng:** Backend `gradlew.bat --no-daemon test build` đạt 40/40 bài với MySQL 8.4.13. Bảy bài tích hợp T11 cũng đạt trên H2. Frontend đạt 17/17 bài, lint và build.
+- **Tình trạng triển khai:** Mã nguồn đã hoàn thành trong commit `38cba3f`.
+- **Trello:** Đồng bộ checklist và trạng thái thẻ đang chờ quyền ghi Trello trong phiên làm việc.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(booking): hoàn thành API tạo đơn đặt bàn, Idempotency-Key và chống xung đột đồng thời ngày 25/12/2026
