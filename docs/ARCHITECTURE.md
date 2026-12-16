@@ -45,7 +45,7 @@ flowchart TD
 | `iam` | Tài khoản, xác thực JWT, RBAC (`CUSTOMER`, `RECEPTIONIST`, `ADMIN`) — F01 | T04 đã hoàn thành API đăng ký, đăng nhập, hồ sơ và quản trị lễ tân, kèm giới hạn đăng nhập và kiểm tra tài khoản bị khóa. |
 | `menu` | Danh mục, món ăn, lọc dị ứng & giá — F02 | T06 đã hoàn thành API đọc và lọc công khai, CRUD danh mục và món cho quản trị, cập nhật tình trạng phục vụ cho lễ tân và quản trị, cùng xóa mềm món có lịch sử đơn. |
 | `floor` | Khu vực, bàn ăn, trạng thái sơ đồ — F03 | T08 đã hoàn thành migration V4, API đọc và lọc bàn công khai, CRUD khu vực và bàn cho quản trị, cùng kiểm tra đơn liên quan và trả danh sách đơn cần đổi bàn khi ngừng sử dụng bàn. |
-| `booking` | Tìm bàn, đơn đặt, món đặt trước, kiểm tra chồng lấn — F04, F05 | Đã có Entity & Service kiểm tra xung đột/tạm tính |
+| `booking` | Tìm bàn, đơn đặt, món đặt trước, kiểm tra chồng lấn — F04, F05 | T10 hoàn thành API công khai `GET /api/v1/availability` với quy tắc giờ nhà hàng, lọc chồng lấn và gợi ý thay thế. Entity và service nền cho đơn và tạm tính đã có. |
 | `operations` | Duyệt/từ chối/đổi bàn/hủy/check-in, sơ đồ vận hành — F06, F07 | Đã dựng ranh giới module |
 | `chat` | Hội thoại, session cookie 30p, rate limit, `LlmAssistantClient` port — F10 | Đã có parser + port LLM |
 | `job` | Tác vụ định kỳ xử lý quá hạn duyệt / `NO_SHOW` (`FR-07.04`, `NFR-R03.1`) | Đã dựng Scheduler skeleton |

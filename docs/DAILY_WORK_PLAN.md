@@ -42,7 +42,7 @@ Trình tự thực hiện chuẩn:
 | `T07` | 2 | 2026-12-18 | Menu (Frontend) | `F02` | 3h | `Đã xong` | https://trello.com/c/13BXniMG |
 | `T08` | 2 | 2026-12-19 | Floor (Backend) | `F03` | 3h | `Đã xong` | https://trello.com/c/r7BFapD8 |
 | `T09` | 2 | 2026-12-20 | Floor (Frontend) | `F03` | 3h | `Đã xong` | https://trello.com/c/l37wsHKr |
-| `T10` | 3 | 2026-12-23 | Booking - Tìm bàn (Backend) | `F04` | 4h | `Cần làm` | https://trello.com/c/mwbenrB0 |
+| `T10` | 3 | 2026-12-23 | Booking - Tìm bàn (Backend) | `F04` | 4h | `Đã xong` | https://trello.com/c/mwbenrB0 |
 | `T11` | 3 | 2026-12-25 | Booking - Tạo/Tra cứu đơn (Backend) | `F04` | 4h | `Cần làm` | https://trello.com/c/H65hj3wN |
 | `T12` | 3 | 2026-12-27 | Booking (Frontend) | `F04` | 4h | `Cần làm` | https://trello.com/c/vTLkH4XN |
 | `T13` | 4 | 2026-12-30 | Pre-order - Đặt/Sửa món (Backend) | `F05` | 4h | `Cần làm` | https://trello.com/c/Ufl3NUcs |
@@ -238,16 +238,20 @@ Trình tự thực hiện chuẩn:
 ### TUẦN 3: Tìm bàn, Đặt bàn & Đơn của tôi (`F04`)
 
 #### Ngày 23/12/2026 — `T10`: Xây API tìm bàn, kiểm tra khung giờ và gợi ý lựa chọn còn chỗ (`F04`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/mwbenrB0
+- **Trạng thái:** `Đã xong` ngày 16/12/2026 | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/mwbenrB0
 - **Phạm vi kỹ thuật (Backend `booking/`):**
   - `GET /api/v1/availability?date=&time=&partySize=&areaId=` công khai.
   - Kiểm tra quy tắc thời gian `BR-04.01` từ `RestaurantProperties` (giờ nhà hàng `Asia/Ho_Chi_Minh`, mở 10:00–22:00, bước 30p, lượt 120p, đặt trước ≥ 120p, tối đa hôm nay + 30 ngày).
   - Lọc bàn thỏa `BR-04.02–03`, nhóm theo khu vực và sắp bàn vừa sức chứa nhất lên đầu.
   - Khi hết bàn đúng yêu cầu: tìm phương án thay thế (`BR-04.05`): cùng khu vực lệch ±30, ±60, ±90 phút → khu vực khác cùng giờ (ưu tiên ít nhất 2 phương án nếu đủ).
 - **Checklist & Kiểm chứng:**
-  - [ ] `GET /api/v1/availability` đúng biên giờ mở cửa, bước 30p, ngày +30.
-  - [ ] Nhóm theo khu vực, ưu tiên sức chứa nhỏ nhất phù hợp.
-  - [ ] Thuật toán gợi ý phương án thay thế & unit/integration tests `AC-04.1..04.3`, `AC-P.3a`.
+  - [x] `GET /api/v1/availability` công khai kiểm tra định dạng `yyyy-MM-dd` và `HH:mm`, biên mở và đóng cửa, bước 30 phút, thời gian đặt trước 119/120 phút và ngày địa phương +30/+31.
+  - [x] Mảng `tables` trả các bàn liên tiếp theo khu vực và sắp sức chứa tăng dần trong từng khu vực. Đã kiểm chứng lọc trạng thái bàn, sức chứa, ba trạng thái đơn chặn bàn và thời điểm hai lượt dùng bàn tiếp giáp.
+  - [x] Gợi ý lần lượt lệch −30/+30, −60/+60, −90/+90 phút trong khu vực yêu cầu rồi xét khu vực khác cùng giờ. Đã kiểm chứng các trường hợp có hai, một hoặc không có phương án theo `AC-04.1..04.3`. Khi không có phương án, API hướng dẫn đổi ngày, giờ hoặc khu vực.
+  - [x] Đo `AC-P.3a` local với 100 bàn, 50.000 đơn lịch sử và 20 đơn tương lai. Sau 12 lượt làm nóng, 100 yêu cầu tuần tự qua loopback đạt p95 **20,72 ms**, ngưỡng 500 ms và 0 lỗi HTTP. Mẫu gồm 34 lượt tìm mọi khu vực, 33 lượt lọc một khu vực và 33 lượt có gợi ý. Môi trường Windows có 16 CPU logic và 15,6 GiB RAM, Docker có 16 CPU và 7,6 GiB RAM, MySQL 8.4.13.
+- **Kiểm chứng tự động:** Backend `gradlew.bat --no-daemon test build` đạt 33/33 bài trên MySQL 8.4.13. Năm bài mới của T10 cũng đạt trên H2. Frontend đạt 17/17 bài, lint và build.
+- **Tình trạng triển khai:** Mã nguồn đã hoàn thành trong commit `e41e3b3`.
+- **Trello:** Đồng bộ checklist và trạng thái thẻ đang chờ quyền ghi Trello trong phiên làm việc.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(booking): hoàn thành API tìm bàn trống, kiểm tra khung giờ và gợi ý thay thế ngày 23/12/2026
