@@ -31,6 +31,32 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long>,
     Optional<Reservation> lockById(long id);
 
     @Query("""
+            select r.id from Reservation r
+            where r.id > :afterId and r.status in :statuses and r.startTime <= :cutoff
+            order by r.id
+            """)
+    List<Long> findExpiringIds(long afterId, Collection<ReservationStatus> statuses, LocalDateTime cutoff,
+                              Pageable page);
+
+    @Query("""
+            select r from Reservation r
+            where r.startTime >= :start and r.startTime < :end
+              and (r.code = :code or r.contactPhone = :phone)
+            order by r.startTime, r.id
+            """)
+    List<Reservation> lookupForCheckIn(LocalDateTime start, LocalDateTime end, String code, String phone);
+
+    @Query("""
+            select r from Reservation r where r.tableId in :tableIds
+              and (r.status = :servingStatus or (r.status in :unseatedStatuses
+                   and r.startTime >= :start and r.startTime < :end))
+            order by r.startTime, r.id
+            """)
+    List<Reservation> findFloorMapOrders(Collection<Long> tableIds, ReservationStatus servingStatus,
+                                         Collection<ReservationStatus> unseatedStatuses,
+                                         LocalDateTime start, LocalDateTime end);
+
+    @Query("""
             select r from Reservation r where r.customerId = :customerId
               and (:status is null or r.status = :status)
             """)

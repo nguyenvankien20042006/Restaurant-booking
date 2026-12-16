@@ -86,6 +86,18 @@ public class StaffReservationController {
         return lifecycle.changeTable(id, actor(actorId, caller), request.tableId().longValueExact());
     }
 
+    @PostMapping("/{id}/check-in")
+    public ReservationResponse checkIn(@PathVariable long id, @AuthenticationPrincipal Long actorId,
+                                       HttpServletRequest caller) {
+        return lifecycle.checkIn(id, actor(actorId, caller));
+    }
+
+    @PostMapping("/{id}/complete")
+    public ReservationResponse complete(@PathVariable long id, @AuthenticationPrincipal Long actorId,
+                                        HttpServletRequest caller) {
+        return lifecycle.complete(id, actor(actorId, caller));
+    }
+
     private static Actor actor(long id, HttpServletRequest caller) {
         return new Actor(id, caller.isUserInRole("ADMIN") ? UserRole.ADMIN : UserRole.RECEPTIONIST);
     }

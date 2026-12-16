@@ -16,6 +16,8 @@ import ProfilePage from './pages/ProfilePage'
 import RegisterPage from './pages/RegisterPage'
 import ReservationDetailPage from './pages/ReservationDetailPage'
 import StaffMenuAvailabilityPage from './pages/StaffMenuAvailabilityPage'
+import StaffCheckInPage from './pages/StaffCheckInPage'
+import StaffFloorMapPage from './pages/StaffFloorMapPage'
 import StaffReservationDetailPage from './pages/StaffReservationDetailPage'
 import StaffReservationsPage from './pages/StaffReservationsPage'
 import { endAuthSession, updateAuthUser } from './stores/authSession'
@@ -72,7 +74,7 @@ function destination(role: UserRole, from: unknown) {
   if (role === 'CUSTOMER' && typeof from === 'string'
     && (from === '/booking' || from === '/reservations' || /^\/reservations\/[A-Za-z0-9-]+$/.test(from))) return from
   if (from === '/profile' || ((from === '/admin/users' || from === '/admin/menu' || from === '/admin/floor') && role === 'ADMIN')
-    || ((from === '/staff' || from === '/staff/menu'
+    || ((from === '/staff' || from === '/staff/menu' || from === '/staff/check-in' || from === '/staff/floor-map'
       || (typeof from === 'string' && /^\/staff\/reservations\/[0-9]+$/.test(from))) && role !== 'CUSTOMER')) return from
   if (role === 'ADMIN') return '/admin/users'
   if (role === 'RECEPTIONIST') return '/staff'
@@ -218,6 +220,10 @@ function App() {
             <StaffMenuAvailabilityPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
           <Route path="/staff" element={protectedPage((account) =>
             <StaffReservationsPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+          <Route path="/staff/check-in" element={protectedPage((account) =>
+            <StaffCheckInPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+          <Route path="/staff/floor-map" element={protectedPage((account) =>
+            <StaffFloorMapPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
           <Route path="/staff/reservations/:id" element={protectedPage((account) =>
             <StaffReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['RECEPTIONIST', 'ADMIN'])} />
           <Route path="*" element={

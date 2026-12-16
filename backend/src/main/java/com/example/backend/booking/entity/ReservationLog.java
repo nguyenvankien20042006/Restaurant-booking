@@ -72,10 +72,21 @@ public class ReservationLog {
     public static ReservationLog record(Reservation order, long actorId, UserRole role, String action,
                                         ReservationStatus oldStatus, Long previousTableId, String reason,
                                         LocalDateTime now) {
+        return entry(order, actorId, role.name(), action, oldStatus, previousTableId, reason, now);
+    }
+
+    public static ReservationLog expiration(Reservation order, ReservationStatus oldStatus, String action,
+                                            LocalDateTime now) {
+        return entry(order, null, "SYSTEM", action, oldStatus, order.getTableId(), null, now);
+    }
+
+    private static ReservationLog entry(Reservation order, Long actorId, String actorRole, String action,
+                                        ReservationStatus oldStatus, Long previousTableId, String reason,
+                                        LocalDateTime now) {
         ReservationLog entry = new ReservationLog();
         entry.reservationId = order.getId();
         entry.actorId = actorId;
-        entry.actorRole = role.name();
+        entry.actorRole = actorRole;
         entry.action = action;
         entry.oldStatus = oldStatus;
         entry.newStatus = order.getStatus();

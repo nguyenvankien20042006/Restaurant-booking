@@ -13,11 +13,13 @@ import { formatVnd } from '../utils/format'
 
 const actionLabels: Record<StaffAction, string> = {
   confirm: 'Duyệt đơn', reject: 'Từ chối đơn', cancel: 'Hủy đơn', 'change-table': 'Đổi bàn',
+  'check-in': 'Check-in', complete: 'Hoàn thành',
 }
 
 const logActions: Record<string, string> = {
   CREATE: 'Tạo đơn', CONFIRM: 'Duyệt đơn', REJECT: 'Từ chối đơn',
   CANCEL: 'Hủy đơn', CHANGE_TABLE: 'Đổi bàn', UPDATE_ITEMS: 'Sửa món',
+  CHECK_IN: 'Check-in', COMPLETE: 'Hoàn thành', SYSTEM_EXPIRED: 'Tự hủy do quá hạn duyệt', NO_SHOW: 'Không đến',
 }
 
 const actorRoles: Record<string, string> = {
@@ -29,6 +31,14 @@ type DetailView = { detail: StaffReservationDetail; logs: ReservationLog[] }
 export default function StaffReservationDetailPage() {
   const { id = '' } = useParams()
   const { search } = useLocation()
+  const origin = new URLSearchParams(search)
+  const from = origin.get('from')
+  const lookupQuery = origin.get('q')
+  const back = from === 'check-in'
+    ? { to: `/staff/check-in${lookupQuery ? '?' + new URLSearchParams({ q: lookupQuery }) : ''}`, label: 'Về tra cứu check-in' }
+    : from === 'floor-map'
+      ? { to: '/staff/floor-map', label: 'Về sơ đồ bàn' }
+      : { to: `/staff${search}`, label: 'Về danh sách đơn' }
   const orderId = Number(id)
   const [view, setView] = useState<DetailView | null>(null)
   const [error, setError] = useState('')
@@ -57,7 +67,7 @@ export default function StaffReservationDetailPage() {
   const issue = !Number.isSafeInteger(orderId) || orderId <= 0 ? 'Không tìm thấy đơn đặt bàn.' : error
   return (
     <section className="booking-page staff-reservations booking-stack" aria-labelledby="staff-order-title">
-      <Link className="booking-back-link" to={`/staff${search}`}>Về danh sách đơn</Link>
+      <Link className="booking-back-link" to={back.to}>{back.label}</Link>
       <header className="booking-heading">
         <h1 id="staff-order-title">Chi tiết đơn đặt bàn</h1>
         {view && <ReservationStatusBadge status={view.detail.reservation.status} />}
@@ -69,8 +79,9 @@ export default function StaffReservationDetailPage() {
         <>
           <div className="staff-order-overview">
             <ReservationFacts order={view.detail.reservation} />
-            <StaffActions detail={view.detail} onUpdated={() => {
-              setMessage('Đã cập nhật đơn đặt bàn.')
+            <StaffActions detail={view.detail} onUpdated={(action) => {
+              setMessage(action === 'check-in' ? 'Đã check-in. Bàn đang phục vụ. Kiểm tra món đặt trước để báo bếp.'
+                : action === 'complete' ? 'Đã hoàn thành lượt đặt.' : 'Đã cập nhật đơn đặt bàn.')
               refresh()
             }} />
           </div>
@@ -133,49 +144,64 @@ function StaffItems({ detail }: { detail: StaffReservationDetail }) {
   )
 }
 
-function StaffActions({ detail, onUpdated }: { detail: StaffReservationDetail; onUpdated: () => void }) {
+function StaffActions({ detail, onUpdated }: { detail: StaffReservationDetail; onUpdated: (action: StaffAction) => void }) {
   const [action, setAction] = useState<StaffAction | null>(null)
-  const { reservation, needsTableChange, approvalDeadline } = detail
+  const { reservation, needsTableChange, approvalDeadline, checkInWindow } = detail
   const pastApproval = useBookingDeadline(Date.parse(approvalDeadline))
+  const checkInOpen = useBookingDeadline(Date.parse(checkInWindow.opensAt))
+  const checkInClosed = useBookingDeadline(Date.parse(checkInWindow.closesAt))
   const pending = reservation.status === 'PENDING'
-  const unseated = pending || reservation.status === 'CONFIRMED'
-  const blocksTable = unseated || reservation.status === 'CHECKED_IN'
+  const confirmed = reservation.status === 'CONFIRMED'
+  const serving = reservation.status === 'CHECKED_IN'
+  const unseated = pending || confirmed
+  const blocksTable = unseated || serving
   const cannotApprove = needsTableChange || pastApproval
+  const cannotCheckIn = needsTableChange || !checkInOpen || checkInClosed
   return (
     <section className="account-card booking-stack" aria-labelledby="staff-order-actions">
       <h2 id="staff-order-actions">Thao tác</h2>
       {needsTableChange && <p className="staff-warning">Cần đổi bàn</p>}
       {pending && <p className="booking-muted">{pastApproval ? 'Đã qua hạn duyệt.'
         : `Hạn duyệt ${bookingDateTime(approvalDeadline)}`}</p>}
+      {confirmed && <p className="booking-muted">{checkInClosed ? 'Đã hết hạn giữ bàn.'
+        : `Check-in từ ${bookingDateTime(checkInWindow.opensAt)} đến trước ${bookingDateTime(checkInWindow.closesAt)}`}</p>}
+      {serving && <p className="booking-muted">Đang phục vụ</p>}
       {blocksTable ? (
         <div className="account-actions">
           {pending && <button type="button" className="account-button account-button--primary" disabled={cannotApprove}
             onClick={() => setAction('confirm')}>Duyệt đơn</button>}
           {pending && <button type="button" className="account-button"
             onClick={() => setAction('reject')}>Từ chối đơn</button>}
+          {confirmed && <button type="button" className="account-button account-button--primary" disabled={cannotCheckIn}
+            onClick={() => setAction('check-in')}>Check-in</button>}
+          {serving && <button type="button" className="account-button account-button--primary"
+            onClick={() => setAction('complete')}>Hoàn thành</button>}
           <button type="button" className="account-button" onClick={() => setAction('change-table')}>Đổi bàn</button>
           {unseated && <button type="button" className="account-button"
             onClick={() => setAction('cancel')}>Hủy đơn</button>}
         </div>
       ) : <p className="booking-muted">Đơn đã kết thúc.</p>}
       {action === 'change-table' && (
-        <MoveTableDialog detail={detail} dismiss={() => setAction(null)} complete={onUpdated} />
+        <MoveTableDialog detail={detail} dismiss={() => setAction(null)} complete={() => onUpdated('change-table')} />
       )}
       {action && action !== 'change-table' && (
         <ReservationActionDialog title={actionLabels[action]} button="Xác nhận" dismiss={() => setAction(null)}
-          disabled={action === 'confirm' && cannotApprove} submit={async (data) => {
-            await changeStaffReservation(reservation.id, action === 'confirm'
-              ? { action } : { action, reason: String(data.get('reason') ?? '').trim() })
-            onUpdated()
+          disabled={(action === 'confirm' && cannotApprove) || (action === 'check-in' && cannotCheckIn)}
+          submit={async (data) => {
+            await changeStaffReservation(reservation.id, action === 'cancel' || action === 'reject'
+              ? { action, reason: String(data.get('reason') ?? '').trim() } : { action })
+            onUpdated(action)
           }}>
-          {action === 'confirm' ? (
-            <p>{pastApproval ? 'Đã qua hạn duyệt.' : `Xác nhận đơn ${reservation.code} cho bàn ${reservation.tableCode}?`}</p>
-          ) : (
+          {action === 'cancel' || action === 'reject' ? (
             <label className="account-field">
               <span>{action === 'reject' ? 'Lý do từ chối' : 'Lý do hủy'}</span>
               <textarea name="reason" required minLength={5} maxLength={255} rows={3} aria-describedby="staff-reason-hint" />
               <small id="staff-reason-hint">Nhập 5–255 ký tự.</small>
             </label>
+          ) : (
+            <p>{action === 'complete' ? `Kết thúc lượt phục vụ tại bàn ${reservation.tableCode}?`
+              : action === 'check-in' ? `Ghi nhận khách đã đến bàn ${reservation.tableCode}?`
+                : pastApproval ? 'Đã qua hạn duyệt.' : `Xác nhận đơn ${reservation.code} cho bàn ${reservation.tableCode}?`}</p>
           )}
         </ReservationActionDialog>
       )}

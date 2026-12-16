@@ -54,7 +54,11 @@ export default function StaffReservationsPage() {
     <section className="booking-page staff-reservations booking-stack" aria-labelledby="staff-orders-title">
       <header className="booking-heading">
         <h1 id="staff-orders-title">Quầy lễ tân</h1>
-        <Link className="account-button" to="/staff/menu">Cập nhật tình trạng món</Link>
+        <div className="account-actions">
+          <Link className="account-button" to="/staff/check-in">Check-in</Link>
+          <Link className="account-button" to="/staff/floor-map">Sơ đồ bàn</Link>
+          <Link className="account-button" to="/staff/menu">Cập nhật tình trạng món</Link>
+        </div>
       </header>
       <section className="account-card booking-stack" aria-labelledby="staff-list-title">
         <h2 id="staff-list-title">Đơn đặt bàn</h2>

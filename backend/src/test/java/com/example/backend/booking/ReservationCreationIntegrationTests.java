@@ -3,6 +3,7 @@ package com.example.backend.booking;
 import com.example.backend.booking.entity.ReservationLog;
 import com.example.backend.booking.repository.ReservationLogRepository;
 import com.example.backend.iam.security.JwtService;
+import com.example.backend.job.ReservationExpirationJob;
 import jakarta.persistence.EntityManager;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -75,6 +76,9 @@ class ReservationCreationIntegrationTests {
 
     @Autowired
     EntityManager entityManager;
+
+    @Autowired
+    ReservationExpirationJob expirationJob;
 
     @MockitoSpyBean
     ReservationLogRepository logs;
@@ -947,6 +951,179 @@ class ReservationCreationIntegrationTests {
         assertEquals("Nhà hàng sửa chữa", cancelLog.getString("reason"));
     }
 
+    @Test
+    void checkInLookupFindsEveryMatchForTheRestaurantDayAndRequiresStaff() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        Actor staff = actor("RECEPTIONIST");
+        long table = table();
+        var now = restaurantNow();
+        String first = historicOrder(owner, table, "PENDING");
+        String second = historicOrder(owner, table, "CONFIRMED");
+        String tomorrow = historicOrder(owner, table, "CONFIRMED");
+        setOrderStart(idByCode(first), now.plusHours(1));
+        setOrderStart(idByCode(second), now.plusHours(2));
+        setOrderStart(idByCode(tomorrow), now.plusDays(1));
+        jdbc.update("update reservations set contact_phone = '0988880017' where code in (?, ?, ?)", first, second, tomorrow);
+
+        assertError(401, "AUTH_REQUIRED", operationsGet(null, "/check-in/lookup?q=" + first));
+        assertError(403, "ACCESS_DENIED", operationsGet(owner, "/check-in/lookup?q=" + first));
+        assertError(400, "VALIDATION_ERROR", operationsGet(staff, "/check-in/lookup?q=%2B84"));
+        var matches = array(operationsGet(staff, "/check-in/lookup?q=%2B84%2098-888-0017"));
+        assertEquals(2, matches.length());
+        assertEquals(first, matches.getJSONObject(0).getJSONObject("order").getString("code"));
+        assertEquals(second, matches.getJSONObject(1).getJSONObject("order").getString("code"));
+        var exact = array(operationsGet(staff, "/check-in/lookup?q=" + second.toLowerCase(Locale.ROOT)));
+        assertEquals(1, exact.length());
+        assertEquals("CONFIRMED", exact.getJSONObject(0).getJSONObject("order").getString("status"));
+        assertEquals(0, array(operationsGet(staff, "/check-in/lookup?q=" + tomorrow)).length());
+    }
+
+    @Test
+    void checksInOnlyWithinTheWindowAndCompletesTheServingOrderWithItsItems() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        Actor staff = actor("RECEPTIONIST");
+        var now = restaurantNow();
+        long table = table();
+        long dish = dish("85000");
+        JSONObject created = object(201, post(owner, key(), body(table, "19:00")
+                .put("items", new JSONArray().put(line(dish, 1, "85000"))).put("expectedTotal", 85000)));
+        long id = created.getLong("id");
+        setOrderStart(id, now.plusMinutes(30));
+        assertError(409, "INVALID_STATUS_TRANSITION", staffPost(staff, id, "check-in", null));
+        assertError(409, "INVALID_STATUS_TRANSITION", staffPost(staff, id, "complete", null));
+        jdbc.update("update reservations set status = 'CONFIRMED' where id = ?", id);
+        setOrderStart(id, now.plusMinutes(30).plusNanos(1_000));
+        assertError(422, "CHECKIN_WINDOW_EXPIRED", staffPost(staff, id, "check-in", null));
+        setOrderStart(id, now.minusMinutes(15));
+        assertError(422, "CHECKIN_WINDOW_EXPIRED", staffPost(staff, id, "check-in", null));
+        assertEquals(1, history(staff, id).length());
+        setOrderStart(id, now.plusMinutes(30));
+
+        long occupied = idByCode(historicOrder(owner, table, "CHECKED_IN"));
+        setOrderStart(occupied, now.minusHours(4));
+        assertError(409, "TABLE_IN_SERVICE", staffPost(staff, id, "check-in", null));
+        object(200, staffPost(staff, occupied, "complete", null));
+        jdbc.update("update dining_tables set status = 'INACTIVE' where id = ?", table);
+        assertError(409, "TABLE_NOT_AVAILABLE", staffPost(staff, id, "check-in", null));
+        jdbc.update("update dining_tables set status = 'ACTIVE' where id = ?", table);
+
+        var checkedIn = object(200, staffPost(staff, id, "check-in", null));
+        assertEquals("CHECKED_IN", checkedIn.getString("status"));
+        assertEquals(dish, checkedIn.getJSONArray("items").getJSONObject(0).getLong("menuItemId"));
+        assertEquals(now, jdbc.queryForObject("select checked_in_at from reservations where id = ?", LocalDateTime.class, id));
+        assertError(409, "INVALID_STATUS_TRANSITION", staffPost(staff, id, "check-in", null));
+        var completed = object(200, staffPost(staff, id, "complete", null));
+        assertEquals("COMPLETED", completed.getString("status"));
+        assertEquals(now, jdbc.queryForObject("select completed_at from reservations where id = ?", LocalDateTime.class, id));
+        assertError(409, "INVALID_STATUS_TRANSITION", staffPost(staff, id, "complete", null));
+        var entries = history(staff, id);
+        assertEquals(3, entries.length());
+        assertEquals("CHECK_IN", entries.getJSONObject(1).getString("action"));
+        assertEquals("CHECKED_IN", entries.getJSONObject(1).getString("newStatus"));
+        assertEquals("COMPLETE", entries.getJSONObject(2).getString("action"));
+        assertEquals("CHECKED_IN", entries.getJSONObject(2).getString("oldStatus"));
+        assertEquals("COMPLETED", entries.getJSONObject(2).getString("newStatus"));
+        assertEquals(staff.id(), entries.getJSONObject(2).getLong("actorId"));
+    }
+
+    @Test
+    void expirationAndConcurrentRetriesRespectTheDeadlineAndAppendOneSystemLog() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        Actor staff = actor("RECEPTIONIST");
+        LocalDateTime now = restaurantNow();
+        String pendingCode = historicOrder(owner, table(), "PENDING");
+        String confirmedCode = historicOrder(owner, table(), "CONFIRMED");
+        long pending = idByCode(pendingCode);
+        long confirmed = idByCode(confirmedCode);
+        setOrderStart(pending, now.minusMinutes(15).plusSeconds(1));
+        setOrderStart(confirmed, now.minusMinutes(15).plusSeconds(1));
+        expirationJob.processExpiredReservations();
+        assertEquals("PENDING", object(200, get(owner, "/" + pendingCode)).getString("status"));
+        assertEquals("CONFIRMED", object(200, get(owner, "/" + confirmedCode)).getString("status"));
+
+        clock.advance(Duration.ofSeconds(1));
+        assertError(422, "CHECKIN_WINDOW_EXPIRED", staffPost(staff, confirmed, "check-in", null));
+        assertEquals(0, history(staff, confirmed).length());
+        var first = CompletableFuture.runAsync(expirationJob::processExpiredReservations);
+        var second = CompletableFuture.runAsync(expirationJob::processExpiredReservations);
+        CompletableFuture.allOf(first, second).get(20, TimeUnit.SECONDS);
+        expirationJob.processExpiredReservations();
+
+        var cancelled = object(200, get(owner, "/" + pendingCode));
+        assertEquals("CANCELLED", cancelled.getString("status"));
+        assertEquals("SYSTEM_EXPIRED", cancelled.getString("cancellationType"));
+        assertEquals("NO_SHOW", object(200, get(owner, "/" + confirmedCode)).getString("status"));
+        var pendingHistory = history(staff, pending);
+        var confirmedHistory = history(staff, confirmed);
+        assertEquals(1, pendingHistory.length());
+        assertEquals(1, confirmedHistory.length());
+        var cancelledLog = pendingHistory.getJSONObject(0);
+        var noShowLog = confirmedHistory.getJSONObject(0);
+        assertTrue(cancelledLog.isNull("actorId"));
+        assertEquals("SYSTEM", cancelledLog.getString("actorRole"));
+        assertEquals("PENDING", cancelledLog.getString("oldStatus"));
+        assertEquals("SYSTEM_EXPIRED", cancelledLog.getString("action"));
+        assertTrue(noShowLog.isNull("actorId"));
+        assertEquals("SYSTEM", noShowLog.getString("actorRole"));
+        assertEquals("NO_SHOW", noShowLog.getString("action"));
+        assertEquals(restaurantNow(), jdbc.queryForObject("select updated_at from reservations where id = ?",
+                LocalDateTime.class, confirmed));
+    }
+
+    @Test
+    void floorMapPrioritizesInactiveAndServingTablesAndWarnsAboutTheNextConfirmedSlot() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        Actor staff = actor("RECEPTIONIST");
+        LocalDateTime now = restaurantNow();
+        long inactive = table(secondAreaId, 8, "INACTIVE");
+        long serving = table(secondAreaId, 8, "ACTIVE");
+        long pendingTable = table(secondAreaId, 8, "ACTIVE");
+        long expiredTable = table(secondAreaId, 8, "ACTIVE");
+        long inactiveOrder = idByCode(historicOrder(owner, inactive, "CHECKED_IN"));
+        long servingOrder = idByCode(historicOrder(owner, serving, "CHECKED_IN"));
+        long nextConfirmed = idByCode(historicOrder(owner, serving, "CONFIRMED"));
+        long pending = idByCode(historicOrder(owner, pendingTable, "PENDING"));
+        long expired = idByCode(historicOrder(owner, expiredTable, "CONFIRMED"));
+        setOrderStart(inactiveOrder, now.minusHours(3));
+        setOrderStart(servingOrder, now.minusHours(3));
+        jdbc.update("update reservations set checked_in_at = ? where id = ?", now.minusHours(3), servingOrder);
+        setOrderStart(nextConfirmed, now.plusMinutes(30));
+        setOrderStart(pending, now.plusMinutes(60));
+        setOrderStart(expired, now.minusMinutes(15));
+
+        assertError(403, "ACCESS_DENIED", operationsGet(owner, "/floor-map"));
+        assertError(400, "VALIDATION_ERROR", operationsGet(staff, "/floor-map?areaId=0"));
+        var areaMap = "/floor-map?areaId=" + secondAreaId;
+        var result = object(200, operationsGet(staff, areaMap)).getJSONArray("tables");
+        assertEquals("INACTIVE", mappedTable(result, inactive).getString("status"));
+        assertEquals("IN_SERVICE", mappedTable(result, serving).getString("status"));
+        assertEquals(servingOrder, mappedTable(result, serving).getJSONObject("current").getLong("id"));
+        assertEquals(nextConfirmed, mappedTable(result, serving).getJSONObject("nextConfirmedWarning").getLong("id"));
+        assertEquals("BOOKED", mappedTable(result, pendingTable).getString("status"));
+        assertEquals("PENDING", mappedTable(result, pendingTable).getJSONObject("current").getString("status"));
+        assertEquals("FREE", mappedTable(result, expiredTable).getString("status"));
+        assertEquals("CONFIRMED", object(200, staffGet(staff, "/" + expired))
+                .getJSONObject("reservation").getString("status"));
+
+        String earlier = areaMap + "&date=" + now.toLocalDate() + "&at=" + now.minusSeconds(1).toLocalTime();
+        var before = object(200, operationsGet(staff, earlier)).getJSONArray("tables");
+        assertEquals("FREE", mappedTable(before, pendingTable).getString("status"));
+        assertTrue(mappedTable(before, serving).isNull("nextConfirmedWarning"));
+        object(200, staffPost(staff, servingOrder, "complete", null));
+        var after = object(200, operationsGet(staff, areaMap)).getJSONArray("tables");
+        assertEquals("BOOKED", mappedTable(after, serving).getString("status"));
+        assertEquals(nextConfirmed, mappedTable(after, serving).getJSONObject("current").getLong("id"));
+        assertTrue(mappedTable(after, serving).isNull("nextConfirmedWarning"));
+    }
+
+    private static JSONObject mappedTable(JSONArray rows, long tableId) throws Exception {
+        for (int i = 0; i < rows.length(); i++) {
+            var row = rows.getJSONObject(i);
+            if (row.getLong("id") == tableId) return row;
+        }
+        throw new AssertionError("Missing floor map table " + tableId);
+    }
+
     private Actor actor(String role) {
         String email = "t11-" + ++sequence + "@example.test";
         jdbc.update("""
@@ -1082,8 +1259,11 @@ class ReservationCreationIntegrationTests {
     }
 
     private HttpResponse<String> staffGet(Actor actor, String suffix) throws Exception {
-        return http.send(requestAt(actor, "/api/v1/staff/reservations" + suffix).GET().build(),
-                HttpResponse.BodyHandlers.ofString());
+        return operationsGet(actor, "/reservations" + suffix);
+    }
+
+    private HttpResponse<String> operationsGet(Actor actor, String suffix) throws Exception {
+        return http.send(requestAt(actor, "/api/v1/staff" + suffix).GET().build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpRequest staffPostRequest(Actor actor, long id, String action, JSONObject body) {
@@ -1103,7 +1283,10 @@ class ReservationCreationIntegrationTests {
     }
 
     private JSONArray history(Actor actor, long id) throws Exception {
-        var response = staffGet(actor, "/" + id + "/logs");
+        return array(staffGet(actor, "/" + id + "/logs"));
+    }
+
+    private static JSONArray array(HttpResponse<String> response) throws Exception {
         assertEquals(200, response.statusCode(), response.body());
         return new JSONArray(response.body());
     }

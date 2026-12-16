@@ -21,6 +21,13 @@ public interface DiningTableRepository extends JpaRepository<DiningTable, Long> 
 
     List<DiningTable> findByDeletedAtIsNullOrderByCodeAsc();
 
+    @Query("""
+            select t from DiningTable t join fetch t.area a
+            where t.deletedAt is null and (:areaId is null or a.id = :areaId)
+            order by a.sortOrder, a.id, t.code
+            """)
+    List<DiningTable> findFloorMapTables(Long areaId);
+
     Optional<DiningTable> findByIdAndDeletedAtIsNull(long id);
 
     boolean existsByAreaIdAndDeletedAtIsNull(long areaId);

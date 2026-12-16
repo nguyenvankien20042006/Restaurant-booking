@@ -36,6 +36,7 @@ export type StaffReservationDetail = {
   reservation: Reservation
   needsTableChange: boolean
   approvalDeadline: string
+  checkInWindow: CheckInWindow
   itemWarnings: ItemWarning[]
 }
 
@@ -54,9 +55,35 @@ export type ReservationLog = {
   createdAt: string
 }
 
-export type StaffAction = 'confirm' | 'reject' | 'cancel' | 'change-table'
-type StaffCommand = { action: 'confirm' } | { action: 'reject' | 'cancel'; reason: string }
+export type StaffAction = 'confirm' | 'reject' | 'cancel' | 'change-table' | 'check-in' | 'complete'
+export type CheckInWindow = { opensAt: string; closesAt: string }
+type StaffCommand = { action: 'confirm' | 'check-in' | 'complete' } | { action: 'reject' | 'cancel'; reason: string }
   | { action: 'change-table'; tableId: number }
+
+export type CheckInMatch = { order: StaffReservationSummary; window: CheckInWindow }
+
+export type FloorSlot = {
+  id: number
+  code: string
+  status: ReservationStatus
+  startTime: string
+  endTime: string
+  partySize: number
+}
+
+export type FloorMapTable = {
+  id: number
+  code: string
+  areaId: number
+  areaName: string
+  capacity: number
+  status: 'INACTIVE' | 'IN_SERVICE' | 'BOOKED' | 'FREE'
+  current: FloorSlot | null
+  next: FloorSlot | null
+  nextConfirmedWarning: FloorSlot | null
+}
+
+export type FloorMap = { at: string; tables: FloorMapTable[] }
 
 const path = '/api/v1/staff/reservations'
 
@@ -71,6 +98,15 @@ export function getStaffReservation(id: number, signal?: AbortSignal) {
 
 export function getReservationLogs(id: number, signal?: AbortSignal) {
   return requestJson<ReservationLog[]>(`${path}/${id}/logs`, { signal })
+}
+
+export function lookupCheckIn(query: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ q: query })
+  return requestJson<CheckInMatch[]>(`/api/v1/staff/check-in/lookup?${params}`, { signal })
+}
+
+export function getFloorMap(signal?: AbortSignal) {
+  return requestJson<FloorMap>('/api/v1/staff/floor-map', { signal })
 }
 
 export function changeStaffReservation(id: number, { action, ...body }: StaffCommand) {

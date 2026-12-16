@@ -37,6 +37,23 @@ public class BookingTimePolicy {
         return start.plusMinutes(properties.holdGraceMinutes());
     }
 
+    public LocalDateTime earliestCheckIn(LocalDateTime start) {
+        return start.minusMinutes(properties.earlyCheckinMinutes());
+    }
+
+    public LocalDateTime latestCheckIn(LocalDateTime start) {
+        return start.plusMinutes(properties.holdGraceMinutes());
+    }
+
+    public LocalDateTime expirationCutoff(LocalDateTime now) {
+        return now.minusMinutes(properties.holdGraceMinutes());
+    }
+
+    public boolean canCheckInAt(LocalDateTime start, LocalDateTime at) {
+        return at.toLocalDate().equals(start.toLocalDate())
+                && !at.isBefore(earliestCheckIn(start)) && at.isBefore(latestCheckIn(start));
+    }
+
     public LocalDateTime customerChangeDeadline(LocalDateTime start) {
         return start.minusMinutes(120);
     }

@@ -314,6 +314,82 @@
   border-block-start: 1px solid var(--account-line);
 }
 
+.check-in-search,
+.live-floor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.check-in-search .account-field,
+.live-floor-toolbar .account-field {
+  flex: 1 1 15rem;
+  max-inline-size: 28rem;
+}
+
+.live-floor-update {
+  margin-inline-start: auto;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
+.live-floor-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.live-floor-table {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  border: 1px solid var(--account-line);
+  border-radius: 0.55rem;
+  background: #fff;
+}
+
+.live-floor-badge,
+.live-floor-pending {
+  inline-size: fit-content;
+  border-radius: 0.4rem;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: #17492f;
+  background: #eaf4eb;
+}
+
+.live-floor-table[data-status='INACTIVE'] .live-floor-badge {
+  color: #474951;
+  background: #ebedf1;
+}
+
+.live-floor-table[data-status='IN_SERVICE'] .live-floor-badge {
+  color: #204c70;
+  background: #e4f0fc;
+}
+
+.live-floor-table[data-status='BOOKED'] .live-floor-badge,
+.live-floor-pending {
+  color: #664b15;
+  background: #fff3d6;
+}
+
+.live-floor-pending {
+  display: inline-block;
+  margin-inline-start: 0.35rem;
+}
+
+.live-floor-table a {
+  color: var(--account-green);
+  font-weight: 650;
+}
+
 @media (max-width: 56rem) {
   .staff-reservation-filters,
   .staff-order-overview {

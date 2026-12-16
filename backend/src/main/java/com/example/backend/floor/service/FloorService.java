@@ -127,6 +127,11 @@ public class FloorService {
         return tables.findIdsByAreaId(areaId);
     }
 
+    @Transactional(readOnly = true)
+    public List<TableReference> findFloorMapTables(Long areaId) {
+        return tables.findFloorMapTables(areaId).stream().map(TableReference::from).toList();
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public TableReference lockTableForBooking(long id, int partySize) {
         DiningTable table = tables.lockCurrentTable(id).orElseThrow(FloorService::unavailableTable);

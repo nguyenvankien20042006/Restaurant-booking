@@ -30,6 +30,7 @@ const bookingErrors: Record<string, string> = {
   INVALID_STATUS_TRANSITION: 'Trạng thái hiện tại của đơn không cho phép sửa món.',
   ITEMS_EDIT_DEADLINE_PASSED: 'Đã qua hạn sửa món. Bạn có thể sửa món trước giờ đến ít nhất 120 phút.',
   CANCEL_DEADLINE_PASSED: 'Đã qua hạn tự hủy. Vui lòng liên hệ nhà hàng để được hỗ trợ.',
+  CHECKIN_WINDOW_EXPIRED: 'Chưa đến giờ check-in hoặc đã hết hạn giữ bàn.',
   TABLE_IN_SERVICE: 'Bàn đích vẫn đang phục vụ khách. Vui lòng chọn bàn khác.',
   CONCURRENT_MODIFICATION: 'Đơn đang được cập nhật. Vui lòng thử lại.',
   IDEMPOTENCY_KEY_REUSED: 'Thông tin đặt bàn đã thay đổi. Vui lòng kiểm tra lại trước khi gửi.',

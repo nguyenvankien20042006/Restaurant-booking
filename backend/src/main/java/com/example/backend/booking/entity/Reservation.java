@@ -115,6 +115,23 @@ public class Reservation {
         this.updatedAt = now;
     }
 
+    public void checkIn(LocalDateTime now) {
+        this.status = ReservationStatus.CHECKED_IN;
+        this.checkedInAt = now;
+        this.updatedAt = now;
+    }
+
+    public void complete(LocalDateTime now) {
+        this.status = ReservationStatus.COMPLETED;
+        this.completedAt = now;
+        this.updatedAt = now;
+    }
+
+    public void markNoShow(LocalDateTime now) {
+        this.status = ReservationStatus.NO_SHOW;
+        this.updatedAt = now;
+    }
+
     public void cancel(CancellationType type, String reason, LocalDateTime now) {
         this.status = ReservationStatus.CANCELLED;
         this.cancellationType = type;

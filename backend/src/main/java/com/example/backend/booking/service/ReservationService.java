@@ -5,6 +5,7 @@ import com.example.backend.booking.repository.ReservationLogRepository;
 import com.example.backend.booking.repository.ReservationRepository;
 import com.example.backend.booking.repository.ReservationRepository.TableInterval;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -71,6 +72,10 @@ public class ReservationService {
 
     public boolean hasCheckedInReservation(long tableId) {
         return repository.existsByTableIdAndStatus(tableId, ReservationStatus.CHECKED_IN);
+    }
+
+    public List<Long> findExpiringIds(long afterId, LocalDateTime cutoff, int limit) {
+        return repository.findExpiringIds(afterId, UNSEATED_STATUSES, cutoff, PageRequest.of(0, limit));
     }
 
     public boolean hasFuturePartyOverCapacity(long tableId, LocalDateTime now, int capacity) {

@@ -1,6 +1,8 @@
 package com.example.backend.booking.service;
 
 import com.example.backend.booking.dto.ReservationResponse;
+import com.example.backend.booking.dto.StaffReservationResponses.CheckInMatch;
+import com.example.backend.booking.dto.StaffReservationResponses.CheckInWindow;
 import com.example.backend.booking.dto.StaffReservationResponses.Detail;
 import com.example.backend.booking.dto.StaffReservationResponses.ItemWarning;
 import com.example.backend.booking.dto.StaffReservationResponses.Log;
@@ -13,6 +15,7 @@ import com.example.backend.booking.repository.ReservationLogRepository;
 import com.example.backend.booking.repository.ReservationRepository;
 import com.example.backend.common.exception.ResourceNotFoundException;
 import com.example.backend.common.exception.ValidationException;
+import com.example.backend.common.validation.VietnamesePhoneNumber;
 import com.example.backend.floor.dto.FloorResponses.TableReference;
 import com.example.backend.floor.service.FloorService;
 import com.example.backend.menu.entity.MenuAvailability;
@@ -77,13 +80,8 @@ public class StaffReservationReadService {
 
         var result = orders.findAll(matches(day, status, tableIds, keyword), PageRequest.of(page, PAGE_SIZE, BY_ARRIVAL));
         var tables = references(result.getContent().stream().map(Reservation::getTableId).distinct().toList());
-        List<Summary> rows = result.getContent().stream().map(order -> {
-            var table = tables.get(order.getTableId());
-            return new Summary(order.getId(), order.getCode(), table.id(), table.code(), table.areaId(), table.areaName(),
-                    ReservationResponse.atRestaurant(order.getStartTime()), ReservationResponse.atRestaurant(order.getEndTime()),
-                    order.getPartySize(), order.getContactName(), order.getContactPhone(), order.getStatus(),
-                    needsTableChange(order, table));
-        }).toList();
+        List<Summary> rows = result.getContent().stream()
+                .map(order -> summary(order, tables.get(order.getTableId()))).toList();
         return new Page(day, rows, page, PAGE_SIZE, result.getTotalElements(), result.getTotalPages());
     }
 
@@ -103,7 +101,35 @@ public class StaffReservationReadService {
             }
         }
         return new Detail(ReservationResponse.from(order, table, rows), needsTableChange(order, table),
-                ReservationResponse.atRestaurant(times.approvalDeadline(order.getStartTime())), warnings);
+                ReservationResponse.atRestaurant(times.approvalDeadline(order.getStartTime())), checkInWindow(order), warnings);
+    }
+
+    public List<CheckInMatch> lookupForCheckIn(String rawQuery) {
+        String query = rawQuery.strip();
+        String compact = query.replaceAll("[\\s.()-]", "");
+        boolean phoneQuery = compact.startsWith("+") || compact.matches("[0-9]+");
+        String phone = phoneQuery ? VietnamesePhoneNumber.normalize(compact, "q") : null;
+        String code = phoneQuery ? null : query.toUpperCase(Locale.ROOT);
+        if (code != null && !code.matches("[A-Z0-9-]{1,14}")) {
+            throw new ValidationException("Invalid query", Map.of("q", "Use a reservation code or a Vietnamese mobile number"));
+        }
+        var today = times.now().toLocalDate();
+        var matches = orders.lookupForCheckIn(today.atStartOfDay(), today.plusDays(1).atStartOfDay(), code, phone);
+        var tables = references(matches.stream().map(Reservation::getTableId).distinct().toList());
+        return matches.stream().map(order -> new CheckInMatch(
+                summary(order, tables.get(order.getTableId())), checkInWindow(order))).toList();
+    }
+
+    private CheckInWindow checkInWindow(Reservation order) {
+        return new CheckInWindow(ReservationResponse.atRestaurant(times.earliestCheckIn(order.getStartTime())),
+                ReservationResponse.atRestaurant(times.latestCheckIn(order.getStartTime())));
+    }
+
+    private static Summary summary(Reservation order, TableReference table) {
+        return new Summary(order.getId(), order.getCode(), table.id(), table.code(), table.areaId(), table.areaName(),
+                ReservationResponse.atRestaurant(order.getStartTime()), ReservationResponse.atRestaurant(order.getEndTime()),
+                order.getPartySize(), order.getContactName(), order.getContactPhone(), order.getStatus(),
+                needsTableChange(order, table));
     }
 
     public List<Log> history(long id) {

@@ -47,7 +47,7 @@ export type Reservation = ReservationSummary & {
   note: string | null
   source: string
   cancellationReason: string | null
-  cancellationType?: 'REJECTED' | 'STAFF_CANCELLED' | 'CUSTOMER_CANCELLED' | null
+  cancellationType?: 'REJECTED' | 'STAFF_CANCELLED' | 'CUSTOMER_CANCELLED' | 'SYSTEM_EXPIRED' | null
   items: {
     menuItemId: number
     itemName: string

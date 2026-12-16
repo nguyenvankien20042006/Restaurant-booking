@@ -45,6 +45,7 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    systemProperty 'app.jobs.expiration-enabled', 'false'
 }
 
 tasks.named('jacocoTestReport') {

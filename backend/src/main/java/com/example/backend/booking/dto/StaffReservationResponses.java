@@ -16,7 +16,11 @@ public final class StaffReservationResponses {
     public record Page(LocalDate date, List<Summary> items, int page, int size, long totalElements, int totalPages) {}
 
     public record Detail(ReservationResponse reservation, boolean needsTableChange, OffsetDateTime approvalDeadline,
-                         List<ItemWarning> itemWarnings) {}
+                         CheckInWindow checkInWindow, List<ItemWarning> itemWarnings) {}
+
+    public record CheckInWindow(OffsetDateTime opensAt, OffsetDateTime closesAt) {}
+
+    public record CheckInMatch(Summary order, CheckInWindow window) {}
 
     public record ItemWarning(long menuItemId, String itemName, String code) {}
 

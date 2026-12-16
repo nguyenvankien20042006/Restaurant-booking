@@ -13,10 +13,10 @@ export function ReservationFacts({ order }: { order: Reservation }) {
         <div><dt>Tên liên hệ</dt><dd>{order.contactName}</dd></div>
         <div><dt>Số điện thoại</dt><dd>{order.contactPhone}</dd></div>
         {order.note && <div className="booking-wide"><dt>Ghi chú</dt><dd>{order.note}</dd></div>}
-        {order.cancellationReason && (
+        {(order.cancellationReason || order.cancellationType === 'SYSTEM_EXPIRED') && (
           <div className="booking-wide">
             <dt>{order.cancellationType === 'REJECTED' ? 'Lý do từ chối' : 'Lý do hủy'}</dt>
-            <dd>{order.cancellationReason}</dd>
+            <dd>{order.cancellationType === 'SYSTEM_EXPIRED' ? 'Quá hạn duyệt đơn' : order.cancellationReason}</dd>
           </div>
         )}
       </dl>

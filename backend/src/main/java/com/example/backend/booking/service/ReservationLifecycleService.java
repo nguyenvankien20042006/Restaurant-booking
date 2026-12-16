@@ -66,6 +66,53 @@ public class ReservationLifecycleService {
         return cancel(order, actor, CancellationType.REJECTED, "REJECT", reason, times.now());
     }
 
+    public ReservationResponse checkIn(long id, Actor actor) {
+        Reservation order = lockOrder(id);
+        requireStatus(order.getStatus() == ReservationStatus.CONFIRMED);
+        requireCheckInWindow(order, times.now());
+        long tableId = order.getTableId();
+        floor.lockTableForBooking(tableId, order.getPartySize());
+        LocalDateTime now = times.now();
+        requireCheckInWindow(order, now);
+        if (conflicts.hasCheckedInReservation(tableId)) {
+            throw new ConflictException("TABLE_IN_SERVICE", "The table is still serving guests");
+        }
+        LocalDateTime savedAt = now.truncatedTo(ChronoUnit.MICROS);
+        order.checkIn(savedAt);
+        return record(order, actor, "CHECK_IN", ReservationStatus.CONFIRMED, tableId, null, savedAt);
+    }
+
+    public ReservationResponse complete(long id, Actor actor) {
+        Reservation order = lockOrder(id);
+        requireStatus(order.getStatus() == ReservationStatus.CHECKED_IN);
+        LocalDateTime savedAt = times.now().truncatedTo(ChronoUnit.MICROS);
+        order.complete(savedAt);
+        return record(order, actor, "COMPLETE", ReservationStatus.CHECKED_IN, order.getTableId(), null, savedAt);
+    }
+
+    public void expire(long id, LocalDateTime now) {
+        Reservation order = orders.lockById(id).orElse(null);
+        if (order == null || !order.getStatus().isUnseated()
+                || order.getStartTime().isAfter(times.expirationCutoff(now))) {
+            return;
+        }
+        ReservationStatus previous = order.getStatus();
+        LocalDateTime savedAt = now.truncatedTo(ChronoUnit.MICROS);
+        if (previous == ReservationStatus.PENDING) {
+            order.cancel(CancellationType.SYSTEM_EXPIRED, null, savedAt);
+            logs.save(ReservationLog.expiration(order, previous, "SYSTEM_EXPIRED", savedAt));
+        } else {
+            order.markNoShow(savedAt);
+            logs.save(ReservationLog.expiration(order, previous, "NO_SHOW", savedAt));
+        }
+    }
+
+    private void requireCheckInWindow(Reservation order, LocalDateTime now) {
+        if (!times.canCheckInAt(order.getStartTime(), now)) {
+            throw new BusinessRuleException("CHECKIN_WINDOW_EXPIRED", "The reservation is outside the check-in window");
+        }
+    }
+
     public ReservationResponse cancelByStaff(long id, Actor actor, String reason) {
         Reservation order = lockOrder(id);
         requireStatus(order.getStatus().isUnseated());
