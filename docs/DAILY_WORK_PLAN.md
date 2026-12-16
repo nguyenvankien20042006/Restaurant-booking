@@ -45,7 +45,7 @@ Trình tự thực hiện chuẩn:
 | `T10` | 3 | 2026-12-23 | Booking - Tìm bàn (Backend) | `F04` | 4h | `Đã xong` | https://trello.com/c/mwbenrB0 |
 | `T11` | 3 | 2026-12-25 | Booking - Tạo/Tra cứu đơn (Backend) | `F04` | 4h | `Đã xong` | https://trello.com/c/H65hj3wN |
 | `T12` | 3 | 2026-12-27 | Booking (Frontend) | `F04` | 4h | `Đã xong` | https://trello.com/c/vTLkH4XN |
-| `T13` | 4 | 2026-12-30 | Pre-order - Đặt/Sửa món (Backend) | `F05` | 4h | `Cần làm` | https://trello.com/c/Ufl3NUcs |
+| `T13` | 4 | 2026-12-30 | Pre-order - Đặt/Sửa món (Backend) | `F05` | 4h | `Đã xong` | https://trello.com/c/Ufl3NUcs |
 | `T14` | 4 | 2027-01-02 | Pre-order (Frontend) | `F05` | 4h | `Cần làm` | https://trello.com/c/w6ZwHhrF |
 | `T15` | 4 | 2027-01-03 | QA & Integration Testing | `F04–F05` | 3h | `Cần làm` | https://trello.com/c/uUGaH09b |
 | `T16` | 5 | 2027-01-07 | Operations - Lễ tân (BE & FE) | `F06` | 4h | `Cần làm` | https://trello.com/c/kGe1klcq |
@@ -313,16 +313,18 @@ Trình tự thực hiện chuẩn:
 ### TUẦN 4: Đặt trước & Sửa món (`F05`) + Kiểm thử Tích hợp (`T15`)
 
 #### Ngày 30/12/2026 — `T13`: Xây API tạo/sửa món đặt trước, đối chiếu giá và tạm tính (`F05`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/Ufl3NUcs
+- **Trạng thái:** `Đã xong` ngày 16/12/2026 | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/Ufl3NUcs
 - **Phạm vi kỹ thuật (Backend `booking/`):**
   - `PUT /api/v1/reservations/{id}/items` cho chủ đơn khi đơn `PENDING`/`CONFIRMED` và còn ≥ 120 phút trước `startTime`.
   - Kiểm tra `BR-05.01–04`: gộp dòng trùng `menuItemId`, tối đa 30 món/đơn, số lượng 1–50, ghi chú món ≤ 255 ký tự.
   - Đối chiếu giá từng dòng `expectedUnitPrice` + `expectedTotal`: nếu có bất kỳ món nào đổi giá (kể cả khi 2 thay đổi bù nhau giữ nguyên tổng) → trả `409 PRICE_CHANGED` kèm chi tiết chênh lệch (`CX-05`).
   - Snapshot `item_name` & `unit_price` trên dòng còn lại; món đã hết/ẩn đã có trong đơn chỉ cho giữ/giảm/bỏ, chặn thêm mới hoặc tăng số lượng (`BR-05.04`); ghi 1 log `UPDATE_ITEMS`.
 - **Checklist & Kiểm chứng:**
-  - [ ] `PUT /reservations/{id}/items` đầy đủ quy tắc `BR-05.01–04`.
-  - [ ] Trả `409 PRICE_CHANGED` chi tiết từng dòng khi lệch giá.
-  - [ ] Unit/Integration tests đạt ≥ 80% line coverage thành phần tính giá (`NFR-M01.2`, `AC-05.1..05.3`).
+  - [x] `PUT /reservations/{id}/items` áp dụng `BR-05.01–04`, kiểm tra chủ đơn, trạng thái và mốc 120/119 phút. Lưu danh sách món, tạm tính và một log `UPDATE_ITEMS` trong cùng giao dịch. Khóa đơn để xử lý tuần tự hai yêu cầu sửa đồng thời.
+  - [x] Trả `409 PRICE_CHANGED` với đơn giá dự kiến và đơn giá áp dụng theo từng dòng, cùng tạm tính dự kiến và tạm tính mới. Dòng giữ lại đối chiếu với giá đã lưu. Món mới hoặc được thêm lại sau khi xóa dùng giá thực đơn.
+  - [x] Kiểm thử tích hợp phần API của `AC-05.1..05.3`. JaCoCo đo `ReservationPricingService` đạt 48/49 dòng (97,96%), vượt ngưỡng 80% của `NFR-M01.2`.
+- **Kiểm chứng:** Backend `gradlew.bat --no-daemon --rerun-tasks test build jacocoTestReport jacocoTestCoverageVerification` đạt 46/46 bài với MySQL 8.4.13, gồm 5 bài tích hợp mới cho T13. Frontend đạt 20/20 bài, lint và build.
+- **Trello:** Chưa đồng bộ thẻ T13 vì phiên làm việc chưa có kết nối ghi vào Trello.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(booking): hoàn thành API sửa món đặt trước, đối chiếu giá từng dòng và tính tạm tính ngày 30/12/2026
