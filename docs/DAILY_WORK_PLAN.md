@@ -41,7 +41,7 @@ Trình tự thực hiện chuẩn:
 | `T06` | 2 | 2026-12-16 | Menu (Backend) | `F02` | 3h | `Đã xong` | https://trello.com/c/Euyt7XPn |
 | `T07` | 2 | 2026-12-18 | Menu (Frontend) | `F02` | 3h | `Đã xong` | https://trello.com/c/13BXniMG |
 | `T08` | 2 | 2026-12-19 | Floor (Backend) | `F03` | 3h | `Đã xong` | https://trello.com/c/r7BFapD8 |
-| `T09` | 2 | 2026-12-20 | Floor (Frontend) | `F03` | 3h | `Cần làm` | https://trello.com/c/l37wsHKr |
+| `T09` | 2 | 2026-12-20 | Floor (Frontend) | `F03` | 3h | `Đã xong` | https://trello.com/c/l37wsHKr |
 | `T10` | 3 | 2026-12-23 | Booking - Tìm bàn (Backend) | `F04` | 4h | `Cần làm` | https://trello.com/c/mwbenrB0 |
 | `T11` | 3 | 2026-12-25 | Booking - Tạo/Tra cứu đơn (Backend) | `F04` | 4h | `Cần làm` | https://trello.com/c/H65hj3wN |
 | `T12` | 3 | 2026-12-27 | Booking (Frontend) | `F04` | 4h | `Cần làm` | https://trello.com/c/vTLkH4XN |
@@ -214,15 +214,17 @@ Trình tự thực hiện chuẩn:
   ```
 
 #### Ngày 20/12/2026 — `T09`: Dựng giao diện quản lý khu vực, bàn và bộ lọc công khai (`F03`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Trung bình | **Trello:** https://trello.com/c/l37wsHKr
+- **Trạng thái:** `Đã xong` ngày 16/12/2026 | **Ước tính:** 3h | **Ưu tiên:** Trung bình | **Trello:** https://trello.com/c/l37wsHKr
 - **Phạm vi kỹ thuật (Frontend `frontend/src/`):**
   - Tạo `src/api/floorApi.ts`.
   - Giao diện công khai xem khu vực hoạt động và lọc bàn theo khu vực/sức chứa.
   - Giao diện Admin quản lý khu vực & bàn ăn, hiển thị hộp thoại cảnh báo các đơn tương lai cần đổi bàn khi chuyển bàn sang `Ngừng sử dụng`.
 - **Checklist & Kiểm chứng:**
-  - [ ] `floorApi.ts` và bộ lọc bàn công khai.
-  - [ ] Trang Quản lý khu vực & bàn cho Admin kèm cảnh báo đơn bị ảnh hưởng.
-  - [ ] Pass `npm test`, `npm run lint`, `npm run build` (`AC-03.1..03.3`, `AC-IF.1`).
+  - [x] `floorApi.ts` và trang `/tables` xem khu vực đang hoạt động, lọc bàn theo khu vực và sức chứa. Đã kiểm chứng áp dụng, đặt lại bộ lọc, kết quả rỗng và việc bàn ngừng sử dụng biến mất khỏi danh sách công khai trên Chrome 360 px.
+  - [x] Trang `/admin/floor` cho ADMIN tạo, sửa, xóa khu vực và bàn, xem lỗi nghiệp vụ và cập nhật trạng thái bàn. Chrome 1024 px đã kiểm chứng hộp thoại hiển thị mã đơn, giờ Việt Nam, số khách và trạng thái khi ngừng bàn. Đóng bằng Escape trả focus về nút thao tác. Tài khoản khách bị từ chối khi mở trang quản trị.
+  - [x] Frontend `npm test` đạt 17/17 bài, `npm run lint` và `npm run build` đạt. Backend `gradlew.bat --no-daemon test build` đạt 28/28 bài trên MySQL 8.4.13. Đã đối chiếu `AC-03.1..03.3` và phần giao diện khu vực, bàn của `AC-IF.1`.
+- **Tình trạng triển khai:** Mã nguồn đã hoàn thành trong commit `8b3be94`.
+- **Trello:** Đồng bộ checklist và trạng thái thẻ đang chờ quyền ghi Trello trong phiên làm việc.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(frontend,floor): hoàn thành giao diện quản lý khu vực, bàn ăn và bộ lọc công khai ngày 20/12/2026

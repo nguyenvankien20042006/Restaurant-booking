@@ -58,4 +58,4 @@ flowchart TD
 - `src/components/` chứa các thành phần giao diện dùng lại cho tài khoản, thực đơn và hội thoại.
 - T05 đã hoàn thành giao diện đăng ký, đăng nhập, hồ sơ và quản trị lễ tân. `src/stores/` quản lý phiên và `App.tsx` kiểm tra vai trò trên các tuyến được bảo vệ.
 - T07 đã hoàn thành trang thực đơn công khai có bộ lọc, trang cập nhật tình trạng phục vụ cho lễ tân và trang CRUD thực đơn cho quản trị.
-- Giao diện quản lý và lọc bàn sử dụng API T08 thuộc phạm vi T09.
+- T09 hoàn thành trang công khai `/tables` để xem khu vực và lọc bàn theo sức chứa. Trang `/admin/floor` quản lý khu vực và bàn, đồng thời hiển thị các đơn cần đổi bàn sau khi ngừng sử dụng bàn.
