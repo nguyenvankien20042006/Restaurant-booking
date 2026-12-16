@@ -1,6 +1,7 @@
 package com.example.backend.booking.service;
 
 import com.example.backend.booking.dto.ReservationCreateRequest.Item;
+import com.example.backend.booking.entity.ReservationItem;
 import com.example.backend.common.exception.BusinessRuleException;
 import com.example.backend.common.exception.ConflictException;
 import com.example.backend.common.exception.ValidationException;
@@ -30,6 +31,10 @@ public class ReservationPricingService {
     }
 
     public Quote quote(List<Item> requests, BigDecimal expectedTotal) {
+        return quote(requests, expectedTotal, Map.of());
+    }
+
+    public Quote quote(List<Item> requests, BigDecimal expectedTotal, Map<Long, ReservationItem> existingItems) {
         if (!requests.isEmpty() && expectedTotal == null) {
             throw invalid("expectedTotal", "Required when ordering items");
         }
@@ -58,18 +63,17 @@ public class ReservationPricingService {
             }
 
             BookingItem item = catalog.get(id);
-            if (item == null || !item.published()) {
-                throw new BusinessRuleException("MENU_ITEM_UNAVAILABLE", "The menu item cannot be ordered",
-                        Map.of("menuItemId", id));
+            ReservationItem existing = existingItems.get(id);
+            if (existing == null || quantity > existing.getQuantity()) {
+                requireOrderable(id, item);
             }
-            if (item.availability() != MenuAvailability.AVAILABLE) {
-                throw new BusinessRuleException("MENU_ITEM_SOLD_OUT", "The menu item is sold out",
-                        Map.of("menuItemId", id));
-            }
+
+            String name = existing == null ? item.name() : existing.getItemName();
+            BigDecimal unitPrice = existing == null ? item.price() : existing.getUnitPrice();
             lines.stream().map(Item::expectedUnitPrice)
-                    .filter(price -> price.compareTo(item.price()) != 0).distinct()
-                    .forEach(price -> changes.add(new PriceChange(id, price, item.price())));
-            items.add(new QuotedItem(id, item.name(), item.price(), quantity, note.isEmpty() ? null : note));
+                    .filter(price -> price.compareTo(unitPrice) != 0).distinct()
+                    .forEach(price -> changes.add(new PriceChange(id, price, unitPrice)));
+            items.add(new QuotedItem(id, name, unitPrice, quantity, note.isEmpty() ? null : note));
         }
 
         BigDecimal total = items.stream().map(QuotedItem::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -79,6 +83,17 @@ public class ReservationPricingService {
                     Map.of("items", changes, "expectedTotal", expected, "currentTotal", total));
         }
         return new Quote(items, total);
+    }
+
+    private static void requireOrderable(long id, BookingItem item) {
+        if (item == null || !item.published()) {
+            throw new BusinessRuleException("MENU_ITEM_UNAVAILABLE", "The menu item cannot be ordered",
+                    Map.of("menuItemId", id));
+        }
+        if (item.availability() != MenuAvailability.AVAILABLE) {
+            throw new BusinessRuleException("MENU_ITEM_SOLD_OUT", "The menu item is sold out",
+                    Map.of("menuItemId", id));
+        }
     }
 
     private static ValidationException invalid(String field, String message) {

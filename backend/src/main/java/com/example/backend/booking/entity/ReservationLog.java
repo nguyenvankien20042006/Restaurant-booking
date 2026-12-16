@@ -57,14 +57,25 @@ public class ReservationLog {
     private LocalDateTime createdAt;
 
     public static ReservationLog creation(Reservation order) {
+        return customerAction(order, "CREATE", order.getCreatedAt());
+    }
+
+    public static ReservationLog itemsUpdated(Reservation order, LocalDateTime now) {
+        ReservationLog entry = customerAction(order, "UPDATE_ITEMS", now);
+        entry.oldStatus = order.getStatus();
+        entry.previousTableId = order.getTableId();
+        return entry;
+    }
+
+    private static ReservationLog customerAction(Reservation order, String action, LocalDateTime now) {
         ReservationLog entry = new ReservationLog();
         entry.reservationId = order.getId();
         entry.actorId = order.getCustomerId();
         entry.actorRole = "CUSTOMER";
-        entry.action = "CREATE";
+        entry.action = action;
         entry.newStatus = order.getStatus();
         entry.newTableId = order.getTableId();
-        entry.createdAt = order.getCreatedAt();
+        entry.createdAt = now;
         return entry;
     }
 }

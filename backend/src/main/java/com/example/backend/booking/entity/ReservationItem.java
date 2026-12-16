@@ -55,6 +55,10 @@ public class ReservationItem {
         this.menuItemId = menuItemId;
         this.itemName = itemName;
         this.unitPrice = unitPrice;
+        updateQuantityAndNote(quantity, note);
+    }
+
+    public void updateQuantityAndNote(int quantity, String note) {
         this.quantity = quantity;
         this.note = note;
         this.lineTotal = unitPrice.multiply(BigDecimal.valueOf(quantity));

@@ -1,10 +1,12 @@
 package com.example.backend.booking.controller;
 
 import com.example.backend.booking.dto.ReservationCreateRequest;
+import com.example.backend.booking.dto.ReservationItemsUpdateRequest;
 import com.example.backend.booking.dto.ReservationResponse;
 import com.example.backend.booking.dto.ReservationResponse.CustomerPage;
 import com.example.backend.booking.entity.ReservationStatus;
 import com.example.backend.booking.service.ReservationCreationService;
+import com.example.backend.booking.service.ReservationItemsUpdateService;
 import com.example.backend.booking.service.ReservationReadService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -18,6 +20,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,10 +37,13 @@ public class ReservationController {
 
     private final ReservationCreationService creation;
     private final ReservationReadService read;
+    private final ReservationItemsUpdateService itemsUpdate;
 
-    public ReservationController(ReservationCreationService creation, ReservationReadService read) {
+    public ReservationController(ReservationCreationService creation, ReservationReadService read,
+                                 ReservationItemsUpdateService itemsUpdate) {
         this.creation = creation;
         this.read = read;
+        this.itemsUpdate = itemsUpdate;
     }
 
     @PostMapping
@@ -51,6 +57,13 @@ public class ReservationController {
         return ResponseEntity.status(result.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
                 .location(URI.create("/api/v1/reservations/" + response.code()))
                 .body(response);
+    }
+
+    @PutMapping("/{id}/items")
+    @Operation(summary = "Replace the reservation's pre-order items at least 120 minutes before arrival")
+    public ReservationResponse updateItems(@AuthenticationPrincipal Long customerId, @PathVariable long id,
+                                           @Valid @RequestBody ReservationItemsUpdateRequest request) {
+        return itemsUpdate.update(customerId, id, request);
     }
 
     @GetMapping("/me")

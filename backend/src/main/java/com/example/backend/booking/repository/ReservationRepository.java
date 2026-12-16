@@ -2,9 +2,11 @@ package com.example.backend.booking.repository;
 
 import com.example.backend.booking.entity.Reservation;
 import com.example.backend.booking.entity.ReservationStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDateTime;
@@ -19,6 +21,9 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     Optional<Reservation> findByCodeAndCustomerId(String code, long customerId);
 
     Optional<Reservation> findByCode(String code);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Reservation> findByIdAndCustomerId(long id, long customerId);
 
     @Query("""
             select r from Reservation r where r.customerId = :customerId

@@ -98,4 +98,9 @@ public class Reservation {
         this.createdAt = now;
         this.updatedAt = now;
     }
+
+    public void updateEstimatedTotal(BigDecimal estimatedTotal, LocalDateTime now) {
+        this.estimatedTotal = estimatedTotal;
+        this.updatedAt = now;
+    }
 }

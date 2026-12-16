@@ -243,6 +243,158 @@ class ReservationCreationIntegrationTests {
     }
 
     @Test
+    void restrictsItemEditsToTheOwnerBeforeTheDeadlineInEditableStatuses() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        Actor other = actor("CUSTOMER");
+        Actor staff = actor("RECEPTIONIST");
+        long id = object(201, post(owner, key(), body(table(), "19:00"))).getLong("id");
+        JSONObject empty = edit(new JSONArray(), 0);
+        assertError(401, "AUTH_REQUIRED", putItems(null, id, empty));
+        assertError(403, "ACCESS_DENIED", putItems(staff, id, empty));
+        assertError(404, "RESERVATION_NOT_FOUND", putItems(other, id, empty));
+        assertError(404, "RESERVATION_NOT_FOUND", putItems(owner, Long.MAX_VALUE, empty));
+
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.ofHours(7));
+        setOrderStart(id, now.plusMinutes(120));
+        assertEquals("PENDING", object(200, putItems(owner, id, empty)).getString("status"));
+        jdbc.update("update reservations set status = 'CONFIRMED' where id = ?", id);
+        assertEquals("CONFIRMED", object(200, putItems(owner, id, empty)).getString("status"));
+        setOrderStart(id, now.plusMinutes(119));
+        assertError(422, "ITEMS_EDIT_DEADLINE_PASSED", putItems(owner, id, empty));
+        setOrderStart(id, now.plusMinutes(120));
+        jdbc.update("update reservations set status = 'CANCELLED' where id = ?", id);
+        assertError(409, "INVALID_STATUS_TRANSITION", putItems(owner, id, empty));
+        assertEquals(2, itemUpdateLogs(id));
+    }
+
+    @Test
+    void requiresReconfirmationOfEachChangedPriceEvenWhenTheTotalStaysTheSame() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        JSONObject created = object(201, post(owner, key(), body(table(), "19:00")));
+        long id = created.getLong("id");
+        long first = dish("60000");
+        long second = dish("90000");
+        JSONObject stale = edit(new JSONArray().put(line(first, 1, "50000")).put(line(second, 1, "100000")), 150000);
+        JSONObject conflict = object(409, putItems(owner, id, stale));
+        assertEquals("PRICE_CHANGED", conflict.getString("code"));
+        JSONObject details = conflict.getJSONObject("details");
+        assertEquals(150000, details.getLong("expectedTotal"));
+        assertEquals(150000, details.getLong("currentTotal"));
+        JSONArray changed = details.getJSONArray("items");
+        assertEquals(2, changed.length());
+        assertPriceChange(changed.getJSONObject(0), first, 50000, 60000);
+        assertPriceChange(changed.getJSONObject(1), second, 100000, 90000);
+        assertEquals(0, itemUpdateLogs(id));
+        assertEquals(0, object(200, get(owner, "/" + created.getString("code"))).getLong("estimatedTotal"));
+
+        JSONArray current = new JSONArray().put(line(first, 1, "60000")).put(line(second, 1, "90000"));
+        JSONObject totalOnly = object(409, putItems(owner, id, edit(current, 150001)));
+        assertEquals("PRICE_CHANGED", totalOnly.getString("code"));
+        assertEquals(0, totalOnly.getJSONObject("details").getJSONArray("items").length());
+        assertEquals(150000, object(200, putItems(owner, id, edit(current, 150000))).getLong("estimatedTotal"));
+        assertEquals(1, itemUpdateLogs(id));
+    }
+
+    @Test
+    void keepsSnapshotsAndOnlyUsesTheCurrentPriceWhenReaddingARemovedItem() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        long dish = dish("85000");
+        JSONObject created = object(201, post(owner, key(), body(table(), "19:00")
+                .put("items", new JSONArray().put(line(dish, 2, "85000"))).put("expectedTotal", 170000)));
+        long id = created.getLong("id");
+        String code = created.getString("code");
+        String oldName = created.getJSONArray("items").getJSONObject(0).getString("itemName");
+        long rowId = jdbc.queryForObject("select id from reservation_items where reservation_id = ?", Long.class, id);
+        jdbc.update("update menu_items set price = 95000, name_vi = 'T13 New Name' where id = ?", dish);
+        assertEquals(170000, object(200, get(owner, "/" + code)).getLong("estimatedTotal"));
+        assertEquals(255000, object(200, putItems(owner, id,
+                edit(new JSONArray().put(line(dish, 3, "85000")), 255000))).getLong("estimatedTotal"));
+
+        jdbc.update("update menu_items set availability = 'SOLD_OUT' where id = ?", dish);
+        assertError(422, "MENU_ITEM_SOLD_OUT", putItems(owner, id, edit(new JSONArray().put(line(dish, 4, "85000")), 340000)));
+        JSONObject kept = object(200, putItems(owner, id, edit(new JSONArray().put(line(dish, 3, "85000")), 255000)));
+        assertEquals(oldName, kept.getJSONArray("items").getJSONObject(0).getString("itemName"));
+
+        jdbc.update("update menu_items set visible = false where id = ?", dish);
+        assertError(422, "MENU_ITEM_UNAVAILABLE", putItems(owner, id, edit(new JSONArray().put(line(dish, 4, "85000")), 340000)));
+        jdbc.update("update menu_items set deleted_at = CURRENT_TIMESTAMP where id = ?", dish);
+        JSONObject reduced = object(200, putItems(owner, id,
+                edit(new JSONArray().put(line(dish, 2, "85000").put("note", "Ít cay")), 170000)));
+        assertEquals(oldName, reduced.getJSONArray("items").getJSONObject(0).getString("itemName"));
+        assertEquals(85000, reduced.getJSONArray("items").getJSONObject(0).getLong("unitPrice"));
+        assertEquals("Ít cay", reduced.getJSONArray("items").getJSONObject(0).getString("note"));
+        assertEquals(rowId, jdbc.queryForObject("select id from reservation_items where reservation_id = ?", Long.class, id));
+
+        JSONObject cleared = object(200, putItems(owner, id, edit(new JSONArray(), 0)));
+        assertEquals(0, cleared.getJSONArray("items").length());
+        assertEquals(0, cleared.getLong("estimatedTotal"));
+        assertError(422, "MENU_ITEM_UNAVAILABLE", putItems(owner, id, edit(new JSONArray().put(line(dish, 1, "85000")), 85000)));
+        jdbc.update("update menu_items set deleted_at = null, visible = true, availability = 'AVAILABLE' where id = ?", dish);
+        assertError(409, "PRICE_CHANGED", putItems(owner, id, edit(new JSONArray().put(line(dish, 1, "85000")), 85000)));
+        JSONObject readded = object(200, putItems(owner, id, edit(new JSONArray().put(line(dish, 1, "95000")), 95000)));
+        assertEquals("T13 New Name", readded.getJSONArray("items").getJSONObject(0).getString("itemName"));
+        assertEquals(95000, readded.getJSONArray("items").getJSONObject(0).getLong("lineTotal"));
+        assertEquals(5, itemUpdateLogs(id));
+        assertEquals(5, count("""
+                select count(*) from reservation_logs where reservation_id = ? and action = 'UPDATE_ITEMS'
+                and actor_id = ? and actor_role = 'CUSTOMER' and old_status = 'PENDING' and new_status = 'PENDING'
+                and previous_table_id = new_table_id
+                """, id, owner.id()));
+    }
+
+    @Test
+    void validatesACompleteReplacementAndAppliesLimitsAfterMergingDuplicateItems() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        long id = object(201, post(owner, key(), body(table(), "19:00"))).getLong("id");
+        long first = dish("1000");
+        JSONArray tooManyItems = new JSONArray().put(line(first, 1, "1000"));
+        for (int i = 0; i < 30; i++) {
+            tooManyItems.put(line(dish("1000"), 1, "1000"));
+        }
+        assertError(400, "VALIDATION_ERROR", putItems(owner, id, edit(tooManyItems, 31000)));
+        assertError(400, "VALIDATION_ERROR", putItems(owner, id, new JSONObject().put("expectedTotal", 0)));
+        assertError(400, "VALIDATION_ERROR", putItems(owner, id, new JSONObject().put("items", new JSONArray())));
+        assertError(400, "VALIDATION_ERROR", putItems(owner, id,
+                edit(new JSONArray().put(line(first, 0, "1000")), 0)));
+        assertError(400, "VALIDATION_ERROR", putItems(owner, id,
+                edit(new JSONArray().put(line(first, 50, "1000")).put(line(first, 1, "1000")), 51000)));
+        assertError(400, "VALIDATION_ERROR", putItems(owner, id,
+                edit(new JSONArray().put(line(first, 1, "1000").put("note", "a".repeat(256))), 1000)));
+        assertError(400, "VALIDATION_ERROR", putItems(owner, id, edit(new JSONArray()
+                .put(line(first, 1, "1000").put("note", "a".repeat(128)))
+                .put(line(first, 1, "1000").put("note", "b".repeat(127))), 2000)));
+        assertEquals(0, itemUpdateLogs(id));
+
+        JSONObject saved = object(200, putItems(owner, id, edit(new JSONArray()
+                .put(line(first, 49, "1000").put("note", "a".repeat(128)))
+                .put(line(first, 1, "1000").put("note", "b".repeat(126))), 50000)));
+        JSONArray rows = saved.getJSONArray("items");
+        assertEquals(1, rows.length());
+        assertEquals(50, rows.getJSONObject(0).getInt("quantity"));
+        assertEquals(255, rows.getJSONObject(0).getString("note").length());
+        assertEquals(50000, rows.getJSONObject(0).getLong("lineTotal"));
+        assertEquals(1, itemUpdateLogs(id));
+    }
+
+    @Test
+    void serializesConcurrentReplacementsForTheSameReservation() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        JSONObject created = object(201, post(owner, key(), body(table(), "19:00")));
+        long id = created.getLong("id");
+        long dish = dish("85000");
+        var first = putItemsRequest(owner, id, edit(new JSONArray().put(line(dish, 1, "85000")), 85000));
+        var second = putItemsRequest(owner, id, edit(new JSONArray().put(line(dish, 2, "85000")), 170000));
+
+        var responses = race(first, second);
+        assertEquals(85000, object(200, responses.get(0)).getLong("estimatedTotal"));
+        assertEquals(170000, object(200, responses.get(1)).getLong("estimatedTotal"));
+        var persisted = object(200, get(owner, "/" + created.getString("code")));
+        assertEquals(1, persisted.getJSONArray("items").length());
+        assertEquals(persisted.getLong("estimatedTotal"), persisted.getJSONArray("items").getJSONObject(0).getLong("lineTotal"));
+        assertEquals(2, itemUpdateLogs(id));
+    }
+
+    @Test
     void replaysConcurrentRequestsAndRejectsAReusedKeyWithDifferentContents() throws Exception {
         Actor customer = actor("CUSTOMER");
         long table = table();
@@ -403,6 +555,25 @@ class ReservationCreationIntegrationTests {
         return jdbc.queryForObject(sql, Integer.class, args);
     }
 
+    private int itemUpdateLogs(long reservationId) {
+        return count("select count(*) from reservation_logs where reservation_id = ? and action = 'UPDATE_ITEMS'", reservationId);
+    }
+
+    private void setOrderStart(long reservationId, LocalDateTime start) {
+        jdbc.update("update reservations set start_time = ?, end_time = ? where id = ?",
+                start, start.plusHours(2), reservationId);
+    }
+
+    private static void assertPriceChange(JSONObject change, long dish, int expected, int current) throws Exception {
+        assertEquals(dish, change.getLong("menuItemId"));
+        assertEquals(expected, change.getInt("expectedUnitPrice"));
+        assertEquals(current, change.getInt("currentUnitPrice"));
+    }
+
+    private static JSONObject edit(JSONArray items, int total) throws Exception {
+        return new JSONObject().put("items", items).put("expectedTotal", total);
+    }
+
     private static JSONObject body(long table, String time) throws Exception {
         return new JSONObject().put("tableId", table).put("startTime", DATE + "T" + time + ":00+07:00")
                 .put("partySize", 4).put("contactName", "Booking Test").put("contactPhone", "+84901234567");
@@ -427,6 +598,15 @@ class ReservationCreationIntegrationTests {
 
     private HttpResponse<String> post(Actor actor, String key, JSONObject payload) throws Exception {
         return http.send(postRequest(actor, key, payload), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpRequest putItemsRequest(Actor actor, long id, JSONObject payload) {
+        return request(actor, "/" + id + "/items").header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
+    }
+
+    private HttpResponse<String> putItems(Actor actor, long id, JSONObject payload) throws Exception {
+        return http.send(putItemsRequest(actor, id, payload), HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> get(Actor actor, String suffix) throws Exception {
