@@ -11,7 +11,7 @@ export type MenuFilters = {
 }
 
 export type CategoryWrite = Omit<MenuCategory, 'id'>
-export type ItemWrite = Omit<MenuItem, 'id' | 'orderable' | 'availability' | 'visible' | 'price'> & { price: string }
+export type ItemWrite = Omit<MenuItem, 'id' | 'orderable' | 'availability' | 'visible' | 'price' | 'priceExact'> & { price: string }
 
 const publicMenu = '/api/v1/menu'
 const staffItems = '/api/v1/staff/menu/items'

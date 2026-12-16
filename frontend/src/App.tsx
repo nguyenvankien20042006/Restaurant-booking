@@ -7,11 +7,14 @@ import ChatPanel from './components/chat/ChatPanel'
 import AdminFloorPage from './pages/AdminFloorPage'
 import AdminMenuPage from './pages/AdminMenuPage'
 import AdminUsersPage from './pages/AdminUsersPage'
+import BookingPage from './pages/BookingPage'
 import FloorPage from './pages/FloorPage'
 import LoginPage from './pages/LoginPage'
 import MenuPage from './pages/MenuPage'
+import MyReservationsPage from './pages/MyReservationsPage'
 import ProfilePage from './pages/ProfilePage'
 import RegisterPage from './pages/RegisterPage'
+import ReservationDetailPage from './pages/ReservationDetailPage'
 import StaffMenuAvailabilityPage from './pages/StaffMenuAvailabilityPage'
 import { endAuthSession, updateAuthUser } from './stores/authSession'
 import { useAuthStore } from './stores/useAuthStore'
@@ -20,6 +23,7 @@ import './App.css'
 import './components/account/AccountPages.css'
 import './components/menu/MenuPages.css'
 import './components/floor/FloorPages.css'
+import './components/booking/BookingPages.css'
 
 const messages: Record<ConnectionStatus, string> = {
   checking: 'Đang kiểm tra kết nối…',
@@ -62,6 +66,8 @@ function HomePage() {
 }
 
 function destination(role: UserRole, from: unknown) {
+  if (role === 'CUSTOMER' && typeof from === 'string'
+    && (from === '/booking' || from === '/reservations' || /^\/reservations\/[A-Za-z0-9-]+$/.test(from))) return from
   if (from === '/profile' || ((from === '/admin/users' || from === '/admin/menu' || from === '/admin/floor') && role === 'ADMIN')
     || ((from === '/staff' || from === '/staff/menu') && role !== 'CUSTOMER')) return from
   if (role === 'ADMIN') return '/admin/users'
@@ -130,7 +136,11 @@ function App() {
   }
 
   function guestPage(page: React.ReactNode) {
-    if (user) return <Navigate replace to={destination(user.role, location.state?.from)} />
+    if (user) {
+      const target = destination(user.role, location.state?.from)
+      const state = target === '/booking' ? { bookingDraft: location.state?.bookingDraft } : undefined
+      return <Navigate replace to={target} state={state} />
+    }
     return session ? restoreNotice() : page
   }
 
@@ -156,6 +166,7 @@ function App() {
         <div className="site-header-inner">
           <Link className="site-brand" to="/">Đặt bàn nhà hàng</Link>
           <nav aria-label="Điều hướng chính" className="site-nav">
+            <NavLink to="/booking">Đặt bàn</NavLink>
             <NavLink to="/menu">Thực đơn</NavLink>
             <NavLink to="/tables">Khu vực và bàn</NavLink>
             {user && (
@@ -164,6 +175,7 @@ function App() {
                 {user.role === 'ADMIN' && <NavLink to="/admin/users">Quản trị</NavLink>}
                 {user.role === 'ADMIN' && <NavLink to="/admin/menu">Quản trị thực đơn</NavLink>}
                 {user.role === 'ADMIN' && <NavLink to="/admin/floor">Quản lý khu vực và bàn</NavLink>}
+                {user.role === 'CUSTOMER' && <NavLink to="/reservations">Đơn của tôi</NavLink>}
                 <NavLink to="/profile">Hồ sơ</NavLink>
                 <button type="button" className="account-button" onClick={signOut}>Đăng xuất</button>
               </>
@@ -182,6 +194,11 @@ function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/menu" element={<MenuPage />} />
           <Route path="/tables" element={<FloorPage />} />
+          <Route path="/booking" element={<BookingPage user={user} sessionNotice={session && !user ? restoreNotice() : null} />} />
+          <Route path="/reservations" element={protectedPage((account) =>
+            <MyReservationsPage key={account.id} />, ['CUSTOMER'])} />
+          <Route path="/reservations/:code" element={protectedPage((account) =>
+            <ReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['CUSTOMER'])} />
           <Route path="/login" element={guestPage(<LoginPage />)} />
           <Route path="/register" element={guestPage(<RegisterPage />)} />
           <Route path="/profile" element={protectedPage((account, accessToken) =>

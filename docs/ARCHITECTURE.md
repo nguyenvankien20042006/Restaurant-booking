@@ -59,3 +59,4 @@ flowchart TD
 - T05 đã hoàn thành giao diện đăng ký, đăng nhập, hồ sơ và quản trị lễ tân. `src/stores/` quản lý phiên và `App.tsx` kiểm tra vai trò trên các tuyến được bảo vệ.
 - T07 đã hoàn thành trang thực đơn công khai có bộ lọc, trang cập nhật tình trạng phục vụ cho lễ tân và trang CRUD thực đơn cho quản trị.
 - T09 hoàn thành trang công khai `/tables` để xem khu vực và lọc bàn theo sức chứa. Trang `/admin/floor` quản lý khu vực và bàn, đồng thời hiển thị các đơn cần đổi bàn sau khi ngừng sử dụng bàn.
+- T12 bổ sung luồng bốn bước tại `/booking`, cùng danh sách `/reservations` và chi tiết `/reservations/:code` cho khách đã đăng nhập. `bookingApi.ts` kết nối API tìm và tạo đơn, còn trình duyệt giữ khóa gửi lặp theo nội dung đã gửi để phục hồi khi mất phản hồi.

@@ -1,0 +1,244 @@
+.booking-page {
+  max-inline-size: 52rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.booking-page h1 {
+  margin-block: 0 1rem;
+  color: var(--account-dark);
+  font-size: clamp(1.7rem, 4vw, 2.35rem);
+  line-height: 1.15;
+}
+
+.booking-page p,
+.booking-stack :is(h2, h3, h4),
+.booking-heading h1 {
+  margin: 0;
+}
+
+.booking-page > .account-card > h2 {
+  margin-block-end: 1rem;
+}
+
+.booking-page :is(h1, h2)[tabindex]:focus {
+  outline: none;
+}
+
+.booking-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+  list-style: none;
+  padding: 0;
+  margin-block: 0 1rem;
+}
+
+.booking-progress li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 2rem;
+  padding: 0.5rem;
+  border-block-end: 2px solid var(--account-line);
+  color: var(--account-muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.booking-progress [aria-current='step'] {
+  border-color: var(--account-green);
+  color: var(--account-dark);
+  background: #e8f0e8;
+}
+
+.booking-step-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.35rem;
+  block-size: 1.35rem;
+  border: 1px solid var(--account-line);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.booking-progress [aria-current='step'] .booking-step-number,
+.booking-progress [data-done='true'] .booking-step-number {
+  border-color: var(--account-green);
+  background: var(--account-green);
+  color: #fff;
+}
+
+.booking-stack,
+.booking-search-grid,
+.booking-contact,
+.booking-facts {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.booking-search-grid,
+.booking-contact,
+.booking-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.booking-wide {
+  grid-column: 1 / -1;
+}
+
+.booking-contact textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 0.6rem;
+  border: 1px solid #8ba397;
+  border-radius: 0.45rem;
+  font: inherit;
+  resize: vertical;
+}
+
+.booking-contact textarea:focus-visible {
+  outline: 3px solid #316d50;
+  outline-offset: 3px;
+}
+
+.booking-heading,
+.booking-pagination,
+.booking-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.booking-page a.account-button {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.booking-page a.account-button--primary {
+  color: #fff;
+}
+
+.booking-options {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.booking-options :is(h3, h4) {
+  font-size: 1rem;
+}
+
+.booking-table-options,
+.booking-menu,
+.booking-orders {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-block-start: 1px solid var(--account-line);
+}
+
+.booking-table-options li,
+.booking-menu li,
+.booking-orders li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding-block: 0.65rem;
+  border-block-end: 1px solid var(--account-line);
+}
+
+.booking-table-options li > div,
+.booking-menu li > div,
+.booking-orders li > div {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.booking-menu li .account-field {
+  flex: 0 0 5rem;
+}
+
+.booking-filter {
+  max-inline-size: 20rem;
+}
+
+.booking-status {
+  justify-self: start;
+  inline-size: fit-content;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.4rem;
+  color: #17492f;
+  background: #eaf4eb;
+}
+
+.booking-status[data-status='PENDING'] {
+  color: #664b15;
+  background: #fff3d6;
+}
+
+.booking-status:is([data-status='CANCELLED'], [data-status='NO_SHOW']) {
+  color: #902f20;
+  background: #fff0ec;
+}
+
+.booking-facts {
+  margin: 0;
+}
+
+.booking-facts dt,
+.booking-muted,
+.booking-page small {
+  color: var(--account-muted);
+}
+
+.booking-facts dd {
+  margin: 0.2rem 0 0;
+  font-weight: 650;
+  white-space: pre-wrap;
+}
+
+.booking-review-items {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+}
+
+.booking-total {
+  padding-block-start: 0.5rem;
+  color: var(--account-dark);
+}
+
+.booking-back-link {
+  justify-self: start;
+  font-weight: 650;
+  color: var(--account-green);
+}
+
+.booking-confirmed .account-actions {
+  margin-block-start: 1.25rem;
+}
+
+.booking-code {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 34rem) {
+  .booking-progress li {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+  }
+
+  .booking-search-grid,
+  .booking-contact,
+  .booking-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

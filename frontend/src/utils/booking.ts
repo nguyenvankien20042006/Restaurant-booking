@@ -1,0 +1,90 @@
+import type { AvailableTable, BookingSearch, ReservationStatus, ReservationWrite } from '../api/bookingApi.ts'
+import { ApiRequestError } from '../api/httpClient.ts'
+import { formatDateTimeVi } from './format.ts'
+import { rateLimitMessage } from './httpErrors.ts'
+
+export const restaurantZone = 'Asia/Ho_Chi_Minh'
+
+export const reservationStatuses: Record<ReservationStatus, string> = {
+  PENDING: 'Chờ duyệt',
+  CONFIRMED: 'Đã xác nhận',
+  CHECKED_IN: 'Đã nhận bàn',
+  COMPLETED: 'Hoàn thành',
+  CANCELLED: 'Đã hủy',
+  NO_SHOW: 'Không đến',
+}
+
+const bookingErrors: Record<string, string> = {
+  VALIDATION_ERROR: 'Vui lòng kiểm tra lại dữ liệu đã nhập.',
+  BOOKING_LEAD_TIME_VIOLATION: 'Vui lòng chọn giờ đến cách thời điểm đặt ít nhất 120 phút.',
+  BOOKING_TOO_FAR_AHEAD: 'Bạn có thể đặt bàn trong vòng 30 ngày tới.',
+  OUTSIDE_OPENING_HOURS: 'Vui lòng chọn giờ đến từ 10:00 đến 20:00.',
+  INVALID_TIME_STEP: 'Vui lòng chọn giờ đến theo các khung cách nhau 30 phút.',
+  TABLE_NOT_AVAILABLE: 'Bàn đã chọn không còn phù hợp. Vui lòng tìm bàn khác.',
+  TABLE_ALREADY_BOOKED: 'Bàn đã có đơn trùng giờ. Vui lòng tìm bàn khác.',
+  CUSTOMER_OVERLAPPING_RESERVATION: 'Bạn đã có đơn đặt bàn chồng lấn với khung giờ này.',
+  ACTIVE_RESERVATION_LIMIT: 'Bạn đã có tối đa số đơn đặt bàn sắp tới.',
+  MENU_ITEM_SOLD_OUT: 'Có món đã hết. Vui lòng quay lại để chọn món.',
+  MENU_ITEM_UNAVAILABLE: 'Có món không còn phục vụ. Vui lòng quay lại để chọn món.',
+  PRICE_CHANGED: 'Giá món đã thay đổi. Vui lòng quay lại bước chọn món để kiểm tra tạm tính.',
+  IDEMPOTENCY_KEY_REUSED: 'Thông tin đặt bàn đã thay đổi. Vui lòng kiểm tra lại trước khi gửi.',
+  RESERVATION_NOT_FOUND: 'Không tìm thấy đơn đặt bàn.',
+  ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
+  AUTH_REQUIRED: 'Vui lòng đăng nhập để tiếp tục.',
+  AUTH_TOKEN_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  ACCOUNT_LOCKED: 'Tài khoản đang bị khóa. Hãy liên hệ quản trị viên.',
+}
+
+export function bookingError(cause: unknown, fallback: string) {
+  if (!(cause instanceof ApiRequestError)) return fallback
+  return rateLimitMessage(cause) ?? bookingErrors[cause.code] ?? fallback
+}
+
+export type BookingChoice = { table: AvailableTable; startTime: string; endTime: string }
+export type BookingItem = { menuItemId: number; name: string; quantity: number; expectedUnitPrice: string }
+export type BookingDraft = { search: BookingSearch; choice: BookingChoice; items: BookingItem[] }
+
+export function validateBookingMenuItems(items: Pick<BookingItem, 'quantity'>[], hasInvalidQuantity = false) {
+  if (hasInvalidQuantity) return 'Số lượng mỗi món phải là số nguyên từ 0 đến 50.'
+  if (items.length > 30) return 'Bạn có thể chọn tối đa 30 món khác nhau.'
+  const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0)
+  if (totalQuantity > 50) return 'Tổng số lượng món đặt trước tối đa là 50 phần.'
+  return ''
+}
+
+export function bookingDateTime(value: string) {
+  return formatDateTimeVi(value, restaurantZone)
+}
+
+export function restaurantDate(date = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: restaurantZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(date)
+}
+
+export function bookingTotal(items: Pick<BookingItem, 'expectedUnitPrice' | 'quantity'>[]) {
+  const units = items.reduce((total, item) => {
+    const [whole, fraction = ''] = item.expectedUnitPrice.split('.')
+    const price = BigInt(whole) * 10000n + BigInt(fraction.padEnd(4, '0'))
+    return total + price * BigInt(item.quantity)
+  }, 0n)
+  const fraction = (units % 10000n).toString().padStart(4, '0').replace(/0+$/, '')
+  return `${units / 10000n}${fraction ? `.${fraction}` : ''}`
+}
+
+export function reservationWrite(draft: BookingDraft, contactName: string, contactPhone: string, note: string): ReservationWrite {
+  return {
+    tableId: draft.choice.table.id,
+    startTime: draft.choice.startTime,
+    partySize: draft.search.partySize,
+    contactName: contactName.trim(),
+    contactPhone: contactPhone.trim(),
+    note: note.trim() || null,
+    items: draft.items.map(({ menuItemId, quantity, expectedUnitPrice }) => ({ menuItemId, quantity, expectedUnitPrice })),
+    expectedTotal: bookingTotal(draft.items),
+  }
+}
+
+export function bookingAuthentication(draft: BookingDraft) {
+  return { from: '/booking', bookingDraft: draft }
+}

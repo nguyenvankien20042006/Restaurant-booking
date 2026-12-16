@@ -1,7 +1,13 @@
-export function formatVnd(amount: number, locale: 'vi' | 'en' = 'vi'): string {
+export function formatVnd(amount: number | string, locale: 'vi' | 'en' = 'vi'): string {
   const formatter = new Intl.NumberFormat(locale === 'en' ? 'en' : 'vi-VN', {
     maximumFractionDigits: 4,
   })
+  if (typeof amount === 'string') {
+    const [whole, decimals = ''] = amount.split('.')
+    const fraction = decimals.replace(/0+$/, '')
+    const separator = locale === 'en' ? '.' : ','
+    return `${formatter.format(BigInt(whole))}${fraction ? separator + fraction : ''} VND`
+  }
   return `${formatter.format(amount)} VND`
 }
 

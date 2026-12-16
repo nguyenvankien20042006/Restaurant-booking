@@ -288,15 +288,17 @@ Trình tự thực hiện chuẩn:
   ```
 
 #### Ngày 27/12/2026 — `T12`: Dựng luồng đặt bàn 4 bước và trang Đơn của tôi (`F04`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/vTLkH4XN
+- **Trạng thái:** `Đã xong` ngày 16/12/2026 | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/vTLkH4XN
 - **Phạm vi kỹ thuật (Frontend `frontend/src/`):**
   - Tạo `src/api/bookingApi.ts`.
   - Dựng Wizard đặt bàn tối đa 4 bước (`IF-01`): Bước 1 (Ngày, giờ, số khách, khu vực) → Bước 2 (Chọn bàn / phương án thay thế) → Bước 3 (Chọn món đặt trước tùy chọn hoặc bỏ qua) → Bước 4 (Xác nhận thông tin liên hệ + sinh `Idempotency-Key`), hiển thị mã đơn & trạng thái `Chờ duyệt`.
   - Dựng trang `MyReservationsPage` (lọc trạng thái, phân trang) & `ReservationDetailPage` (chi tiết giờ, bàn, món, tạm tính, lý do hủy/từ chối).
 - **Checklist & Kiểm chứng:**
-  - [ ] `bookingApi.ts` và Wizard đặt bàn 4 bước chuẩn mobile 360px.
-  - [ ] Trang Đơn của tôi & Chi tiết đơn hiển thị đúng định dạng `dd/MM/yyyy HH:mm` và `VND` (`IF-04`).
-  - [ ] Pass `npm test && npm run lint && npm run build`.
+  - [x] `bookingApi.ts` và Wizard đặt bàn 4 bước chuẩn mobile 360px.
+  - [x] Trang Đơn của tôi & Chi tiết đơn hiển thị đúng định dạng `dd/MM/yyyy HH:mm` và `VND` (`IF-04`).
+  - [x] Pass `npm test && npm run lint && npm run build`.
+- **Kiểm chứng:** Frontend đạt 20/20 bài test (`test/*.test.mjs`), `oxlint` 0 cảnh báo/lỗi trên 49 file và `tsc -b && vite build` thành công; Backend `./gradlew.bat --no-daemon test build` đạt 38/40 bài (2 bài skipped tại `AccountIntegrationTests`, 0 lỗi).
+- **Trello:** Đã tick đủ 2 mục kiểm chứng, thêm ghi chú đối chiếu, đánh dấu hoàn thành và chuyển thẻ sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(frontend,booking): hoàn thành luồng đặt bàn 4 bước và trang Đơn của tôi ngày 27/12/2026

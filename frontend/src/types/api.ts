@@ -41,6 +41,7 @@ export type MenuItem = {
   nameVi: string
   nameEn: string | null
   price: number
+  priceExact?: string
   imageUrl: string | null
   spicyLevel: number
   servingSize: number

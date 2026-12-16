@@ -1,5 +1,6 @@
 package com.example.backend.menu.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.example.backend.menu.entity.MenuAllergen;
 import com.example.backend.menu.entity.MenuAvailability;
 
@@ -21,4 +22,9 @@ public record MenuItemResponse(
         MenuAvailability availability,
         boolean visible,
         boolean orderable
-) {}
+) {
+    @JsonProperty(value = "priceExact", access = JsonProperty.Access.READ_ONLY)
+    public String priceExact() {
+        return price.toPlainString();
+    }
+}

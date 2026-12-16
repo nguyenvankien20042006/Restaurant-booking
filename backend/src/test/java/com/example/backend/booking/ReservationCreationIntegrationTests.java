@@ -192,10 +192,13 @@ class ReservationCreationIntegrationTests {
         assertEquals(DATE + "T19:00:00+07:00", created.getString("startTime"));
         assertEquals(DATE + "T21:00:00+07:00", created.getString("endTime"));
         assertEquals(0, new BigDecimal("255000.3750").compareTo(new BigDecimal(created.getString("estimatedTotal"))));
+        assertEquals("255000.3750", created.getString("estimatedTotalExact"));
 
         JSONArray rows = created.getJSONArray("items");
         assertEquals(1, rows.length());
         assertEquals(3, rows.getJSONObject(0).getInt("quantity"));
+        assertEquals("85000.1250", rows.getJSONObject(0).getString("unitPriceExact"));
+        assertEquals("255000.3750", rows.getJSONObject(0).getString("lineTotalExact"));
         assertEquals("Ít cay\nĐể riêng", rows.getJSONObject(0).getString("note"));
         assertEquals(1, count("select count(*) from reservation_items where reservation_id = ?", id));
         assertEquals(1, count("""
