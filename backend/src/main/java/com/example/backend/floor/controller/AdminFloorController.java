@@ -7,6 +7,7 @@ import com.example.backend.floor.dto.FloorResponses.AreaResponse;
 import com.example.backend.floor.dto.FloorResponses.StatusResponse;
 import com.example.backend.floor.dto.FloorResponses.TableResponse;
 import com.example.backend.floor.service.FloorService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
@@ -19,6 +20,7 @@ import java.util.List;
 @RequestMapping("/api/v1/admin")
 @Profile("!health")
 @RequiredArgsConstructor
+@SecurityRequirement(name = "bearerAuth")
 public class AdminFloorController {
     private final FloorService floor;
 

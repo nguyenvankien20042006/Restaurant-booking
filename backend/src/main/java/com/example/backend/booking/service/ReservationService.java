@@ -54,12 +54,12 @@ public class ReservationService {
     }
 
     public boolean hasFuturePartyOverCapacity(long tableId, LocalDateTime now, int capacity) {
-        return repository.existsByTableIdAndStatusInAndStartTimeGreaterThanEqualAndPartySizeGreaterThan(
+        return repository.existsByTableIdAndStatusInAndEndTimeGreaterThanAndPartySizeGreaterThan(
                 tableId, BLOCKING_STATUSES, now, capacity);
     }
 
     public List<TableReservation> futureReservationsForTable(long tableId, LocalDateTime now) {
-        return repository.findByTableIdAndStatusInAndStartTimeGreaterThanEqualOrderByStartTimeAscIdAsc(
+        return repository.findByTableIdAndStatusInAndEndTimeGreaterThanOrderByStartTimeAscIdAsc(
                         tableId, UNSEATED_STATUSES, now).stream()
                 .map(r -> new TableReservation(r.getId(), r.getCode(),
                         r.getStartTime().atZone(RESTAURANT_ZONE).toOffsetDateTime(), r.getPartySize(), r.getStatus()))

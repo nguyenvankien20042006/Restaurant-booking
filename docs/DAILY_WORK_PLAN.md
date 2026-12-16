@@ -203,8 +203,8 @@ Trình tự thực hiện chuẩn:
   - [x] API công khai chỉ trả khu vực và bàn đang hoạt động, lọc theo khu vực và sức chứa. API quản trị CRUD khu vực và bàn thực thi `BR-03.01–03`, gồm kiểm tra mã, sức chứa, đơn chưa kết thúc và xóa mềm bàn có lịch sử.
   - [x] Chặn ngừng bàn đang phục vụ. Khi ngừng bàn, API trả danh sách đơn tương lai cần đổi bàn và giữ nguyên các đơn. Kiểm thử `AC-03.1..03.3` và phân quyền đạt.
 - **Kiểm chứng:** Backend `gradlew.bat --offline --no-daemon test build` đạt 28/28 bài trên MySQL 8.4.13. Frontend đạt 13/13 bài, lint và build.
-- **Tình trạng triển khai:** Mã nguồn đã hoàn thành trong commit `91d3f69`.
-- **Trello:** Đồng bộ checklist và chuyển thẻ sang cột `Đã xong` đang chờ kết nối plugin Trello.
+- **Tình trạng triển khai:** Mã nguồn đã hoàn thành (`91d3f69`) và bổ sung bảo vệ đơn trong khung đang hiệu lực + OpenAPI `@SecurityRequirement`.
+- **Trello:** Đã tick đủ 3 mục kiểm chứng, thêm ghi chú đối chiếu và chuyển thẻ sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(floor): hoàn thành API quản lý khu vực, bàn ăn và ràng buộc đơn tương lai ngày 19/12/2026

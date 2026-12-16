@@ -16,11 +16,11 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     boolean existsByTableIdAndStatusIn(long tableId, Collection<ReservationStatus> statuses);
 
-    boolean existsByTableIdAndStatusInAndStartTimeGreaterThanEqualAndPartySizeGreaterThan(
-            long tableId, Collection<ReservationStatus> statuses, LocalDateTime start, int capacity);
+    boolean existsByTableIdAndStatusInAndEndTimeGreaterThanAndPartySizeGreaterThan(
+            long tableId, Collection<ReservationStatus> statuses, LocalDateTime now, int capacity);
 
-    List<Reservation> findByTableIdAndStatusInAndStartTimeGreaterThanEqualOrderByStartTimeAscIdAsc(
-            long tableId, Collection<ReservationStatus> statuses, LocalDateTime start);
+    List<Reservation> findByTableIdAndStatusInAndEndTimeGreaterThanOrderByStartTimeAscIdAsc(
+            long tableId, Collection<ReservationStatus> statuses, LocalDateTime now);
 
     boolean existsByTableIdAndStatusInAndStartTimeLessThanAndEndTimeGreaterThan(
             long tableId, Collection<ReservationStatus> statuses, LocalDateTime end, LocalDateTime start);

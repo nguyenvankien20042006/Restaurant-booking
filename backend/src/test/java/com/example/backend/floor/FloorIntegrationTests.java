@@ -155,6 +155,7 @@ class FloorIntegrationTests {
         long upcoming = createTable(area, "S-2", 8);
         LocalDateTime next = now().plusDays(3);
         addReservation(inService, "RB261219-SERV1", "CHECKED_IN", 4, now().minusMinutes(30));
+        addReservation(upcoming, "RB261219-SERV5", "CONFIRMED", 3, now().minusMinutes(5));
         addReservation(upcoming, "RB261219-SERV2", "CONFIRMED", 4, next);
         addReservation(upcoming, "RB261219-SERV3", "PENDING", 2, next.plusHours(3));
         addReservation(upcoming, "RB261219-SERV4", "CANCELLED", 6, next.plusDays(1));
@@ -164,15 +165,16 @@ class FloorIntegrationTests {
         JSONObject inactive = object(200, changeStatus(upcoming, "INACTIVE"));
         assertEquals("INACTIVE", inactive.getJSONObject("table").getString("status"));
         JSONArray affected = inactive.getJSONArray("affectedReservations");
-        assertEquals(2, affected.length());
-        assertEquals("RB261219-SERV2", affected.getJSONObject(0).getString("code"));
-        assertTrue(affected.getJSONObject(0).getBoolean("needsTableChange"));
-        assertTrue(affected.getJSONObject(0).getString("startTime").endsWith("+07:00"));
-        assertEquals("RB261219-SERV3", affected.getJSONObject(1).getString("code"));
+        assertEquals(3, affected.length());
+        assertEquals("RB261219-SERV5", affected.getJSONObject(0).getString("code"));
+        assertEquals("RB261219-SERV2", affected.getJSONObject(1).getString("code"));
+        assertTrue(affected.getJSONObject(1).getBoolean("needsTableChange"));
+        assertTrue(affected.getJSONObject(1).getString("startTime").endsWith("+07:00"));
+        assertEquals("RB261219-SERV3", affected.getJSONObject(2).getString("code"));
         assertEquals("CONFIRMED", jdbc.queryForObject("select status from reservations where code = 'RB261219-SERV2'",
                 String.class));
         assertEquals(List.of(inService), ids(request("GET", "/tables?areaId=" + area, null, null)));
-        assertEquals(2, object(200, changeStatus(upcoming, "INACTIVE")).getJSONArray("affectedReservations").length());
+        assertEquals(3, object(200, changeStatus(upcoming, "INACTIVE")).getJSONArray("affectedReservations").length());
         assertEquals(0, object(200, changeStatus(upcoming, "ACTIVE")).getJSONArray("affectedReservations").length());
         assertEquals(List.of(inService, upcoming), ids(request("GET", "/tables?areaId=" + area, null, null)));
     }
