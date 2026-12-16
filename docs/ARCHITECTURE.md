@@ -46,9 +46,9 @@ flowchart TD
 | `menu` | Danh mục, món ăn, lọc dị ứng & giá — F02 | T06 đã hoàn thành API đọc và lọc công khai, CRUD danh mục và món cho quản trị, cập nhật tình trạng phục vụ cho lễ tân và quản trị, cùng xóa mềm món có lịch sử đơn. |
 | `floor` | Khu vực, bàn ăn, trạng thái sơ đồ — F03 | T08 đã hoàn thành migration V4, API đọc và lọc bàn công khai, CRUD khu vực và bàn cho quản trị, cùng kiểm tra đơn liên quan và trả danh sách đơn cần đổi bàn khi ngừng sử dụng bàn. |
 | `booking` | Tìm bàn, đơn đặt, món đặt trước, kiểm tra chồng lấn — F04, F05 | T10 hoàn thành API tìm bàn và gợi ý thay thế. Khi tạo đơn PENDING ở T11, giao dịch khóa bản ghi khách trước bản ghi bàn, kiểm tra xung đột và lưu món, nhật ký cùng kết quả `Idempotency-Key`. API tra cứu kiểm tra quyền chủ đơn hoặc nhân viên. |
-| `operations` | Duyệt/từ chối/đổi bàn/hủy/check-in, sơ đồ vận hành — F06, F07 | T16 cung cấp API quầy lễ tân. Module `booking` sở hữu trạng thái và khóa đơn, còn module `floor` khóa hai bàn theo thứ tự ID khi đổi bàn. Cập nhật đơn và ghi nhật ký trong cùng giao dịch. |
+| `operations` | Duyệt/từ chối/đổi bàn/hủy/check-in, sơ đồ vận hành — F06, F07 | T16 cung cấp API quầy lễ tân. T17 thêm tra cứu, check-in, hoàn thành và sơ đồ bàn. Module `booking` sở hữu trạng thái và khóa đơn, còn module `floor` khóa bàn khi cần kiểm tra chỗ trống hoặc đổi bàn. Cập nhật đơn và ghi nhật ký trong cùng giao dịch. |
 | `chat` | Hội thoại, session cookie 30p, rate limit, `LlmAssistantClient` port — F10 | Đã có parser + port LLM |
-| `job` | Tác vụ định kỳ xử lý quá hạn duyệt / `NO_SHOW` (`FR-07.04`, `NFR-R03.1`) | Đã dựng Scheduler skeleton |
+| `job` | Tác vụ định kỳ xử lý quá hạn duyệt / `NO_SHOW` (`FR-07.04`, `NFR-R03.1`) | T17 quét đơn đến hạn mỗi 30 giây. Module `booking` khóa và kiểm tra lại từng đơn trước khi chuyển trạng thái và ghi nhật ký hệ thống trong cùng giao dịch. |
 
 ## 4. Phân tầng Frontend (`frontend/src`)
 
@@ -61,3 +61,4 @@ flowchart TD
 - T09 hoàn thành trang công khai `/tables` để xem khu vực và lọc bàn theo sức chứa. Trang `/admin/floor` quản lý khu vực và bàn, đồng thời hiển thị các đơn cần đổi bàn sau khi ngừng sử dụng bàn.
 - T12 bổ sung luồng bốn bước tại `/booking`, cùng danh sách `/reservations` và chi tiết `/reservations/:code` cho khách đã đăng nhập. `bookingApi.ts` kết nối API tìm và tạo đơn, còn trình duyệt giữ khóa gửi lặp theo nội dung đã gửi để phục hồi khi mất phản hồi.
 - T16 bổ sung danh sách quầy tại `/staff` và chi tiết tại `/staff/reservations/:id` cho lễ tân và quản trị viên. Chủ đơn sử dụng trang chi tiết của mình để tự hủy trong thời hạn cho phép.
+- T17 bổ sung tra cứu trong ngày tại `/staff/check-in`, thao tác check-in và hoàn thành trên chi tiết đơn, cùng sơ đồ trực tiếp tại `/staff/floor-map` làm mới mỗi 30 giây.

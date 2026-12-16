@@ -49,7 +49,7 @@ Trình tự thực hiện chuẩn:
 | `T14` | 4 | 2027-01-02 | Pre-order (Frontend) | `F05` | 4h | `Đã xong` | https://trello.com/c/w6ZwHhrF |
 | `T15` | 4 | 2027-01-03 | QA & Integration Testing | `F04–F05` | 3h | `Đã xong` | https://trello.com/c/uUGaH09b |
 | `T16` | 5 | 2027-01-07 | Operations - Lễ tân (BE & FE) | `F06` | 4h | `Đã xong` | https://trello.com/c/kGe1klcq |
-| `T17` | 5 | 2027-01-09 | Operations & Job - Check-in/Sơ đồ | `F07` | 4h | `Cần làm` | https://trello.com/c/aeWiz3sy |
+| `T17` | 5 | 2027-01-09 | Operations & Job - Check-in/Sơ đồ | `F07` | 4h | `Đã xong` | https://trello.com/c/aeWiz3sy |
 | `T18` | 5 | 2027-01-10 | Chatbot AI (Backend) | `F10` | 4h | `Cần làm` | https://trello.com/c/6wE6EbaG |
 | `T19` | 6 | 2027-01-13 | Chatbot AI (Frontend) | `F10` | 2h | `Cần làm` | https://trello.com/c/IgFLni5f |
 | `T20` | 6 | 2027-01-14 | Nghiệm thu, Load Test & Security | Toàn hệ thống | 4h | `Cần làm` | https://trello.com/c/SIrrjmcA |
@@ -406,7 +406,7 @@ Trình tự thực hiện chuẩn:
   ```
 
 #### Ngày 09/01/2027 — `T17`: Xây check-in, hoàn thành, tác vụ quá hạn và sơ đồ bàn (`F07`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Trung bình (Nên có) | **Trello:** https://trello.com/c/aeWiz3sy
+- **Trạng thái:** `Đã xong` ngày 17/12/2026 | **Ước tính:** 4h | **Ưu tiên:** Trung bình (Nên có) | **Trello:** https://trello.com/c/aeWiz3sy
 - **Phạm vi kỹ thuật (`operations/`, `job/` & Frontend):**
   - Backend:
     - `GET /api/v1/staff/check-in/lookup?q=` (tra theo mã đơn hoặc SĐT chuẩn hóa).
@@ -415,9 +415,12 @@ Trình tự thực hiện chuẩn:
     - Hoàn thiện `ReservationExpirationJob`: chuyển `PENDING` quá hạn duyệt (`startTime + 15p`) → `CANCELLED` (`SYSTEM_EXPIRED`) và `CONFIRMED` quá hạn giữ bàn → `NO_SHOW`, idempotent trong vòng 60s (`NFR-R03.1`).
   - Frontend: trang Check-in & Sơ đồ bàn tự làm mới mỗi 30 giây, hiển thị trạng thái bằng chữ + màu (`NFR-U01.2`).
 - **Checklist & Kiểm chứng:**
-  - [ ] Lookup check-in, check-in/complete, floor-map APIs.
-  - [ ] `ReservationExpirationJob` chạy idempotent và check-in muộn bị chặn ngay.
-  - [ ] UI Sơ đồ bàn làm mới 30s & tests `AC-07.1..07.4`.
+  - [x] Tra cứu đơn trong ngày theo mã hoặc SĐT chuẩn hóa. Check-in chỉ từ `CONFIRMED`, bàn còn trống khách và trong ngày hẹn, từ trước 30 phút đến trước giờ hẹn cộng 15 phút. Hoàn thành đơn `CHECKED_IN` giải phóng lượt phục vụ và ghi log.
+  - [x] `ReservationExpirationJob` quét mặc định mỗi 30 giây, chuyển đơn chờ duyệt quá hạn sang `CANCELLED` loại `SYSTEM_EXPIRED` và đơn đã xác nhận quá hạn sang `NO_SHOW`. Khóa và kiểm tra lại đơn trong giao dịch để mỗi lần chuyển trạng thái chỉ ghi một log hệ thống. API từ chối check-in tại hạn ngay cả khi tác vụ chưa chạy.
+  - [x] Sơ đồ ưu tiên Ngừng sử dụng, Đang phục vụ, Đã đặt, Trống. Hiển thị đơn chờ duyệt trong cửa sổ đặt bàn và cảnh báo lượt đã xác nhận sắp đến trong 30 phút. Giao diện dùng cả chữ và màu, tự cập nhật mỗi 30 giây.
+  - [x] Bộ kiểm thử `AC-07.1..07.4` bao gồm tra cứu nhiều đơn, biên check-in, chạy tác vụ lặp hoặc đồng thời, cảnh báo, bốn trạng thái và giải phóng bàn khi hoàn thành.
+- **Kiểm chứng:** Backend `gradlew.bat --no-daemon --rerun-tasks test build jacocoTestReport` đạt 60/60 bài trên MySQL 8.4.13. Frontend đạt 23/23 bài, lint và build. Playwright trên Chrome gọi API thật ở 1024 px và 360 px, xác nhận trạng thái bàn đổi ở chu kỳ làm mới 30 giây. Tác vụ mặc định xử lý cả hai đơn thử đã quá hạn sau 28,7 giây kể từ khi nạp dữ liệu, mỗi đơn có một log hệ thống.
+- **Trello:** Chưa đồng bộ thẻ T17 vì phiên làm việc chưa có kết nối ghi vào Trello.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(operations,job): hoàn thành check-in, hoàn thành đơn, sơ đồ bàn và tác vụ quá hạn ngày 09/01/2027
