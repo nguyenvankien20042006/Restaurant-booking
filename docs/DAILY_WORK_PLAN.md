@@ -276,7 +276,7 @@ Trình tự thực hiện chuẩn:
   - [x] `GET /reservations/me` lọc trạng thái và phân trang từ 0. `GET /reservations/{code}` trả chi tiết cho chủ đơn hoặc nhân viên có quyền, trả `404 RESERVATION_NOT_FOUND` khi khách tra đơn của người khác (`AC-04.6`).
 - **Kiểm chứng:** Backend `gradlew.bat --no-daemon test build` đạt 40/40 bài với MySQL 8.4.13. Bảy bài tích hợp T11 cũng đạt trên H2. Frontend đạt 17/17 bài, lint và build.
 - **Tình trạng triển khai:** Mã nguồn đã hoàn thành trong commit `38cba3f`.
-- **Trello:** Đồng bộ checklist và trạng thái thẻ đang chờ quyền ghi Trello trong phiên làm việc.
+- **Trello:** Đã tick đủ 4 mục kiểm chứng, thêm ghi chú đối chiếu và chuyển thẻ sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(booking): hoàn thành API tạo đơn đặt bàn, Idempotency-Key và chống xung đột đồng thời ngày 25/12/2026
