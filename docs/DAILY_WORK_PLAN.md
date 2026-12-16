@@ -324,7 +324,7 @@ Trình tự thực hiện chuẩn:
   - [x] Trả `409 PRICE_CHANGED` với đơn giá dự kiến và đơn giá áp dụng theo từng dòng, cùng tạm tính dự kiến và tạm tính mới. Dòng giữ lại đối chiếu với giá đã lưu. Món mới hoặc được thêm lại sau khi xóa dùng giá thực đơn.
   - [x] Kiểm thử tích hợp phần API của `AC-05.1..05.3`. JaCoCo đo `ReservationPricingService` đạt 48/49 dòng (97,96%), vượt ngưỡng 80% của `NFR-M01.2`.
 - **Kiểm chứng:** Backend `gradlew.bat --no-daemon --rerun-tasks test build jacocoTestReport jacocoTestCoverageVerification` đạt 46/46 bài với MySQL 8.4.13, gồm 5 bài tích hợp mới cho T13. Frontend đạt 20/20 bài, lint và build.
-- **Trello:** Chưa đồng bộ thẻ T13 vì phiên làm việc chưa có kết nối ghi vào Trello.
+- **Trello:** Đã tick đủ 3 mục kiểm chứng, thêm ghi chú đối chiếu, đánh dấu hoàn thành và chuyển thẻ sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(booking): hoàn thành API sửa món đặt trước, đối chiếu giá từng dòng và tính tạm tính ngày 30/12/2026

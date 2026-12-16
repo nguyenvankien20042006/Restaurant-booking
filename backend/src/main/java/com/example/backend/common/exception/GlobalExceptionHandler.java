@@ -4,6 +4,7 @@ import com.example.backend.common.dto.ApiErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -49,6 +50,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status)
                 .cacheControl(CacheControl.noStore())
                 .body(ApiErrorResponse.of(status, ex.getCode(), ex.getMessage(), ex.getDetails(), currentTraceId()));
+    }
+
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<ApiErrorResponse> handleConcurrencyFailure(ConcurrencyFailureException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .cacheControl(CacheControl.noStore())
+                .body(ApiErrorResponse.of(409, "CONCURRENT_MODIFICATION",
+                        "The resource changed concurrently; retry", null, currentTraceId()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

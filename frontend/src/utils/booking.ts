@@ -45,10 +45,10 @@ export type BookingItem = { menuItemId: number; name: string; quantity: number; 
 export type BookingDraft = { search: BookingSearch; choice: BookingChoice; items: BookingItem[] }
 
 export function validateBookingMenuItems(items: Pick<BookingItem, 'quantity'>[], hasInvalidQuantity = false) {
-  if (hasInvalidQuantity) return 'Số lượng mỗi món phải là số nguyên từ 0 đến 50.'
+  if (hasInvalidQuantity || items.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 50)) {
+    return 'Số lượng mỗi món phải là số nguyên từ 0 đến 50.'
+  }
   if (items.length > 30) return 'Bạn có thể chọn tối đa 30 món khác nhau.'
-  const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0)
-  if (totalQuantity > 50) return 'Tổng số lượng món đặt trước tối đa là 50 phần.'
   return ''
 }
 
