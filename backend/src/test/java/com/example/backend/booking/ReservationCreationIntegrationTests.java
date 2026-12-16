@@ -3,6 +3,7 @@ package com.example.backend.booking;
 import com.example.backend.booking.entity.ReservationLog;
 import com.example.backend.booking.repository.ReservationLogRepository;
 import com.example.backend.iam.security.JwtService;
+import jakarta.persistence.EntityManager;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterAll;
@@ -17,6 +18,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -33,6 +35,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -41,9 +44,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.reset;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -64,6 +72,9 @@ class ReservationCreationIntegrationTests {
 
     @Autowired
     TestClock clock;
+
+    @Autowired
+    EntityManager entityManager;
 
     @MockitoSpyBean
     ReservationLogRepository logs;
@@ -259,6 +270,8 @@ class ReservationCreationIntegrationTests {
         assertEquals("PENDING", object(200, putItems(owner, id, empty)).getString("status"));
         jdbc.update("update reservations set status = 'CONFIRMED' where id = ?", id);
         assertEquals("CONFIRMED", object(200, putItems(owner, id, empty)).getString("status"));
+        setOrderStart(id, now.plusMinutes(120).minusNanos(1_000));
+        assertError(422, "ITEMS_EDIT_DEADLINE_PASSED", putItems(owner, id, empty));
         setOrderStart(id, now.plusMinutes(119));
         assertError(422, "ITEMS_EDIT_DEADLINE_PASSED", putItems(owner, id, empty));
         setOrderStart(id, now.plusMinutes(120));
@@ -309,6 +322,10 @@ class ReservationCreationIntegrationTests {
         long rowId = jdbc.queryForObject("select id from reservation_items where reservation_id = ?", Long.class, id);
         jdbc.update("update menu_items set price = 95000, name_vi = 'T13 New Name' where id = ?", dish);
         assertEquals(170000, object(200, get(owner, "/" + code)).getLong("estimatedTotal"));
+        JSONObject latest = object(201, post(actor("CUSTOMER"), key(), body(table(), "19:00")
+                .put("items", new JSONArray().put(line(dish, 2, "95000"))).put("expectedTotal", 190000)));
+        assertEquals(190000, latest.getLong("estimatedTotal"));
+        assertEquals("T13 New Name", latest.getJSONArray("items").getJSONObject(0).getString("itemName"));
         assertEquals(255000, object(200, putItems(owner, id,
                 edit(new JSONArray().put(line(dish, 3, "85000")), 255000))).getLong("estimatedTotal"));
 
@@ -425,6 +442,28 @@ class ReservationCreationIntegrationTests {
     }
 
     @Test
+    void allowsOnlyOnePayloadToClaimAnIdempotencyKeyUnderConcurrentRequests() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        long table = table();
+        String key = key();
+        JSONObject first = body(table, "19:00").put("note", "First payload");
+        JSONObject second = body(table, "19:00").put("note", "Second payload");
+
+        var responses = race(postRequest(owner, key, first), postRequest(owner, key, second));
+        assertEquals(List.of(201, 409), statuses(responses));
+        assertError(409, "IDEMPOTENCY_KEY_REUSED", byStatus(responses, 409));
+        JSONObject winner = object(201, byStatus(responses, 201));
+        JSONObject winnerPayload = responses.get(0).statusCode() == 201 ? first : second;
+        assertEquals(winnerPayload.getString("note"), winner.getString("note"));
+        var replay = post(owner, key, winnerPayload);
+        assertEquals(200, replay.statusCode(), replay.body());
+        assertEquals(byStatus(responses, 201).body(), replay.body());
+        assertEquals(1, orders(owner));
+        assertEquals(1, count("select count(*) from idempotency_keys where caller_id = ?", owner.id()));
+        assertEquals(1, count("select count(*) from reservation_logs where reservation_id = ?", winner.getLong("id")));
+    }
+
+    @Test
     void enforcesOverlapAndFutureQuotaForConcurrentRequestsFromTheSameCustomer() throws Exception {
         Actor customer = actor("CUSTOMER");
         var overlapping = race(postRequest(customer, key(), body(table(), "18:00")),
@@ -446,6 +485,7 @@ class ReservationCreationIntegrationTests {
 
     @Test
     void permitsOnlyOneWinnerInFiftySameTableRacesAndAnOffsetRace() throws Exception {
+        var codes = new HashSet<String>();
         for (int number = 0; number < 51; number++) {
             Actor first = actor("CUSTOMER");
             Actor second = actor("CUSTOMER");
@@ -456,8 +496,13 @@ class ReservationCreationIntegrationTests {
             assertEquals(List.of(201, 409), statuses(pair), "Database race pair " + number);
             assertError(409, "TABLE_ALREADY_BOOKED", byStatus(pair, 409));
             assertEquals(1, count("select count(*) from reservations where table_id = ?", table));
-            long id = new JSONObject(byStatus(pair, 201).body()).getLong("id");
-            assertEquals(1, count("select count(*) from reservation_logs where reservation_id = ?", id));
+            var winner = object(201, byStatus(pair, 201));
+            assertTrue(codes.add(winner.getString("code")), "Every winner must have a distinct reservation code");
+            assertEquals(1, count("select count(*) from reservation_logs where reservation_id = ? and action = 'CREATE'",
+                    winner.getLong("id")));
+            Actor loser = pair.get(0).statusCode() == 409 ? first : second;
+            assertEquals(0, orders(loser));
+            assertEquals(0, count("select count(*) from idempotency_keys where caller_id = ?", loser.id()));
         }
     }
 
@@ -506,6 +551,159 @@ class ReservationCreationIntegrationTests {
         assertEquals(0, count("select count(*) from reservation_items where menu_item_id = ?", dish));
         assertEquals(0, count("select count(*) from reservation_logs where actor_id = ?", customer.id()));
         assertEquals(0, count("select count(*) from idempotency_keys where caller_id = ?", customer.id()));
+        reset(logs);
+
+        JSONObject retried = object(201, post(customer, key, payload));
+        var replay = post(customer, key, payload);
+        assertEquals(retried.getString("code"), object(200, replay).getString("code"));
+        assertEquals(1, orders(customer));
+        assertEquals(1, count("select count(*) from reservation_items where menu_item_id = ?", dish));
+        assertEquals(1, count("select count(*) from reservation_logs where actor_id = ? and action = 'CREATE'",
+                customer.id()));
+        assertEquals(1, count("select count(*) from idempotency_keys where caller_id = ?", customer.id()));
+    }
+
+    @Test
+    void rollsBackFlushedItemReplacementAndTotalWhenUpdateLogFails() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        long retained = dish("85000");
+        long removed = dish("45000");
+        long added = dish("60000");
+        JSONObject created = object(201, post(owner, key(), body(table(), "19:00")
+                .put("items", new JSONArray().put(line(retained, 2, "85000").put("note", "Before"))
+                        .put(line(removed, 1, "45000")))
+                .put("expectedTotal", 215000)));
+        long id = created.getLong("id");
+        String code = created.getString("code");
+        var before = storedReservation(id);
+        var originalLog = jdbc.queryForMap("select * from reservation_logs where reservation_id = ?", id);
+        JSONObject replacement = edit(new JSONArray().put(line(retained, 1, "85000").put("note", "After"))
+                .put(line(added, 2, "60000")), 205000);
+
+        clock.advance();
+        var flushed = new AtomicReference<StoredReservation>();
+        doAnswer(invocation -> {
+            entityManager.flush();
+            flushed.set(storedReservation(id));
+            throw new DataIntegrityViolationException("Test failure inserting UPDATE_ITEMS log");
+        }).when(logs).save(any(ReservationLog.class));
+
+        assertError(500, "INTERNAL_ERROR", putItems(owner, id, replacement));
+        assertNotNull(flushed.get(), "The changed rows must reach the database before the simulated log error");
+        assertEquals(205000, flushed.get().total().intValueExact());
+        assertTrue(flushed.get().updatedAt().isAfter(before.updatedAt()));
+        assertEquals(List.of(retained, added), flushed.get().items().stream().map(StoredItem::menuItemId).toList());
+        assertEquals(1, flushed.get().items().get(0).quantity());
+        assertEquals("After", flushed.get().items().get(0).note());
+        assertEquals(before, storedReservation(id));
+        assertEquals(originalLog, jdbc.queryForMap("select * from reservation_logs where reservation_id = ?", id));
+
+        JSONObject unchanged = object(200, get(owner, "/" + code));
+        assertEquals(215000, unchanged.getLong("estimatedTotal"));
+        assertEquals("Before", unchanged.getJSONArray("items").getJSONObject(0).getString("note"));
+        reset(logs);
+
+        JSONObject saved = object(200, putItems(owner, id, replacement));
+        assertEquals(205000, saved.getLong("estimatedTotal"));
+        assertEquals(flushed.get().items().get(0), storedReservation(id).items().get(0));
+        assertEquals(List.of(retained, added), storedReservation(id).items().stream().map(StoredItem::menuItemId).toList());
+        assertEquals(1, itemUpdateLogs(id));
+    }
+
+    @Test
+    void flywayEnforcesUniqueBookingKeysAndRejectsOrphanReferences() throws Exception {
+        String mysql = System.getenv("RESERVATION_TEST_MYSQL_URL");
+        assumeTrue(mysql != null && !mysql.isBlank(), "Requires the MySQL schema built by Flyway");
+        Actor owner = actor("CUSTOMER");
+        long table = table();
+        long dish = dish("85000");
+        JSONObject withItems = object(201, post(owner, key(), body(table, "17:00")
+                .put("items", new JSONArray().put(line(dish, 1, "85000"))).put("expectedTotal", 85000)));
+        JSONObject withoutItems = object(201, post(owner, key(), body(table, "19:00")));
+        long id = withItems.getLong("id");
+        long emptyId = withoutItems.getLong("id");
+        String tableCode = jdbc.queryForObject("select code from dining_tables where id = ?", String.class, table);
+        var before = storedReservation(id);
+
+        assertThrows(DuplicateKeyException.class, () -> jdbc.update(
+                "update reservations set code = ? where id = ?", withItems.getString("code"), emptyId));
+        assertThrows(DuplicateKeyException.class, () -> jdbc.update(
+                "insert into dining_tables (area_id, code, capacity, status) values (?, ?, 8, 'ACTIVE')",
+                areaId, tableCode));
+        assertThrows(DuplicateKeyException.class, () -> jdbc.update("""
+                insert into reservation_items (reservation_id, menu_item_id, item_name, unit_price, quantity, line_total)
+                values (?, ?, 'Duplicate line', 85000, 1, 85000)
+                """, id, dish));
+
+        long absent = Long.MAX_VALUE;
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update reservations set table_id = ? where id = ?", absent, id));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update reservations set customer_id = ? where id = ?", absent, id));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update dining_tables set area_id = ? where id = ?", absent, table));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update reservation_items set menu_item_id = ? where reservation_id = ?", absent, id));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update reservation_items set reservation_id = ? where reservation_id = ?", absent, id));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "update reservation_logs set reservation_id = ? where reservation_id = ?", absent, id));
+
+        assertEquals(before, storedReservation(id));
+        assertEquals(1, count("select count(*) from reservations where id = ? and customer_id = ? and table_id = ?",
+                id, owner.id(), table));
+        assertEquals(0, storedReservation(emptyId).items().size());
+        assertEquals(0, storedReservation(emptyId).total().signum());
+        assertEquals(2, count("""
+                select count(*) from reservation_logs
+                where reservation_id in (?, ?) and actor_id = ? and action = 'CREATE'
+                """, id, emptyId, owner.id()));
+    }
+
+    @Test
+    void appendsAnAuthenticatedTimestampedLogAndExposesNoLogMutation() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        Actor staff = actor("RECEPTIONIST");
+        long table = table();
+        JSONObject order = object(201, post(owner, key(), body(table, "19:00")));
+        long id = order.getLong("id");
+        var create = jdbc.queryForMap("select * from reservation_logs where reservation_id = ?", id);
+        assertEquals(1, count("""
+                select count(*) from reservation_logs l join reservations r on l.reservation_id = r.id
+                where r.id = ? and l.action = 'CREATE' and l.actor_id = r.customer_id and l.actor_role = 'CUSTOMER'
+                and l.created_at = r.created_at and l.old_status is null
+                and l.new_status = 'PENDING' and r.status = 'PENDING'
+                and l.previous_table_id is null and l.new_table_id = r.table_id and l.reason is null
+                """, id));
+
+        clock.advance();
+        LocalDateTime editedAt = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.ofHours(7));
+        long dish = dish("85000");
+        object(200, putItems(owner, id, edit(new JSONArray().put(line(dish, 1, "85000")), 85000)));
+        String history = "select * from reservation_logs where reservation_id = ? order by id";
+        var logsBeforeAttempts = jdbc.queryForList(history, id);
+        assertEquals(2, logsBeforeAttempts.size());
+        assertEquals(create, logsBeforeAttempts.get(0));
+        assertEquals(1, count("""
+                select count(*) from reservation_logs where reservation_id = ? and actor_id = ?
+                and actor_role = 'CUSTOMER' and action = 'UPDATE_ITEMS' and created_at = ?
+                and old_status = 'PENDING' and new_status = 'PENDING'
+                and previous_table_id = ? and new_table_id = ? and reason is null
+                """, id, owner.id(), editedAt, table, table));
+
+        long logId = ((Number) logsBeforeAttempts.get(1).get("id")).longValue();
+        String url = "http://localhost:" + port + "/api/v1/staff/reservations/" + id + "/logs/" + logId;
+        var changeLog = HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + staff.token())
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString("{\"action\":\"CREATE\"}")).build();
+        var deleteLog = HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + staff.token())
+                .DELETE().build();
+        var customerDelete = HttpRequest.newBuilder(URI.create(url))
+                .header("Authorization", "Bearer " + owner.token()).DELETE().build();
+        assertEquals(404, http.send(changeLog, HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertEquals(404, http.send(deleteLog, HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertError(403, "ACCESS_DENIED", http.send(customerDelete, HttpResponse.BodyHandlers.ofString()));
+        assertEquals(logsBeforeAttempts, jdbc.queryForList(history, id));
     }
 
     private Actor actor(String role) {
@@ -559,6 +757,19 @@ class ReservationCreationIntegrationTests {
 
     private int itemUpdateLogs(long reservationId) {
         return count("select count(*) from reservation_logs where reservation_id = ? and action = 'UPDATE_ITEMS'", reservationId);
+    }
+
+    private StoredReservation storedReservation(long id) {
+        var items = jdbc.query("""
+                select id, menu_item_id, item_name, unit_price, quantity, note, line_total
+                from reservation_items where reservation_id = ? order by id
+                """, (row, index) -> new StoredItem(
+                row.getLong("id"), row.getLong("menu_item_id"), row.getString("item_name"),
+                row.getBigDecimal("unit_price"), row.getInt("quantity"), row.getString("note"),
+                row.getBigDecimal("line_total")), id);
+        return jdbc.queryForObject("select estimated_total, updated_at from reservations where id = ?",
+                (row, index) -> new StoredReservation(row.getBigDecimal("estimated_total"),
+                        row.getObject("updated_at", LocalDateTime.class), items), id);
     }
 
     private void setOrderStart(long reservationId, LocalDateTime start) {
@@ -648,4 +859,9 @@ class ReservationCreationIntegrationTests {
     }
 
     private record Actor(long id, String token) {}
+
+    private record StoredReservation(BigDecimal total, LocalDateTime updatedAt, List<StoredItem> items) {}
+
+    private record StoredItem(long id, long menuItemId, String name, BigDecimal unitPrice, int quantity, String note,
+                              BigDecimal lineTotal) {}
 }
