@@ -7,6 +7,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -16,6 +19,9 @@ public class ReservationService {
 
     private static final Set<ReservationStatus> BLOCKING_STATUSES = Set.of(
             ReservationStatus.PENDING, ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN);
+    private static final Set<ReservationStatus> UNSEATED_STATUSES = Set.of(
+            ReservationStatus.PENDING, ReservationStatus.CONFIRMED);
+    private static final ZoneId RESTAURANT_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final ReservationRepository repository;
 
@@ -34,6 +40,34 @@ public class ReservationService {
         return repository.existsByCustomerIdAndStatusInAndStartTimeLessThanAndEndTimeGreaterThan(
                 customerId, BLOCKING_STATUSES, end, start);
     }
+
+    public boolean hasTableHistory(long tableId) {
+        return repository.existsByTableId(tableId);
+    }
+
+    public boolean hasUnfinishedReservation(long tableId) {
+        return repository.existsByTableIdAndStatusIn(tableId, BLOCKING_STATUSES);
+    }
+
+    public boolean hasCheckedInReservation(long tableId) {
+        return repository.existsByTableIdAndStatus(tableId, ReservationStatus.CHECKED_IN);
+    }
+
+    public boolean hasFuturePartyOverCapacity(long tableId, LocalDateTime now, int capacity) {
+        return repository.existsByTableIdAndStatusInAndStartTimeGreaterThanEqualAndPartySizeGreaterThan(
+                tableId, BLOCKING_STATUSES, now, capacity);
+    }
+
+    public List<TableReservation> futureReservationsForTable(long tableId, LocalDateTime now) {
+        return repository.findByTableIdAndStatusInAndStartTimeGreaterThanEqualOrderByStartTimeAscIdAsc(
+                        tableId, UNSEATED_STATUSES, now).stream()
+                .map(r -> new TableReservation(r.getId(), r.getCode(),
+                        r.getStartTime().atZone(RESTAURANT_ZONE).toOffsetDateTime(), r.getPartySize(), r.getStatus()))
+                .toList();
+    }
+
+    public record TableReservation(long id, String code, OffsetDateTime startTime, int partySize,
+                                   ReservationStatus status) {}
 
     private static void validateInterval(LocalDateTime start, LocalDateTime end) {
         if (!start.isBefore(end)) {

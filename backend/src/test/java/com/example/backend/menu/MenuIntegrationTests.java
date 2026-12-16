@@ -200,12 +200,16 @@ class MenuIntegrationTests {
     void deletingReferencedItemPreservesSnapshotAndAllowsArchivingItsEmptyCategory() throws Exception {
         long category = addCategory("Historical dishes", true, 30);
         long id = addItem(item(category, "Current recipe"));
+        long areaId = object(201, request("POST", "/admin/areas", adminToken,
+                new JSONObject().put("name", "Menu test floor"))).getLong("id");
+        long tableId = object(201, request("POST", "/admin/tables", adminToken, new JSONObject()
+                .put("areaId", areaId).put("code", "MENU-1").put("capacity", 2))).getLong("id");
         jdbc.update("""
                 insert into reservations (code, customer_id, table_id, start_time, end_time, party_size,
                     contact_name, contact_phone, source, status, estimated_total, created_at, updated_at)
-                values ('RB261216-T0601', ?, 1, '2026-12-16 18:00:00', '2026-12-16 20:00:00', 2,
+                values ('RB261216-T0601', ?, ?, '2026-12-16 18:00:00', '2026-12-16 20:00:00', 2,
                     'Menu fixture', '0901234567', 'WEB', 'CONFIRMED', 140000, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                """, customerId);
+                """, customerId, tableId);
         long reservationId = jdbc.queryForObject("select id from reservations where code = 'RB261216-T0601'", Long.class);
         jdbc.update("""
                 insert into reservation_items (reservation_id, menu_item_id, item_name, unit_price, quantity, line_total)

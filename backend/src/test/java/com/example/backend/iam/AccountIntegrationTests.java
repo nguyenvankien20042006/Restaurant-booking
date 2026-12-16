@@ -333,6 +333,18 @@ class AccountIntegrationTests {
                 """));
     }
 
+    @Test
+    void mysqlMigrationPreservesLegacyTableAndEnforcesTableForeignKey() {
+        assumeTrue(System.getenv("IAM_TEST_MYSQL_URL") != null);
+        assertEquals("INACTIVE", jdbc.queryForObject("""
+                select t.status from reservations r join dining_tables t on t.id = r.table_id
+                join areas a on a.id = t.area_id where r.code = 'RB261212-OLD01' and t.id = 1
+                and t.deleted_at is not null and a.deleted_at is not null
+                """, String.class));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("update reservations set table_id = 999999999 where code = 'RB261212-OLD01'"));
+    }
+
     private long adminAccount() throws Exception {
         Long id = jdbc.queryForObject("select min(id) from users where email = ?", Long.class, ADMIN_EMAIL);
         return id == null ? register(ADMIN_EMAIL).getJSONObject("user").getLong("id") : id;
