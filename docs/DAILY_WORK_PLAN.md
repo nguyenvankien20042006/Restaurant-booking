@@ -48,7 +48,7 @@ Trình tự thực hiện chuẩn:
 | `T13` | 4 | 2026-12-30 | Pre-order - Đặt/Sửa món (Backend) | `F05` | 4h | `Đã xong` | https://trello.com/c/Ufl3NUcs |
 | `T14` | 4 | 2027-01-02 | Pre-order (Frontend) | `F05` | 4h | `Đã xong` | https://trello.com/c/w6ZwHhrF |
 | `T15` | 4 | 2027-01-03 | QA & Integration Testing | `F04–F05` | 3h | `Đã xong` | https://trello.com/c/uUGaH09b |
-| `T16` | 5 | 2027-01-07 | Operations - Lễ tân (BE & FE) | `F06` | 4h | `Cần làm` | https://trello.com/c/kGe1klcq |
+| `T16` | 5 | 2027-01-07 | Operations - Lễ tân (BE & FE) | `F06` | 4h | `Đã xong` | https://trello.com/c/kGe1klcq |
 | `T17` | 5 | 2027-01-09 | Operations & Job - Check-in/Sơ đồ | `F07` | 4h | `Cần làm` | https://trello.com/c/aeWiz3sy |
 | `T18` | 5 | 2027-01-10 | Chatbot AI (Backend) | `F10` | 4h | `Cần làm` | https://trello.com/c/6wE6EbaG |
 | `T19` | 6 | 2027-01-13 | Chatbot AI (Frontend) | `F10` | 2h | `Cần làm` | https://trello.com/c/IgFLni5f |
@@ -367,7 +367,7 @@ Trình tự thực hiện chuẩn:
   - [x] `AC-NFR.3` trong luồng đặt bàn — Mỗi cặp trong 50 cặp tranh cùng bàn, cùng giờ chỉ có một đơn và một log `CREATE`. Kiểm chứng thêm ca lệch 30 phút, chồng giờ trên hai bàn của cùng một khách, giới hạn ba đơn tương lai và hai nội dung tranh cùng `Idempotency-Key`.
   - [x] `AC-DR.1–2` trong luồng tạo và sửa món — Kiểm tra khóa duy nhất và khóa ngoại do Flyway tạo, đơn có/không có món, tác nhân và thời điểm ghi log, cùng việc từ chối sửa hoặc xóa log qua API.
 - **Kiểm chứng:** Backend `gradlew.bat --no-daemon --rerun-tasks test build jacocoTestReport` đạt 50/50 bài trên MySQL 8.4.13, gồm 16 ca trong `ReservationCreationIntegrationTests`. Frontend đạt 23/23 bài, lint và build. Playwright trên Chrome 360 px và 1024 px gọi API thật với MySQL thử nghiệm, xác nhận giỏ giữ phiên, xác nhận lại giá, sửa món, phân trang/lọc đơn, chủ đơn đọc được chi tiết, khách khác nhận `404` và lễ tân đọc được qua API.
-- **Phụ thuộc T16:** Kiểm chứng đồng thời giữa đặt mới và đổi bàn (`AC-NFR.3`), cùng nhật ký đổi bàn và đổi trạng thái (`AC-DR.2`), khi API vận hành được triển khai.
+- **Kiểm chứng bổ sung ở T16:** Ca đặt mới đồng thời với đổi bàn (`AC-NFR.3`) và nhật ký đổi bàn, đổi trạng thái (`AC-DR.2`) đã đạt sau khi triển khai API vận hành.
 - **Trello:** Chưa đồng bộ thẻ T15 vì phiên làm việc chưa có kết nối ghi vào Trello.
 - **Mẫu commit tiếng Việt:**
   ```text
@@ -382,7 +382,7 @@ Trình tự thực hiện chuẩn:
 ### TUẦN 5: Vận hành Quầy (`F06`, `F07`) & Chatbot AI (`F10`)
 
 #### Ngày 07/01/2027 — `T16`: Xây trang lễ tân, duyệt, từ chối, đổi bàn và hủy đơn (`F06`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/kGe1klcq
+- **Trạng thái:** `Đã xong` ngày 16/12/2026 | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/kGe1klcq
 - **Phạm vi kỹ thuật (`operations/` & `booking/` & Frontend):**
   - Backend:
     - `GET /api/v1/staff/reservations` (lọc `date`, `status`, `areaId`, `keyword`, `page`, mặc định ngày hôm nay tăng dần `startTime`, 20 dòng/trang).
@@ -391,9 +391,11 @@ Trình tự thực hiện chuẩn:
     - `POST /api/v1/reservations/{id}/cancel` cho chủ đơn tự hủy trước 120 phút.
   - Frontend: trang `StaffReservationsPage` & chi tiết đơn quầy lễ tân (1024px+).
 - **Checklist & Kiểm chứng:**
-  - [ ] API lễ tân & khách tự hủy tuân thủ ma trận vòng đời SRS §5.3 (`BR-06.01`).
-  - [ ] Giao diện lễ tân lọc/tìm kiếm, duyệt/từ chối/đổi bàn/hủy có modal nhập lý do.
-  - [ ] Tests `AC-06.1..06.4`, `AC-DR.2`.
+  - [x] API lễ tân và chủ đơn tuân thủ SRS §5.3 (`BR-06.01`). Duyệt trước giờ hẹn cộng 15 phút theo phương án `CX-06`. Chủ đơn được hủy tại mốc 120 phút. Migration V6 lưu loại hủy và giữ lý do cho khách xem.
+  - [x] Quầy lễ tân lọc theo ngày, trạng thái, khu vực, mã đơn, tên hoặc số điện thoại. Chi tiết hiện cảnh báo món hết/ẩn, cờ cần đổi bàn và nhật ký. Hộp thoại từ chối và hủy yêu cầu lý do.
+  - [x] Kiểm thử `AC-06.1..06.4`, `AC-DR.2` và 10 cặp đặt mới đồng thời với đổi bàn (`AC-NFR.3`). Mỗi cặp chỉ có một yêu cầu chiếm được bàn đích. Hai lệnh chuyển trạng thái xung đột chỉ sinh một log thao tác.
+- **Kiểm chứng:** Backend `gradlew.bat --no-daemon --rerun-tasks test build jacocoTestReport` đạt 56/56 bài trên MySQL 8.4.13. Frontend đạt 23/23 bài, lint và build. Playwright trên Chrome gọi API thật để kiểm tra lọc đơn, cảnh báo, đổi bàn, duyệt, từ chối, hủy và xem nhật ký ở 1024 px, cùng luồng khách tự hủy ở 360 px.
+- **Trello:** Chưa đồng bộ thẻ T16 vì phiên làm việc chưa có kết nối ghi vào Trello.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(operations): hoàn thành phân hệ lễ tân duyệt, từ chối, đổi bàn và hủy đơn ngày 07/01/2027
