@@ -4,8 +4,10 @@ import { getCurrentUser } from './api/authApi'
 import { checkConnection } from './api/healthApi'
 import type { ConnectionStatus } from './types/api'
 import ChatPanel from './components/chat/ChatPanel'
+import AdminFloorPage from './pages/AdminFloorPage'
 import AdminMenuPage from './pages/AdminMenuPage'
 import AdminUsersPage from './pages/AdminUsersPage'
+import FloorPage from './pages/FloorPage'
 import LoginPage from './pages/LoginPage'
 import MenuPage from './pages/MenuPage'
 import ProfilePage from './pages/ProfilePage'
@@ -17,6 +19,7 @@ import type { UserRole } from './types/auth'
 import './App.css'
 import './components/account/AccountPages.css'
 import './components/menu/MenuPages.css'
+import './components/floor/FloorPages.css'
 
 const messages: Record<ConnectionStatus, string> = {
   checking: 'Đang kiểm tra kết nối…',
@@ -59,7 +62,7 @@ function HomePage() {
 }
 
 function destination(role: UserRole, from: unknown) {
-  if (from === '/profile' || ((from === '/admin/users' || from === '/admin/menu') && role === 'ADMIN')
+  if (from === '/profile' || ((from === '/admin/users' || from === '/admin/menu' || from === '/admin/floor') && role === 'ADMIN')
     || ((from === '/staff' || from === '/staff/menu') && role !== 'CUSTOMER')) return from
   if (role === 'ADMIN') return '/admin/users'
   if (role === 'RECEPTIONIST') return '/staff'
@@ -154,11 +157,13 @@ function App() {
           <Link className="site-brand" to="/">Đặt bàn nhà hàng</Link>
           <nav aria-label="Điều hướng chính" className="site-nav">
             <NavLink to="/menu">Thực đơn</NavLink>
+            <NavLink to="/tables">Khu vực và bàn</NavLink>
             {user && (
               <>
                 {user.role !== 'CUSTOMER' && <NavLink to="/staff">Quầy lễ tân</NavLink>}
                 {user.role === 'ADMIN' && <NavLink to="/admin/users">Quản trị</NavLink>}
                 {user.role === 'ADMIN' && <NavLink to="/admin/menu">Quản trị thực đơn</NavLink>}
+                {user.role === 'ADMIN' && <NavLink to="/admin/floor">Quản lý khu vực và bàn</NavLink>}
                 <NavLink to="/profile">Hồ sơ</NavLink>
                 <button type="button" className="account-button" onClick={signOut}>Đăng xuất</button>
               </>
@@ -176,6 +181,7 @@ function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/menu" element={<MenuPage />} />
+          <Route path="/tables" element={<FloorPage />} />
           <Route path="/login" element={guestPage(<LoginPage />)} />
           <Route path="/register" element={guestPage(<RegisterPage />)} />
           <Route path="/profile" element={protectedPage((account, accessToken) =>
@@ -184,6 +190,8 @@ function App() {
             <AdminUsersPage key={account.id} user={account} />, ['ADMIN'])} />
           <Route path="/admin/menu" element={protectedPage((account) =>
             <AdminMenuPage key={account.id} />, ['ADMIN'])} />
+          <Route path="/admin/floor" element={protectedPage((account) =>
+            <AdminFloorPage key={account.id} />, ['ADMIN'])} />
           <Route path="/staff/menu" element={protectedPage((account) =>
             <StaffMenuAvailabilityPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
           <Route path="/staff" element={protectedPage((account) => (

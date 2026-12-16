@@ -1,0 +1,165 @@
+.floor-page > h1 {
+  margin: 0 0 1.25rem;
+  color: var(--account-dark);
+  font-size: clamp(1.7rem, 4vw, 2.35rem);
+  line-height: 1.15;
+}
+
+.floor-filters,
+.floor-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.85rem;
+}
+
+.floor-filters {
+  align-items: end;
+}
+
+.floor-results,
+.floor-management {
+  display: grid;
+  gap: 1rem;
+}
+
+.floor-results {
+  margin-block-start: 1rem;
+}
+
+.floor-results > p,
+.floor-area h2,
+.floor-area p,
+.floor-section-heading h2 {
+  margin: 0;
+}
+
+.floor-area {
+  display: grid;
+  gap: 0.65rem;
+  overflow-wrap: anywhere;
+}
+
+.floor-table-grid,
+.floor-affected {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.floor-table-grid {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+}
+
+.floor-table-grid:empty {
+  display: none;
+}
+
+.floor-table-grid li {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--account-line);
+  border-radius: 0.5rem;
+}
+
+.floor-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: 1rem;
+}
+
+.floor-editor {
+  margin-block-end: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--account-line);
+  border-radius: 0.5rem;
+}
+
+.floor-editor textarea {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #8ba397;
+  border-radius: 0.45rem;
+  font: inherit;
+  resize: vertical;
+}
+
+.floor-editor textarea:focus-visible,
+.floor-warning button:focus-visible {
+  outline: 3px solid #316d50;
+  outline-offset: 3px;
+}
+
+.floor-wide-field {
+  grid-column: 1 / -1;
+}
+
+.floor-field-hint {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.floor-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 2rem;
+}
+
+.floor-check input {
+  accent-color: var(--account-green);
+}
+
+.floor-status {
+  display: inline-block;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.4rem;
+  background: #eef5ee;
+  color: #17492f;
+  white-space: nowrap;
+}
+
+.floor-status[data-active='false'] {
+  background: #fff0ec;
+  color: #902f20;
+}
+
+.floor-management td,
+.floor-management th {
+  overflow-wrap: anywhere;
+}
+
+.floor-warning {
+  inline-size: min(32rem, calc(100% - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  margin: auto;
+  overflow-y: auto;
+}
+
+.floor-warning::backdrop {
+  background: rgb(17 35 26 / 55%);
+}
+
+.floor-warning h2 {
+  margin-block-start: 0;
+}
+
+.floor-affected {
+  border-block-start: 1px solid var(--account-line);
+  margin-block: 1rem;
+}
+
+.floor-affected li {
+  padding-block: 0.65rem;
+  border-block-end: 1px solid var(--account-line);
+}
+
+.floor-affected li div {
+  display: flex;
+  gap: 0.25rem 0.8rem;
+  flex-wrap: wrap;
+}
