@@ -15,6 +15,7 @@ import com.example.backend.menu.repository.MenuItemRepository;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -22,6 +23,7 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -75,6 +77,17 @@ public class MenuItemService {
         return repository.findByIdAndDeletedAtIsNull(id).map(MenuItemService::toResponse)
                 .orElseThrow(MenuItemService::notFound);
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<BookingItem> lockBookingItems(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return repository.findForBooking(ids).stream().map(item -> new BookingItem(
+                item.getId(), item.getNameVi(), item.getPrice(), item.isPublished(), item.getAvailability())).toList();
+    }
+
+    public record BookingItem(long id, String name, BigDecimal price, boolean published, MenuAvailability availability) {}
 
     @Transactional
     public MenuItemResponse create(ItemWrite request) {

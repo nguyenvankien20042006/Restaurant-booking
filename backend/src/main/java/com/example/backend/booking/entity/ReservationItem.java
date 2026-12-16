@@ -48,4 +48,15 @@ public class ReservationItem {
 
     @Column(nullable = false, precision = 21, scale = 4)
     private BigDecimal lineTotal;
+
+    public ReservationItem(Reservation reservation, long menuItemId, String itemName,
+                           BigDecimal unitPrice, int quantity, String note) {
+        this.reservation = reservation;
+        this.menuItemId = menuItemId;
+        this.itemName = itemName;
+        this.unitPrice = unitPrice;
+        this.quantity = quantity;
+        this.note = note;
+        this.lineTotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
+    }
 }

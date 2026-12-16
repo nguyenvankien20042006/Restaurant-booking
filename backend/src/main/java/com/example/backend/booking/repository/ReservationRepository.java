@@ -2,16 +2,33 @@ package com.example.backend.booking.repository;
 
 import com.example.backend.booking.entity.Reservation;
 import com.example.backend.booking.entity.ReservationStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
 
     boolean existsByTableId(long tableId);
+
+    Optional<Reservation> findByCodeAndCustomerId(String code, long customerId);
+
+    Optional<Reservation> findByCode(String code);
+
+    @Query("""
+            select r from Reservation r where r.customerId = :customerId
+              and (:status is null or r.status = :status)
+            """)
+    Page<Reservation> findCustomerOrders(long customerId, ReservationStatus status, Pageable page);
+
+    long countByCustomerIdAndStatusInAndStartTimeGreaterThan(long customerId,
+                                                              Collection<ReservationStatus> statuses,
+                                                              LocalDateTime now);
 
     boolean existsByTableIdAndStatus(long tableId, ReservationStatus status);
 

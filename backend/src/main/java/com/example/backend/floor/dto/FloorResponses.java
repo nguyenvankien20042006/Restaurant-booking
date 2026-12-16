@@ -26,6 +26,12 @@ public final class FloorResponses {
         }
     }
 
+    public record TableReference(long id, String code, long areaId, String areaName) {
+        public static TableReference from(DiningTable table) {
+            return new TableReference(table.getId(), table.getCode(), table.getArea().getId(), table.getArea().getName());
+        }
+    }
+
     public record StatusResponse(TableResponse table, List<AffectedReservation> affectedReservations) {}
 
     public record AffectedReservation(long id, String code, OffsetDateTime startTime, int partySize, String status,

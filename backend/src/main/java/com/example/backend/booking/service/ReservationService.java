@@ -1,6 +1,7 @@
 package com.example.backend.booking.service;
 
 import com.example.backend.booking.entity.ReservationStatus;
+import com.example.backend.booking.repository.ReservationLogRepository;
 import com.example.backend.booking.repository.ReservationRepository;
 import com.example.backend.booking.repository.ReservationRepository.TableInterval;
 import org.springframework.context.annotation.Profile;
@@ -26,9 +27,11 @@ public class ReservationService {
     private static final ZoneId RESTAURANT_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final ReservationRepository repository;
+    private final ReservationLogRepository logs;
 
-    public ReservationService(ReservationRepository repository) {
+    public ReservationService(ReservationRepository repository, ReservationLogRepository logs) {
         this.repository = repository;
+        this.logs = logs;
     }
 
     public boolean hasTableConflict(long tableId, LocalDateTime start, LocalDateTime end) {
@@ -44,7 +47,11 @@ public class ReservationService {
     }
 
     public boolean hasTableHistory(long tableId) {
-        return repository.existsByTableId(tableId);
+        return repository.existsByTableId(tableId) || logs.existsByPreviousTableIdOrNewTableId(tableId, tableId);
+    }
+
+    public long countFutureReservations(long customerId, LocalDateTime now) {
+        return repository.countByCustomerIdAndStatusInAndStartTimeGreaterThan(customerId, UNSEATED_STATUSES, now);
     }
 
     public List<TableInterval> findBlockingIntervals(Collection<Long> tableIds, LocalDateTime start, LocalDateTime end) {

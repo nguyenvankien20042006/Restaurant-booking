@@ -4,6 +4,7 @@ import com.example.backend.common.exception.ApiException;
 import com.example.backend.common.exception.ConflictException;
 import com.example.backend.common.exception.ResourceNotFoundException;
 import com.example.backend.common.exception.ValidationException;
+import com.example.backend.common.validation.VietnamesePhoneNumber;
 import com.example.backend.iam.domain.AccountStatus;
 import com.example.backend.iam.domain.UserRole;
 import com.example.backend.iam.dto.AccountRequests;
@@ -21,6 +22,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -30,13 +32,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 @Service
 @Profile("!health")
 public class AccountService {
 
-    private static final Pattern MOBILE = Pattern.compile("(?:0|\\+84)([35789][0-9]{8})");
     private final UserAccountRepository users;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwt;
@@ -87,6 +87,14 @@ public class AccountService {
 
     public UserResponse me(long userId) {
         return UserResponse.from(requireActive(users.findById(userId).orElse(null)));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockCustomerForBooking(long userId) {
+        UserAccount user = requireActive(users.findForUpdate(userId).orElse(null));
+        if (user.getRole() != UserRole.CUSTOMER) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Only customers can create reservations");
+        }
     }
 
     @Transactional
@@ -187,11 +195,7 @@ public class AccountService {
     }
 
     private static String normalizePhone(String phone) {
-        var matcher = MOBILE.matcher(phone == null ? "" : phone.strip());
-        if (!matcher.matches()) {
-            throw invalidField("phone", "Use a Vietnamese mobile number starting with 0 or +84");
-        }
-        return "0" + matcher.group(1);
+        return VietnamesePhoneNumber.normalize(phone, "phone");
     }
 
     private static boolean validPassword(String password) {

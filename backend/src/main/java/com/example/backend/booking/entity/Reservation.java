@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,7 +19,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "reservations")
+@Table(name = "reservations", uniqueConstraints = @UniqueConstraint(name = "uk_reservation_code", columnNames = "code"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Reservation {
@@ -27,7 +28,7 @@ public class Reservation {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 14)
+    @Column(nullable = false, length = 14)
     private String code;
 
     @Column(name = "customer_id", nullable = false)
@@ -78,4 +79,23 @@ public class Reservation {
     private LocalDateTime checkedInAt;
     private LocalDateTime completedAt;
     private LocalDateTime cancelledAt;
+
+    public Reservation(String code, long customerId, long tableId, LocalDateTime startTime, LocalDateTime endTime,
+                       int partySize, String contactName, String contactPhone, String note, BigDecimal estimatedTotal,
+                       LocalDateTime now) {
+        this.code = code;
+        this.customerId = customerId;
+        this.tableId = tableId;
+        this.startTime = startTime;
+        this.endTime = endTime;
+        this.partySize = partySize;
+        this.contactName = contactName;
+        this.contactPhone = contactPhone;
+        this.note = note;
+        this.source = "WEB";
+        this.estimatedTotal = estimatedTotal;
+        this.status = ReservationStatus.PENDING;
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
 }

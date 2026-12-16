@@ -118,7 +118,10 @@ public class MenuItem {
     }
 
     public boolean isOrderable() {
-        return category.isActive() && category.getDeletedAt() == null && visible && deletedAt == null
-                && availability == MenuAvailability.AVAILABLE;
+        return isPublished() && availability == MenuAvailability.AVAILABLE;
+    }
+
+    public boolean isPublished() {
+        return category.isActive() && category.getDeletedAt() == null && visible && deletedAt == null;
     }
 }

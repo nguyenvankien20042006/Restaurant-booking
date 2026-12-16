@@ -9,10 +9,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface MenuItemRepository extends JpaRepository<MenuItem, Long> {
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select item from MenuItem item where item.id in :ids and item.deletedAt is null order by item.id")
+    List<MenuItem> findForBooking(Collection<Long> ids);
+
 
     @EntityGraph(attributePaths = {"category", "allergens"})
     @Query("""

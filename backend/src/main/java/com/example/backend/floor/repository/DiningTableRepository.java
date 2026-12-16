@@ -3,14 +3,19 @@ package com.example.backend.floor.repository;
 import com.example.backend.floor.domain.TableStatus;
 import com.example.backend.floor.entity.DiningTable;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface DiningTableRepository extends JpaRepository<DiningTable, Long> {
+    @EntityGraph(attributePaths = "area")
+    List<DiningTable> findByIdIn(Collection<Long> ids);
+
     List<DiningTable> findByDeletedAtIsNullOrderByCodeAsc();
 
     Optional<DiningTable> findByIdAndDeletedAtIsNull(long id);

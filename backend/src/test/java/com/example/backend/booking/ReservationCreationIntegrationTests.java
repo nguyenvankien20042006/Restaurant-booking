@@ -1,0 +1,464 @@
+package com.example.backend.booking;
+
+import com.example.backend.booking.entity.ReservationLog;
+import com.example.backend.booking.repository.ReservationLogRepository;
+import com.example.backend.iam.security.JwtService;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class ReservationCreationIntegrationTests {
+
+    private static final String PATH = "/api/v1/reservations";
+    private static final String DATE = "2026-12-20";
+    private static final String SESSION_EMAILS = "'t11-%@example.test'";
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    JwtService jwt;
+
+    @Autowired
+    TestClock clock;
+
+    @MockitoSpyBean
+    ReservationLogRepository logs;
+
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
+            .version(HttpClient.Version.HTTP_1_1).build();
+    private long areaId;
+    private long categoryId;
+    private int sequence;
+
+    @DynamicPropertySource
+    static void datasource(DynamicPropertyRegistry properties) {
+        String mysql = System.getenv("RESERVATION_TEST_MYSQL_URL");
+        if (mysql == null || mysql.isBlank()) {
+            properties.add("spring.datasource.url", () -> "jdbc:h2:mem:reservation-creation");
+            properties.add("spring.datasource.username", () -> "sa");
+            properties.add("spring.datasource.password", () -> "");
+            properties.add("spring.flyway.enabled", () -> false);
+            properties.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        } else {
+            properties.add("spring.datasource.url", () -> mysql);
+            properties.add("spring.datasource.username", () -> System.getenv("RESERVATION_TEST_MYSQL_USER"));
+            properties.add("spring.datasource.password", () -> System.getenv("RESERVATION_TEST_MYSQL_PASSWORD"));
+        }
+    }
+
+    @TestConfiguration
+    static class ClockConfig {
+        @Bean
+        @Primary
+        TestClock reservationClock() {
+            return new TestClock();
+        }
+    }
+
+    static class TestClock extends Clock {
+        private final AtomicReference<Instant> instant;
+        private final ZoneId zone;
+
+        TestClock() {
+            this(new AtomicReference<>(Instant.parse("2026-12-16T05:00:00Z")), ZoneOffset.UTC);
+        }
+
+        private TestClock(AtomicReference<Instant> instant, ZoneId zone) {
+            this.instant = instant;
+            this.zone = zone;
+        }
+
+        void advance() {
+            instant.updateAndGet(current -> current.plus(Duration.ofMinutes(2)));
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new TestClock(instant, zone);
+        }
+
+        @Override
+        public Instant instant() {
+            return instant.get();
+        }
+    }
+
+    @BeforeAll
+    void setupCatalog() {
+        jdbc.update("insert into areas (name, sort_order, active) values ('T11 Test Floor', 0, true)");
+        areaId = jdbc.queryForObject("select id from areas where name = 'T11 Test Floor'", Long.class);
+        jdbc.update("insert into menu_categories (name, sort_order, active) values ('T11 Menu', 0, true)");
+        categoryId = jdbc.queryForObject("select id from menu_categories where name = 'T11 Menu'", Long.class);
+    }
+
+    @BeforeEach
+    void movePastPreviousRateLimitWindow() {
+        clock.advance();
+    }
+
+    @AfterAll
+    void removeOwnFixtures() {
+        String users = "select id from users where email like " + SESSION_EMAILS;
+        String reservations = "select id from reservations where customer_id in (" + users + ")";
+        jdbc.update("delete from reservation_logs where reservation_id in (" + reservations + ")");
+        jdbc.update("delete from idempotency_keys where caller_id in (" + users + ")");
+        jdbc.update("delete from reservation_items where reservation_id in (" + reservations + ")");
+        jdbc.update("delete from reservations where customer_id in (" + users + ")");
+        jdbc.update("delete from menu_items where category_id = ?", categoryId);
+        jdbc.update("delete from menu_categories where id = ?", categoryId);
+        jdbc.update("delete from dining_tables where area_id = ?", areaId);
+        jdbc.update("delete from areas where id = ?", areaId);
+        jdbc.update("delete from users where email like " + SESSION_EMAILS);
+    }
+
+    @Test
+    void createsOrderWithNormalizedPhonePriceSnapshotsAndOneCreateLog() throws Exception {
+        Actor customer = actor("CUSTOMER");
+        long table = table();
+        long dish = dish("85000.1250");
+        String key = key();
+        JSONObject invalidPhone = body(table, "19:00").put("contactPhone", "01234");
+        assertError(400, "VALIDATION_ERROR", post(customer, key, invalidPhone));
+        assertError(400, "VALIDATION_ERROR", post(customer, key, body(table, "19:00").put("partySize", 4.5)));
+        assertError(400, "VALIDATION_ERROR", post(customer, key, body(table, "19:00")
+                .put("startTime", DATE + "T12:00:00Z")));
+        assertError(422, "OUTSIDE_OPENING_HOURS", post(customer, key, body(table, "20:30")));
+        assertError(409, "TABLE_NOT_AVAILABLE", post(customer, key, body(table, "19:00").put("partySize", 9)));
+        jdbc.update("update dining_tables set status = 'INACTIVE' where id = ?", table);
+        assertError(409, "TABLE_NOT_AVAILABLE", post(customer, key, body(table, "19:00")));
+        jdbc.update("update dining_tables set status = 'ACTIVE' where id = ?", table);
+
+        JSONObject payload = body(table, "19:00").put("expectedTotal", new BigDecimal("255000.3750"))
+                .put("items", new JSONArray().put(line(dish, 2, "85000.1250").put("note", "Ít cay"))
+                        .put(line(dish, 1, "85000.1250").put("note", "Để riêng")));
+        var response = post(customer, key, payload);
+        JSONObject created = object(201, response);
+        long id = created.getLong("id");
+        String code = created.getString("code");
+        assertTrue(code.matches("RB261220-[A-Z0-9]{5}"));
+        assertEquals(PATH + "/" + code, response.headers().firstValue("Location").orElseThrow());
+        assertEquals("PENDING", created.getString("status"));
+        assertEquals("WEB", created.getString("source"));
+        assertEquals("0901234567", created.getString("contactPhone"));
+        assertEquals(DATE + "T19:00:00+07:00", created.getString("startTime"));
+        assertEquals(DATE + "T21:00:00+07:00", created.getString("endTime"));
+        assertEquals(0, new BigDecimal("255000.3750").compareTo(new BigDecimal(created.getString("estimatedTotal"))));
+
+        JSONArray rows = created.getJSONArray("items");
+        assertEquals(1, rows.length());
+        assertEquals(3, rows.getJSONObject(0).getInt("quantity"));
+        assertEquals("Ít cay\nĐể riêng", rows.getJSONObject(0).getString("note"));
+        assertEquals(1, count("select count(*) from reservation_items where reservation_id = ?", id));
+        assertEquals(1, count("""
+                select count(*) from reservation_logs where reservation_id = ? and actor_id = ? and action = 'CREATE'
+                and actor_role = 'CUSTOMER' and old_status is null and new_status = 'PENDING' and new_table_id = ?
+                """, id, customer.id(), table));
+        assertEquals(1, count("select count(*) from idempotency_keys where caller_id = ?", customer.id()));
+
+        jdbc.update("update menu_items set price = 95000, name_vi = 'T11 updated name' where id = ?", dish);
+        JSONObject detail = object(200, get(customer, "/" + code));
+        assertEquals(rows.getJSONObject(0).getString("itemName"), detail.getJSONArray("items").getJSONObject(0).getString("itemName"));
+        assertEquals(0, new BigDecimal("85000.1250").compareTo(
+                new BigDecimal(detail.getJSONArray("items").getJSONObject(0).getString("unitPrice"))));
+    }
+
+    @Test
+    void rejectsStaleLinePricesEvenWithEqualTotalAndRejectsUnavailableItems() throws Exception {
+        Actor customer = actor("CUSTOMER");
+        long table = table();
+        long first = dish("90000");
+        long second = dish("80000");
+        String key = key();
+        JSONObject payload = body(table, "19:00").put("expectedTotal", 170000)
+                .put("items", new JSONArray().put(line(first, 1, "85000")).put(line(second, 1, "85000")));
+        JSONObject changed = object(409, post(customer, key, payload));
+        assertEquals("PRICE_CHANGED", changed.getString("code"));
+        JSONObject details = changed.getJSONObject("details");
+        assertEquals(2, details.getJSONArray("items").length());
+        assertEquals(170000, details.getLong("currentTotal"));
+
+        jdbc.update("update menu_items set availability = 'SOLD_OUT' where id = ?", first);
+        assertError(422, "MENU_ITEM_SOLD_OUT", post(customer, key, payload));
+        jdbc.update("update menu_items set visible = false where id = ?", first);
+        assertError(422, "MENU_ITEM_UNAVAILABLE", post(customer, key, payload));
+        assertError(400, "VALIDATION_ERROR", post(customer, key, body(table, "19:00").put("expectedTotal", 1)
+                .put("items", new JSONArray().put(line(second, 50, "80000")).put(line(second, 1, "80000")))));
+        assertEquals(0, orders(customer));
+        assertEquals(0, count("select count(*) from idempotency_keys where caller_id = ?", customer.id()));
+
+        JSONObject corrected = body(table, "19:00");
+        assertEquals(0, object(201, post(customer, key, corrected)).getLong("estimatedTotal"));
+    }
+
+    @Test
+    void replaysConcurrentRequestsAndRejectsAReusedKeyWithDifferentContents() throws Exception {
+        Actor customer = actor("CUSTOMER");
+        long table = table();
+        String key = key();
+        JSONObject payload = body(table, "19:00");
+        assertError(400, "VALIDATION_ERROR", post(customer, null, payload));
+        assertError(400, "VALIDATION_ERROR", post(customer, "6ba7b810-9dad-11d1-80b4-00c04fd430c8", payload));
+
+        var pair = race(postRequest(customer, key, payload), postRequest(customer, key, payload));
+        assertEquals(List.of(200, 201), statuses(pair));
+        assertEquals(pair.get(0).body(), pair.get(1).body());
+        JSONObject created = new JSONObject(pair.get(0).body());
+        long id = created.getLong("id");
+        jdbc.update("update reservations set status = 'CONFIRMED' where id = ?", id);
+        jdbc.update("update dining_tables set status = 'INACTIVE' where id = ?", table);
+        var replay = post(customer, key.toUpperCase(Locale.ROOT), payload);
+        assertEquals(200, replay.statusCode(), replay.body());
+        assertEquals(pair.get(0).body(), replay.body());
+        assertError(409, "IDEMPOTENCY_KEY_REUSED", post(customer, key, body(table, "19:00").put("partySize", 3)));
+        assertEquals(1, orders(customer));
+        assertEquals(1, count("select count(*) from reservation_logs where reservation_id = ?", id));
+
+        Actor other = actor("CUSTOMER");
+        object(201, post(other, key, body(table(), "19:00")));
+        assertEquals(1, orders(other));
+    }
+
+    @Test
+    void enforcesOverlapAndFutureQuotaForConcurrentRequestsFromTheSameCustomer() throws Exception {
+        Actor customer = actor("CUSTOMER");
+        var overlapping = race(postRequest(customer, key(), body(table(), "18:00")),
+                postRequest(customer, key(), body(table(), "18:30")));
+        assertEquals(List.of(201, 422), statuses(overlapping));
+        assertError(422, "CUSTOMER_OVERLAPPING_RESERVATION", byStatus(overlapping, 422));
+        assertEquals(1, orders(customer));
+
+        Actor limited = actor("CUSTOMER");
+        object(201, post(limited, key(), body(table(), "10:00")));
+        object(201, post(limited, key(), body(table(), "12:00")));
+        var quota = race(postRequest(limited, key(), body(table(), "14:00")),
+                postRequest(limited, key(), body(table(), "16:00")));
+        assertEquals(List.of(201, 422), statuses(quota));
+        assertError(422, "ACTIVE_RESERVATION_LIMIT", byStatus(quota, 422));
+        assertEquals(3, orders(limited));
+        assertError(422, "ACTIVE_RESERVATION_LIMIT", post(limited, key(), body(table(), "20:00")));
+    }
+
+    @Test
+    void permitsOnlyOneWinnerInFiftySameTableRacesAndAnOffsetRace() throws Exception {
+        for (int number = 0; number < 51; number++) {
+            Actor first = actor("CUSTOMER");
+            Actor second = actor("CUSTOMER");
+            long table = table();
+            String secondTime = number == 50 ? "19:30" : "19:00";
+            var pair = race(postRequest(first, key(), body(table, "19:00")),
+                    postRequest(second, key(), body(table, secondTime)));
+            assertEquals(List.of(201, 409), statuses(pair), "Database race pair " + number);
+            assertError(409, "TABLE_ALREADY_BOOKED", byStatus(pair, 409));
+            assertEquals(1, count("select count(*) from reservations where table_id = ?", table));
+            long id = new JSONObject(byStatus(pair, 201).body()).getLong("id");
+            assertEquals(1, count("select count(*) from reservation_logs where reservation_id = ?", id));
+        }
+    }
+
+    @Test
+    void paginatesOwnOrdersAndAllowsOnlyOwnerOrStaffToReadByCode() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        Actor other = actor("CUSTOMER");
+        Actor staff = actor("RECEPTIONIST");
+        long table = table();
+        for (int i = 0; i < 21; i++) {
+            historicOrder(owner, table, "CANCELLED");
+        }
+        String confirmed = historicOrder(owner, table, "CONFIRMED");
+        String privateCode = historicOrder(other, table, "CANCELLED");
+
+        JSONObject first = object(200, get(owner, "/me?status=CANCELLED"));
+        assertEquals(20, first.getJSONArray("items").length());
+        assertEquals(21, first.getInt("totalElements"));
+        assertEquals(2, first.getInt("totalPages"));
+        JSONObject second = object(200, get(owner, "/me?status=CANCELLED&page=1"));
+        assertEquals(1, second.getJSONArray("items").length());
+        assertEquals(1, second.getInt("page"));
+        assertEquals(22, object(200, get(owner, "/me")).getInt("totalElements"));
+        assertEquals(confirmed, object(200, get(owner, "/" + confirmed)).getString("code"));
+        assertEquals(privateCode, object(200, get(staff, "/" + privateCode)).getString("code"));
+        assertError(404, "RESERVATION_NOT_FOUND", get(owner, "/" + privateCode));
+        assertError(404, "RESERVATION_NOT_FOUND", get(owner, "/MISSING"));
+        assertError(400, "VALIDATION_ERROR", get(owner, "/me?page=-1"));
+        assertError(401, "AUTH_REQUIRED", get(null, "/" + confirmed));
+        assertError(403, "ACCESS_DENIED", post(staff, key(), body(table, "19:00")));
+    }
+
+    @Test
+    void rollsBackOrderItemsAndKeyWhenCreateLogFails() throws Exception {
+        Actor customer = actor("CUSTOMER");
+        long table = table();
+        long dish = dish("85000");
+        String key = key();
+        JSONObject payload = body(table, "18:00").put("expectedTotal", 85000)
+                .put("items", new JSONArray().put(line(dish, 1, "85000")));
+        doThrow(new DataIntegrityViolationException("Test failure inserting CREATE log"))
+                .when(logs).save(any(ReservationLog.class));
+
+        assertError(500, "INTERNAL_ERROR", post(customer, key, payload));
+        assertEquals(0, orders(customer));
+        assertEquals(0, count("select count(*) from reservation_items where menu_item_id = ?", dish));
+        assertEquals(0, count("select count(*) from reservation_logs where actor_id = ?", customer.id()));
+        assertEquals(0, count("select count(*) from idempotency_keys where caller_id = ?", customer.id()));
+    }
+
+    private Actor actor(String role) {
+        String email = "t11-" + ++sequence + "@example.test";
+        jdbc.update("""
+                insert into users (email, password_hash, full_name, phone, preferred_language, role, status,
+                                   created_at, updated_at)
+                values (?, '!', 'Booking Test', '0901234567', 'vi', ?, 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """, email, role);
+        long id = jdbc.queryForObject("select id from users where email = ?", Long.class, email);
+        return new Actor(id, jwt.issue(id));
+    }
+
+    private long table() {
+        String code = "T11-" + ++sequence;
+        jdbc.update("insert into dining_tables (area_id, code, capacity, status) values (?, ?, 8, 'ACTIVE')",
+                areaId, code);
+        return jdbc.queryForObject("select id from dining_tables where code = ?", Long.class, code);
+    }
+
+    private long dish(String price) {
+        String name = "T11 Dish " + ++sequence;
+        jdbc.update("""
+                insert into menu_items (category_id, name_vi, price, spicy_level, serving_size, vegetarian,
+                    allergens_declared, availability, visible)
+                values (?, ?, ?, 0, 1, false, false, 'AVAILABLE', true)
+                """, categoryId, name, new BigDecimal(price));
+        return jdbc.queryForObject("select id from menu_items where name_vi = ? and category_id = ?",
+                Long.class, name, categoryId);
+    }
+
+    private String historicOrder(Actor owner, long table, String status) {
+        String code = "RB261216-H%04d".formatted(++sequence);
+        LocalDateTime start = LocalDateTime.parse("2026-12-15T19:00");
+        jdbc.update("""
+                insert into reservations (code, customer_id, table_id, start_time, end_time, party_size, contact_name,
+                    contact_phone, source, status, estimated_total, created_at, updated_at)
+                values (?, ?, ?, ?, ?, 4, 'Historical fixture', '0901234567', 'WEB', ?, 0,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """, code, owner.id(), table, start, start.plusHours(2), status);
+        return code;
+    }
+
+    private int orders(Actor actor) {
+        return count("select count(*) from reservations where customer_id = ?", actor.id());
+    }
+
+    private int count(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Integer.class, args);
+    }
+
+    private static JSONObject body(long table, String time) throws Exception {
+        return new JSONObject().put("tableId", table).put("startTime", DATE + "T" + time + ":00+07:00")
+                .put("partySize", 4).put("contactName", "Booking Test").put("contactPhone", "+84901234567");
+    }
+
+    private static JSONObject line(long id, int quantity, String price) throws Exception {
+        return new JSONObject().put("menuItemId", id).put("quantity", quantity)
+                .put("expectedUnitPrice", new BigDecimal(price));
+    }
+
+    private static String key() {
+        return UUID.randomUUID().toString();
+    }
+
+    private HttpRequest postRequest(Actor actor, String key, JSONObject payload) {
+        var request = request(actor, "").header("Content-Type", "application/json");
+        if (key != null) {
+            request.header("Idempotency-Key", key);
+        }
+        return request.POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
+    }
+
+    private HttpResponse<String> post(Actor actor, String key, JSONObject payload) throws Exception {
+        return http.send(postRequest(actor, key, payload), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(Actor actor, String suffix) throws Exception {
+        return http.send(request(actor, suffix).GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpRequest.Builder request(Actor actor, String suffix) {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + PATH + suffix))
+                .timeout(Duration.ofSeconds(15));
+        return actor == null ? request : request.header("Authorization", "Bearer " + actor.token());
+    }
+
+    private List<HttpResponse<String>> race(HttpRequest first, HttpRequest second) throws Exception {
+        var a = http.sendAsync(first, HttpResponse.BodyHandlers.ofString());
+        var b = http.sendAsync(second, HttpResponse.BodyHandlers.ofString());
+        CompletableFuture.allOf(a, b).get(20, TimeUnit.SECONDS);
+        return List.of(a.join(), b.join());
+    }
+
+    private static List<Integer> statuses(List<HttpResponse<String>> responses) {
+        return responses.stream().map(HttpResponse::statusCode).sorted().toList();
+    }
+
+    private static HttpResponse<String> byStatus(List<HttpResponse<String>> responses, int status) {
+        return responses.stream().filter(response -> response.statusCode() == status).findFirst().orElseThrow();
+    }
+
+    private static JSONObject object(int status, HttpResponse<String> response) throws Exception {
+        assertEquals(status, response.statusCode(), response.body());
+        return new JSONObject(response.body());
+    }
+
+    private static void assertError(int status, String code, HttpResponse<String> response) throws Exception {
+        assertEquals(code, object(status, response).getString("code"));
+    }
+
+    private record Actor(long id, String token) {}
+}

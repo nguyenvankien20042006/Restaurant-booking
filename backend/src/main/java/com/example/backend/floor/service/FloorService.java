@@ -7,6 +7,7 @@ import com.example.backend.floor.dto.FloorRequests.TableRequest;
 import com.example.backend.floor.dto.FloorResponses.AffectedReservation;
 import com.example.backend.floor.dto.FloorResponses.AreaResponse;
 import com.example.backend.floor.dto.FloorResponses.StatusResponse;
+import com.example.backend.floor.dto.FloorResponses.TableReference;
 import com.example.backend.floor.dto.FloorResponses.TableResponse;
 import com.example.backend.common.exception.ConflictException;
 import com.example.backend.common.exception.ResourceNotFoundException;
@@ -21,11 +22,13 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -112,6 +115,22 @@ public class FloorService {
     @Transactional(readOnly = true)
     public TableResponse getTable(long id) {
         return TableResponse.from(tables.findByIdAndDeletedAtIsNull(id).orElseThrow(() -> tableNotFound(id)), true);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TableReference> findTableReferences(Collection<Long> ids) {
+        return ids.isEmpty() ? List.of() : tables.findByIdIn(ids).stream().map(TableReference::from).toList();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public TableReference lockTableForBooking(long id, int partySize) {
+        DiningTable table = tables.lockCurrentTable(id).orElseThrow(FloorService::unavailableTable);
+        Area area = table.getArea();
+        if (table.getStatus() != TableStatus.ACTIVE || !area.isActive() || area.getDeletedAt() != null
+                || table.getCapacity() < partySize) {
+            throw unavailableTable();
+        }
+        return TableReference.from(table);
     }
 
     public TableResponse createTable(TableRequest request) {
@@ -220,6 +239,10 @@ public class FloorService {
 
     private static ResourceNotFoundException tableNotFound(long id) {
         return new ResourceNotFoundException("RESOURCE_NOT_FOUND", "Table " + id + " not found");
+    }
+
+    private static ConflictException unavailableTable() {
+        return new ConflictException("TABLE_NOT_AVAILABLE", "The table is not available for this party");
     }
 
     private LocalDateTime now() {
