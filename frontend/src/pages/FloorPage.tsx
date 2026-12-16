@@ -91,17 +91,22 @@ export default function FloorPage() {
         {data && !loading && !error && (
           <>
             <p role="status">{tableCount ? `${tableCount} bàn phù hợp.` : 'Không có bàn phù hợp.'}</p>
-            {visibleAreas.map((item) => (
-              <section key={item.id} className="account-card floor-area" aria-labelledby={`floor-area-${item.id}`}>
-                <h2 id={`floor-area-${item.id}`}>{item.name}</h2>
-                {item.description && <p>{item.description}</p>}
-                <ul className="floor-table-grid" aria-label={`Bàn tại ${item.name}`}>
-                  {(tablesByArea.get(item.id) ?? []).map((table) => (
-                    <li key={table.id}><strong>{table.code}</strong><span>{table.capacity} khách</span></li>
-                  ))}
-                </ul>
-              </section>
-            ))}
+            {visibleAreas.map((item) => {
+              const areaTables = tablesByArea.get(item.id) ?? []
+              return (
+                <section key={item.id} className="account-card floor-area" aria-labelledby={`floor-area-${item.id}`}>
+                  <h2 id={`floor-area-${item.id}`}>{item.name}</h2>
+                  {item.description && <p>{item.description}</p>}
+                  {areaTables.length ? (
+                    <ul className="floor-table-grid" aria-label={`Bàn tại ${item.name}`}>
+                      {areaTables.map((table) => (
+                        <li key={table.id}><strong>{table.code}</strong><span>{table.capacity} khách</span></li>
+                      ))}
+                    </ul>
+                  ) : <p className="account-muted">Chưa có bàn phù hợp trong khu vực này.</p>}
+                </section>
+              )
+            })}
           </>
         )}
       </div>

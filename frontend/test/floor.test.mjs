@@ -78,6 +78,9 @@ test('uses authenticated admin CRUD and returns affected reservations after deac
 
 test('localizes floor conflicts and renders affected reservations in restaurant time', () => {
   assert.match(floorError(new ApiRequestError(409, 'AREA_NOT_EMPTY', ''), ''), /chuyển hoặc xóa các bàn/)
+  assert.match(floorError(new ApiRequestError(409, 'AREA_HAS_ACTIVE_TABLES', ''), ''), /ngừng sử dụng các bàn/)
+  assert.match(floorError(new ApiRequestError(409, 'TABLE_CODE_EXISTS', ''), ''), /Mã bàn đã tồn tại/)
+  assert.match(floorError(new ApiRequestError(409, 'TABLE_CAPACITY_CONFLICT', ''), ''), /Sức chứa mới thấp hơn/)
   assert.match(floorError(new ApiRequestError(409, 'TABLE_IN_SERVICE', ''), ''), /đang phục vụ/)
   assert.match(floorError(new ApiRequestError(429, 'RATE_LIMITED', '', '30'), ''), /30 giây/)
   assert.equal(formatDateTimeVi('2026-12-20T17:05:00Z', 'Asia/Ho_Chi_Minh'), '21/12/2026 00:05')

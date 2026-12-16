@@ -224,7 +224,7 @@ Trình tự thực hiện chuẩn:
   - [x] Trang `/admin/floor` cho ADMIN tạo, sửa, xóa khu vực và bàn, xem lỗi nghiệp vụ và cập nhật trạng thái bàn. Chrome 1024 px đã kiểm chứng hộp thoại hiển thị mã đơn, giờ Việt Nam, số khách và trạng thái khi ngừng bàn. Đóng bằng Escape trả focus về nút thao tác. Tài khoản khách bị từ chối khi mở trang quản trị.
   - [x] Frontend `npm test` đạt 17/17 bài, `npm run lint` và `npm run build` đạt. Backend `gradlew.bat --no-daemon test build` đạt 28/28 bài trên MySQL 8.4.13. Đã đối chiếu `AC-03.1..03.3` và phần giao diện khu vực, bàn của `AC-IF.1`.
 - **Tình trạng triển khai:** Mã nguồn đã hoàn thành trong commit `8b3be94`.
-- **Trello:** Đồng bộ checklist và trạng thái thẻ đang chờ quyền ghi Trello trong phiên làm việc.
+- **Trello:** Đã tick đủ 2 mục kiểm chứng, thêm ghi chú đối chiếu và chuyển thẻ sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(frontend,floor): hoàn thành giao diện quản lý khu vực, bàn ăn và bộ lọc công khai ngày 20/12/2026
