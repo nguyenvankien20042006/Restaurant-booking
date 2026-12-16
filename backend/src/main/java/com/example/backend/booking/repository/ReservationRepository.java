@@ -6,6 +6,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
@@ -14,7 +15,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface ReservationRepository extends JpaRepository<Reservation, Long> {
+public interface ReservationRepository extends JpaRepository<Reservation, Long>, JpaSpecificationExecutor<Reservation> {
 
     boolean existsByTableId(long tableId);
 
@@ -24,6 +25,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Reservation> findByIdAndCustomerId(long id, long customerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Reservation r where r.id = :id")
+    Optional<Reservation> lockById(long id);
 
     @Query("""
             select r from Reservation r where r.customerId = :customerId
@@ -47,6 +52,9 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     boolean existsByTableIdAndStatusInAndStartTimeLessThanAndEndTimeGreaterThan(
             long tableId, Collection<ReservationStatus> statuses, LocalDateTime end, LocalDateTime start);
+
+    boolean existsByTableIdAndIdNotAndStatusInAndStartTimeLessThanAndEndTimeGreaterThan(
+            long tableId, long reservationId, Collection<ReservationStatus> statuses, LocalDateTime end, LocalDateTime start);
 
     boolean existsByCustomerIdAndStatusInAndStartTimeLessThanAndEndTimeGreaterThan(
             long customerId, Collection<ReservationStatus> statuses, LocalDateTime end, LocalDateTime start);

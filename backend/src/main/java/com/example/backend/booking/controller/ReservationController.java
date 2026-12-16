@@ -1,5 +1,6 @@
 package com.example.backend.booking.controller;
 
+import com.example.backend.booking.dto.ReservationActionRequests.CustomerCancellation;
 import com.example.backend.booking.dto.ReservationCreateRequest;
 import com.example.backend.booking.dto.ReservationItemsUpdateRequest;
 import com.example.backend.booking.dto.ReservationResponse;
@@ -7,6 +8,7 @@ import com.example.backend.booking.dto.ReservationResponse.CustomerPage;
 import com.example.backend.booking.entity.ReservationStatus;
 import com.example.backend.booking.service.ReservationCreationService;
 import com.example.backend.booking.service.ReservationItemsUpdateService;
+import com.example.backend.booking.service.ReservationLifecycleService;
 import com.example.backend.booking.service.ReservationReadService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -38,12 +40,20 @@ public class ReservationController {
     private final ReservationCreationService creation;
     private final ReservationReadService read;
     private final ReservationItemsUpdateService itemsUpdate;
+    private final ReservationLifecycleService lifecycle;
 
     public ReservationController(ReservationCreationService creation, ReservationReadService read,
-                                 ReservationItemsUpdateService itemsUpdate) {
+                                 ReservationItemsUpdateService itemsUpdate, ReservationLifecycleService lifecycle) {
         this.creation = creation;
         this.read = read;
         this.itemsUpdate = itemsUpdate;
+        this.lifecycle = lifecycle;
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ReservationResponse cancel(@AuthenticationPrincipal Long customerId, @PathVariable long id,
+                                      @Valid @RequestBody(required = false) CustomerCancellation request) {
+        return lifecycle.cancelByCustomer(id, customerId, request == null ? null : request.reason());
     }
 
     @PostMapping

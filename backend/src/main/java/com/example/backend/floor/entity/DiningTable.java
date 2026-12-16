@@ -65,6 +65,10 @@ public class DiningTable {
         this.status = status;
     }
 
+    public boolean isBookable() {
+        return status == TableStatus.ACTIVE && deletedAt == null && area.isActive() && area.getDeletedAt() == null;
+    }
+
     public void archive(LocalDateTime now) {
         changeStatus(TableStatus.INACTIVE);
         deletedAt = now;

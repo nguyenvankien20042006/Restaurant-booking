@@ -40,6 +40,12 @@ public class ReservationService {
                 tableId, BLOCKING_STATUSES, end, start);
     }
 
+    public boolean hasOtherTableConflict(long tableId, long reservationId, LocalDateTime start, LocalDateTime end) {
+        validateInterval(start, end);
+        return repository.existsByTableIdAndIdNotAndStatusInAndStartTimeLessThanAndEndTimeGreaterThan(
+                tableId, reservationId, BLOCKING_STATUSES, end, start);
+    }
+
     public boolean hasCustomerConflict(long customerId, LocalDateTime start, LocalDateTime end) {
         validateInterval(start, end);
         return repository.existsByCustomerIdAndStatusInAndStartTimeLessThanAndEndTimeGreaterThan(

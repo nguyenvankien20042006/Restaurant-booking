@@ -89,7 +89,8 @@
 }
 
 .booking-contact textarea,
-.booking-cart textarea {
+.booking-cart textarea,
+.booking-action-fields textarea {
   box-sizing: border-box;
   inline-size: 100%;
   padding: 0.6rem;
@@ -100,7 +101,8 @@
 }
 
 .booking-contact textarea:focus-visible,
-.booking-cart textarea:focus-visible {
+.booking-cart textarea:focus-visible,
+.booking-action-fields textarea:focus-visible {
   outline: 3px solid #316d50;
   outline-offset: 3px;
 }
@@ -214,7 +216,8 @@
   min-block-size: 2.75rem;
 }
 
-.booking-price-dialog {
+.booking-price-dialog,
+.booking-action-dialog {
   box-sizing: border-box;
   inline-size: min(31rem, calc(100% - 2rem));
   max-block-size: calc(100% - 2rem);
@@ -222,8 +225,107 @@
   margin: auto;
 }
 
-.booking-price-dialog::backdrop {
+.booking-price-dialog::backdrop,
+.booking-action-dialog::backdrop {
   background: rgb(20 37 28 / 52%);
+}
+
+.booking-action-dialog h2 {
+  margin: 0;
+}
+
+.booking-action-fields {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.booking-action-fields p {
+  margin: 0;
+}
+
+.staff-reservations {
+  max-inline-size: 75rem;
+}
+
+.staff-reservation-filters,
+.staff-order-overview {
+  display: grid;
+  gap: 1rem;
+}
+
+.staff-reservation-filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(12rem, 1.4fr) auto;
+  align-items: end;
+}
+
+.staff-order-overview {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.staff-table-wrap {
+  overflow-x: auto;
+}
+
+.staff-orders-table {
+  width: 100%;
+  min-width: 44rem;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.staff-orders-table :is(th, td) {
+  padding: 0.75rem 0.6rem;
+  border-bottom: 1px solid var(--account-line);
+  text-align: inherit;
+  vertical-align: top;
+}
+
+.staff-orders-table thead {
+  background: #eef3ee;
+}
+
+.staff-orders-table small {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.staff-reservations .staff-warning {
+  color: #875011;
+  font-weight: 650;
+}
+
+.staff-history {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.staff-history li {
+  display: grid;
+  gap: 0.3rem;
+  padding-block: 0.75rem;
+  border-block-start: 1px solid var(--account-line);
+}
+
+@media (max-width: 56rem) {
+  .staff-reservation-filters,
+  .staff-order-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 34rem) {
+  .staff-reservation-filters,
+  .staff-order-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .booking-filter {

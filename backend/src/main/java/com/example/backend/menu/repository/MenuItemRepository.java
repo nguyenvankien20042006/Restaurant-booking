@@ -18,6 +18,8 @@ public interface MenuItemRepository extends JpaRepository<MenuItem, Long> {
     @Query("select item from MenuItem item where item.id in :ids and item.deletedAt is null order by item.id")
     List<MenuItem> findForBooking(Collection<Long> ids);
 
+    @EntityGraph(attributePaths = "category")
+    List<MenuItem> findByIdInAndDeletedAtIsNull(Collection<Long> ids);
 
     @EntityGraph(attributePaths = {"category", "allergens"})
     @Query("""

@@ -16,6 +16,8 @@ import ProfilePage from './pages/ProfilePage'
 import RegisterPage from './pages/RegisterPage'
 import ReservationDetailPage from './pages/ReservationDetailPage'
 import StaffMenuAvailabilityPage from './pages/StaffMenuAvailabilityPage'
+import StaffReservationDetailPage from './pages/StaffReservationDetailPage'
+import StaffReservationsPage from './pages/StaffReservationsPage'
 import { endAuthSession, updateAuthUser } from './stores/authSession'
 import { useAuthStore } from './stores/useAuthStore'
 import type { UserRole } from './types/auth'
@@ -70,7 +72,8 @@ function destination(role: UserRole, from: unknown) {
   if (role === 'CUSTOMER' && typeof from === 'string'
     && (from === '/booking' || from === '/reservations' || /^\/reservations\/[A-Za-z0-9-]+$/.test(from))) return from
   if (from === '/profile' || ((from === '/admin/users' || from === '/admin/menu' || from === '/admin/floor') && role === 'ADMIN')
-    || ((from === '/staff' || from === '/staff/menu') && role !== 'CUSTOMER')) return from
+    || ((from === '/staff' || from === '/staff/menu'
+      || (typeof from === 'string' && /^\/staff\/reservations\/[0-9]+$/.test(from))) && role !== 'CUSTOMER')) return from
   if (role === 'ADMIN') return '/admin/users'
   if (role === 'RECEPTIONIST') return '/staff'
   return '/profile'
@@ -213,16 +216,10 @@ function App() {
             <AdminFloorPage key={account.id} />, ['ADMIN'])} />
           <Route path="/staff/menu" element={protectedPage((account) =>
             <StaffMenuAvailabilityPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
-          <Route path="/staff" element={protectedPage((account) => (
-            <section className="account-card account-card--auth">
-              <h1>Quầy lễ tân</h1>
-              <p>{account.fullName}</p>
-              <div className="account-actions">
-                <Link to="/staff/menu">Cập nhật tình trạng món</Link>
-                <Link to="/profile">Xem hồ sơ cá nhân</Link>
-              </div>
-            </section>
-          ), ['RECEPTIONIST', 'ADMIN'])} />
+          <Route path="/staff" element={protectedPage((account) =>
+            <StaffReservationsPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+          <Route path="/staff/reservations/:id" element={protectedPage((account) =>
+            <StaffReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['RECEPTIONIST', 'ADMIN'])} />
           <Route path="*" element={
             <section className="account-card account-card--auth">
               <h1>Trang không tồn tại</h1>

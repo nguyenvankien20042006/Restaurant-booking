@@ -122,15 +122,32 @@ public class FloorService {
         return ids.isEmpty() ? List.of() : tables.findByIdIn(ids).stream().map(TableReference::from).toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<Long> findTableIdsByArea(long areaId) {
+        return tables.findIdsByAreaId(areaId);
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public TableReference lockTableForBooking(long id, int partySize) {
         DiningTable table = tables.lockCurrentTable(id).orElseThrow(FloorService::unavailableTable);
-        Area area = table.getArea();
-        if (table.getStatus() != TableStatus.ACTIVE || !area.isActive() || area.getDeletedAt() != null
-                || table.getCapacity() < partySize) {
+        requireBookable(table, partySize);
+        return TableReference.from(table);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockTablesForMove(long fromId, long toId, int partySize) {
+        // Take both locks in ID order, including the previous table of an affected reservation.
+        DiningTable first = tables.lockTableIncludingArchived(Math.min(fromId, toId))
+                .orElseThrow(FloorService::unavailableTable);
+        DiningTable second = tables.lockTableIncludingArchived(Math.max(fromId, toId))
+                .orElseThrow(FloorService::unavailableTable);
+        requireBookable(toId == first.getId() ? first : second, partySize);
+    }
+
+    private static void requireBookable(DiningTable table, int partySize) {
+        if (!table.isBookable() || table.getCapacity() < partySize) {
             throw unavailableTable();
         }
-        return TableReference.from(table);
     }
 
     public TableResponse createTable(TableRequest request) {

@@ -1,5 +1,6 @@
 package com.example.backend.booking.entity;
 
+import com.example.backend.iam.domain.UserRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -9,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -19,6 +21,7 @@ import java.time.LocalDateTime;
 @Entity
 @Immutable
 @Table(name = "reservation_logs")
+@Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ReservationLog {
 
@@ -57,24 +60,28 @@ public class ReservationLog {
     private LocalDateTime createdAt;
 
     public static ReservationLog creation(Reservation order) {
-        return customerAction(order, "CREATE", order.getCreatedAt());
+        return record(order, order.getCustomerId(), UserRole.CUSTOMER, "CREATE", null, null, null,
+                order.getCreatedAt());
     }
 
     public static ReservationLog itemsUpdated(Reservation order, LocalDateTime now) {
-        ReservationLog entry = customerAction(order, "UPDATE_ITEMS", now);
-        entry.oldStatus = order.getStatus();
-        entry.previousTableId = order.getTableId();
-        return entry;
+        return record(order, order.getCustomerId(), UserRole.CUSTOMER, "UPDATE_ITEMS", order.getStatus(),
+                order.getTableId(), null, now);
     }
 
-    private static ReservationLog customerAction(Reservation order, String action, LocalDateTime now) {
+    public static ReservationLog record(Reservation order, long actorId, UserRole role, String action,
+                                        ReservationStatus oldStatus, Long previousTableId, String reason,
+                                        LocalDateTime now) {
         ReservationLog entry = new ReservationLog();
         entry.reservationId = order.getId();
-        entry.actorId = order.getCustomerId();
-        entry.actorRole = "CUSTOMER";
+        entry.actorId = actorId;
+        entry.actorRole = role.name();
         entry.action = action;
+        entry.oldStatus = oldStatus;
         entry.newStatus = order.getStatus();
+        entry.previousTableId = previousTableId;
         entry.newTableId = order.getTableId();
+        entry.reason = reason;
         entry.createdAt = now;
         return entry;
     }

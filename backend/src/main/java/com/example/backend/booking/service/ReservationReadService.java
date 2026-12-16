@@ -58,6 +58,10 @@ public class ReservationReadService {
         String code = rawCode.toUpperCase(Locale.ROOT);
         Reservation order = (staff ? orders.findByCode(code) : orders.findByCodeAndCustomerId(code, viewerId))
                 .orElseThrow(() -> new ResourceNotFoundException("RESERVATION_NOT_FOUND", "Reservation not found"));
+        return response(order);
+    }
+
+    public ReservationResponse response(Reservation order) {
         TableReference table = floor.findTableReferences(List.of(order.getTableId())).get(0);
         return ReservationResponse.from(order, table, items.findAllByReservationIdOrderById(order.getId()));
     }

@@ -16,6 +16,9 @@ public interface DiningTableRepository extends JpaRepository<DiningTable, Long> 
     @EntityGraph(attributePaths = "area")
     List<DiningTable> findByIdIn(Collection<Long> ids);
 
+    @Query("select t.id from DiningTable t where t.area.id = :areaId")
+    List<Long> findIdsByAreaId(long areaId);
+
     List<DiningTable> findByDeletedAtIsNullOrderByCodeAsc();
 
     Optional<DiningTable> findByIdAndDeletedAtIsNull(long id);
@@ -37,4 +40,8 @@ public interface DiningTableRepository extends JpaRepository<DiningTable, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from DiningTable t where t.id = :id and t.deletedAt is null")
     Optional<DiningTable> lockCurrentTable(long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from DiningTable t where t.id = :id")
+    Optional<DiningTable> lockTableIncludingArchived(long id);
 }

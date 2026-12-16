@@ -26,9 +26,10 @@ public final class FloorResponses {
         }
     }
 
-    public record TableReference(long id, String code, long areaId, String areaName) {
+    public record TableReference(long id, String code, long areaId, String areaName, int capacity, boolean bookable) {
         public static TableReference from(DiningTable table) {
-            return new TableReference(table.getId(), table.getCode(), table.getArea().getId(), table.getArea().getName());
+            return new TableReference(table.getId(), table.getCode(), table.getArea().getId(), table.getArea().getName(),
+                    table.getCapacity(), table.isBookable());
         }
     }
 

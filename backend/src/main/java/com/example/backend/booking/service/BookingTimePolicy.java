@@ -33,6 +33,14 @@ public class BookingTimePolicy {
         return start.plusMinutes(properties.turnDurationMinutes());
     }
 
+    public LocalDateTime approvalDeadline(LocalDateTime start) {
+        return start.plusMinutes(properties.holdGraceMinutes());
+    }
+
+    public LocalDateTime customerChangeDeadline(LocalDateTime start) {
+        return start.minusMinutes(120);
+    }
+
     public void requireAllowed(LocalDateTime start, LocalDateTime now) {
         Violation violation = violation(start, now);
         if (violation != null) {

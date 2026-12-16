@@ -83,8 +83,16 @@ public class MenuItemService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return repository.findForBooking(ids).stream().map(item -> new BookingItem(
-                item.getId(), item.getNameVi(), item.getPrice(), item.isPublished(), item.getAvailability())).toList();
+        return repository.findForBooking(ids).stream().map(MenuItemService::bookingItem).toList();
+    }
+
+    public List<BookingItem> findBookingItems(Collection<Long> ids) {
+        return ids.isEmpty() ? List.of()
+                : repository.findByIdInAndDeletedAtIsNull(ids).stream().map(MenuItemService::bookingItem).toList();
+    }
+
+    private static BookingItem bookingItem(MenuItem item) {
+        return new BookingItem(item.getId(), item.getNameVi(), item.getPrice(), item.isPublished(), item.getAvailability());
     }
 
     public record BookingItem(long id, String name, BigDecimal price, boolean published, MenuAvailability availability) {}

@@ -69,6 +69,11 @@ public class Reservation {
     @Column(length = 255)
     private String cancellationReason;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 24)
+    private CancellationType cancellationType;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
@@ -101,6 +106,25 @@ public class Reservation {
 
     public void updateEstimatedTotal(BigDecimal estimatedTotal, LocalDateTime now) {
         this.estimatedTotal = estimatedTotal;
+        this.updatedAt = now;
+    }
+
+    public void confirm(LocalDateTime now) {
+        this.status = ReservationStatus.CONFIRMED;
+        this.confirmedAt = now;
+        this.updatedAt = now;
+    }
+
+    public void cancel(CancellationType type, String reason, LocalDateTime now) {
+        this.status = ReservationStatus.CANCELLED;
+        this.cancellationType = type;
+        this.cancellationReason = reason;
+        this.cancelledAt = now;
+        this.updatedAt = now;
+    }
+
+    public void changeTable(long tableId, LocalDateTime now) {
+        this.tableId = tableId;
         this.updatedAt = now;
     }
 }

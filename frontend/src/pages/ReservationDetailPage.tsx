@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { getReservation } from '../api/bookingApi'
+import { cancelReservation, getReservation } from '../api/bookingApi'
 import type { Reservation } from '../api/bookingApi'
 import { AccountFeedback } from '../components/account/AccountFields'
+import { ReservationActionDialog } from '../components/booking/ReservationActionDialog'
+import { ReservationFacts } from '../components/booking/ReservationFacts'
 import { ReservationMenuSection } from '../components/booking/ReservationMenuSection'
 import { ReservationStatusBadge } from '../components/booking/ReservationStatusBadge'
-import { bookingDateTime, bookingError } from '../utils/booking'
+import { useBookingDeadline } from '../components/booking/useBookingDeadline'
+import { bookingError } from '../utils/booking'
+import { itemsEditDeadline } from '../utils/bookingCart'
 
 export default function ReservationDetailPage() {
   const { code = '' } = useParams()
   const [order, setOrder] = useState<Reservation | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [cancelled, setCancelled] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -31,6 +36,7 @@ export default function ReservationDetailPage() {
         <h1 id="order-title">Chi tiết đơn đặt bàn</h1>
         {order && <ReservationStatusBadge status={order.status} />}
       </header>
+      <AccountFeedback message={cancelled ? 'Đã hủy đơn đặt bàn.' : undefined} />
       {!order && !error && <p role="status">Đang tải chi tiết đơn…</p>}
       {error && (
         <div className="account-card booking-stack">
@@ -43,23 +49,42 @@ export default function ReservationDetailPage() {
       )}
       {order && (
         <>
-          <section className="account-card booking-stack" aria-labelledby="order-information">
-            <h2 id="order-information">{order.code}</h2>
-            <dl className="booking-facts">
-              <div><dt>Giờ đến</dt><dd>{bookingDateTime(order.startTime)}</dd></div>
-              <div><dt>Giờ kết thúc</dt><dd>{bookingDateTime(order.endTime)}</dd></div>
-              <div><dt>Khu vực và bàn</dt><dd>{order.areaName} · {order.tableCode}</dd></div>
-              <div><dt>Số khách</dt><dd>{order.partySize}</dd></div>
-              <div><dt>Tên liên hệ</dt><dd>{order.contactName}</dd></div>
-              <div><dt>Số điện thoại</dt><dd>{order.contactPhone}</dd></div>
-              {order.note && <div className="booking-wide"><dt>Ghi chú</dt><dd>{order.note}</dd></div>}
-              {order.cancellationReason && (
-                <div className="booking-wide"><dt>Lý do hủy hoặc từ chối</dt><dd>{order.cancellationReason}</dd></div>
-              )}
-            </dl>
-          </section>
+          <ReservationFacts order={order} />
+          {(order.status === 'PENDING' || order.status === 'CONFIRMED') && (
+            <CustomerCancellation order={order} onCancelled={(updated) => {
+              setOrder(updated)
+              setCancelled(true)
+            }} />
+          )}
           <ReservationMenuSection order={order} onSaved={setOrder} />
         </>
+      )}
+    </section>
+  )
+}
+
+function CustomerCancellation({ order, onCancelled }: { order: Reservation; onCancelled: (order: Reservation) => void }) {
+  const [open, setOpen] = useState(false)
+  const tooLate = useBookingDeadline(itemsEditDeadline(order.startTime) + 1)
+
+  return (
+    <section className="account-card booking-stack" aria-label="Hủy đặt bàn">
+      {tooLate && <p id="customer-cancel-deadline">Đã qua hạn tự hủy. Vui lòng liên hệ nhà hàng để được hỗ trợ.</p>}
+      <div className="account-actions">
+        <button className="account-button" type="button" onClick={() => setOpen(true)}
+          aria-describedby={tooLate ? 'customer-cancel-deadline' : undefined} disabled={tooLate}>Hủy đơn</button>
+      </div>
+      {open && (
+        <ReservationActionDialog title="Hủy đơn đặt bàn" button="Xác nhận hủy" disabled={tooLate}
+          dismiss={() => setOpen(false)} submit={async (data) => {
+            onCancelled(await cancelReservation(order.id, String(data.get('reason') ?? '').trim()))
+          }}>
+          {tooLate && <p>Đã qua hạn tự hủy. Vui lòng liên hệ nhà hàng để được hỗ trợ.</p>}
+          <label className="account-field">
+            <span>Lý do hủy (không bắt buộc)</span>
+            <textarea name="reason" maxLength={255} rows={3} />
+          </label>
+        </ReservationActionDialog>
       )}
     </section>
   )

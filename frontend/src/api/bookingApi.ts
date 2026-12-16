@@ -47,6 +47,7 @@ export type Reservation = ReservationSummary & {
   note: string | null
   source: string
   cancellationReason: string | null
+  cancellationType?: 'REJECTED' | 'STAFF_CANCELLED' | 'CUSTOMER_CANCELLED' | null
   items: {
     menuItemId: number
     itemName: string
@@ -113,6 +114,15 @@ export function updateReservationItems(id: number, data: ReservationItemsWrite) 
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
+    signal: AbortSignal.timeout(15000),
+  })
+}
+
+export function cancelReservation(id: number, reason: string) {
+  return requestJson<Reservation>(`${reservations}/${id}/cancel`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
     signal: AbortSignal.timeout(15000),
   })
 }

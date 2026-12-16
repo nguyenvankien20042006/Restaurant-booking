@@ -4,7 +4,6 @@ import com.example.backend.booking.dto.ReservationItemsUpdateRequest;
 import com.example.backend.booking.dto.ReservationResponse;
 import com.example.backend.booking.entity.ReservationItem;
 import com.example.backend.booking.entity.ReservationLog;
-import com.example.backend.booking.entity.ReservationStatus;
 import com.example.backend.booking.repository.ReservationItemRepository;
 import com.example.backend.booking.repository.ReservationLogRepository;
 import com.example.backend.booking.repository.ReservationRepository;
@@ -26,8 +25,6 @@ import java.util.stream.Collectors;
 @Service
 @Profile("!health")
 public class ReservationItemsUpdateService {
-
-    private static final int EDIT_DEADLINE_MINUTES = 120;
 
     private final ReservationRepository orders;
     private final ReservationItemRepository items;
@@ -51,11 +48,11 @@ public class ReservationItemsUpdateService {
     public ReservationResponse update(long customerId, long id, ReservationItemsUpdateRequest request) {
         var order = orders.findByIdAndCustomerId(id, customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("RESERVATION_NOT_FOUND", "Reservation not found"));
-        if (order.getStatus() != ReservationStatus.PENDING && order.getStatus() != ReservationStatus.CONFIRMED) {
+        if (!order.getStatus().isUnseated()) {
             throw new ConflictException("INVALID_STATUS_TRANSITION", "Items can only be edited for pending or confirmed reservations");
         }
         var now = timePolicy.now();
-        if (now.isAfter(order.getStartTime().minusMinutes(EDIT_DEADLINE_MINUTES))) {
+        if (now.isAfter(timePolicy.customerChangeDeadline(order.getStartTime()))) {
             throw new BusinessRuleException("ITEMS_EDIT_DEADLINE_PASSED", "Items must be edited at least 120 minutes before the reservation");
         }
 
