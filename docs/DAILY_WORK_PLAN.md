@@ -47,7 +47,7 @@ Trình tự thực hiện chuẩn:
 | `T12` | 3 | 2026-12-27 | Booking (Frontend) | `F04` | 4h | `Đã xong` | https://trello.com/c/vTLkH4XN |
 | `T13` | 4 | 2026-12-30 | Pre-order - Đặt/Sửa món (Backend) | `F05` | 4h | `Đã xong` | https://trello.com/c/Ufl3NUcs |
 | `T14` | 4 | 2027-01-02 | Pre-order (Frontend) | `F05` | 4h | `Đã xong` | https://trello.com/c/w6ZwHhrF |
-| `T15` | 4 | 2027-01-03 | QA & Integration Testing | `F04–F05` | 3h | `Cần làm` | https://trello.com/c/uUGaH09b |
+| `T15` | 4 | 2027-01-03 | QA & Integration Testing | `F04–F05` | 3h | `Đã xong` | https://trello.com/c/uUGaH09b |
 | `T16` | 5 | 2027-01-07 | Operations - Lễ tân (BE & FE) | `F06` | 4h | `Cần làm` | https://trello.com/c/kGe1klcq |
 | `T17` | 5 | 2027-01-09 | Operations & Job - Check-in/Sơ đồ | `F07` | 4h | `Cần làm` | https://trello.com/c/aeWiz3sy |
 | `T18` | 5 | 2027-01-10 | Chatbot AI (Backend) | `F10` | 4h | `Cần làm` | https://trello.com/c/6wE6EbaG |
@@ -357,13 +357,18 @@ Trình tự thực hiện chuẩn:
   ```
 
 #### Ngày 03/01/2027 — `T15`: Kiểm thử tích hợp đặt bàn, đặt món và rollback giao dịch
-- **Trạng thái:** `Cần làm` | **Ước tính:** 3h | **Ưu tiên:** Trung bình | **Trello:** https://trello.com/c/uUGaH09b
+- **Trạng thái:** `Đã xong` ngày 16/12/2026 | **Ước tính:** 3h | **Ưu tiên:** Trung bình | **Trello:** https://trello.com/c/uUGaH09b
 - **Phạm vi kỹ thuật (QA & Tests):**
   - Bổ sung integration test giả lập lỗi ở bước ghi log để chứng minh toàn bộ đơn/món/tổng được rollback (`AC-NFR.2`).
   - Rà soát và bổ sung test đồng thời 50 cặp (`AC-NFR.3`), idempotency, sửa món tại biên 120/119 phút, các ca `AC-04.1..04.6`, `AC-05.1..05.3`, `AC-DR.1–2`.
 - **Checklist & Kiểm chứng:**
-  - [ ] Test rollback transaction (`AC-NFR.2`).
-  - [ ] Full suite `AC-04`, `AC-05`, `AC-DR.1–2`, `AC-NFR.2–3` pass 100%.
+  - [x] `AC-NFR.2` — Giả lập lỗi ghi `CREATE` và xác nhận gửi lại cùng khóa chỉ tạo một đơn. Khi lỗi ghi `UPDATE_ITEMS`, xác nhận món thêm, món xóa, số lượng, ghi chú và tạm tính đã được ghi trong giao dịch rồi bị rollback. Dữ liệu gốc và nhật ký cũ được giữ nguyên.
+  - [x] `AC-04.1..04.6`, `AC-05.1..05.3` — Kiểm chứng biên giờ đặt, bàn khả dụng và phương án thay thế, tạo và tra cứu đơn theo quyền, giới hạn giỏ, giá thay đổi bù nhau và sửa món ở mốc 120/119 phút.
+  - [x] `AC-NFR.3` trong luồng đặt bàn — Mỗi cặp trong 50 cặp tranh cùng bàn, cùng giờ chỉ có một đơn và một log `CREATE`. Kiểm chứng thêm ca lệch 30 phút, chồng giờ trên hai bàn của cùng một khách, giới hạn ba đơn tương lai và hai nội dung tranh cùng `Idempotency-Key`.
+  - [x] `AC-DR.1–2` trong luồng tạo và sửa món — Kiểm tra khóa duy nhất và khóa ngoại do Flyway tạo, đơn có/không có món, tác nhân và thời điểm ghi log, cùng việc từ chối sửa hoặc xóa log qua API.
+- **Kiểm chứng:** Backend `gradlew.bat --no-daemon --rerun-tasks test build jacocoTestReport` đạt 50/50 bài trên MySQL 8.4.13, gồm 16 ca trong `ReservationCreationIntegrationTests`. Frontend đạt 23/23 bài, lint và build. Playwright trên Chrome 360 px và 1024 px gọi API thật với MySQL thử nghiệm, xác nhận giỏ giữ phiên, xác nhận lại giá, sửa món, phân trang/lọc đơn, chủ đơn đọc được chi tiết, khách khác nhận `404` và lễ tân đọc được qua API.
+- **Phụ thuộc T16:** Kiểm chứng đồng thời giữa đặt mới và đổi bàn (`AC-NFR.3`), cùng nhật ký đổi bàn và đổi trạng thái (`AC-DR.2`), khi API vận hành được triển khai.
+- **Trello:** Chưa đồng bộ thẻ T15 vì phiên làm việc chưa có kết nối ghi vào Trello.
 - **Mẫu commit tiếng Việt:**
   ```text
   test(booking): hoàn thành kiểm thử tích hợp đặt bàn, đặt món và rollback giao dịch ngày 03/01/2027
