@@ -251,7 +251,7 @@ Trình tự thực hiện chuẩn:
   - [x] Đo `AC-P.3a` local với 100 bàn, 50.000 đơn lịch sử và 20 đơn tương lai. Sau 12 lượt làm nóng, 100 yêu cầu tuần tự qua loopback đạt p95 **20,72 ms**, ngưỡng 500 ms và 0 lỗi HTTP. Mẫu gồm 34 lượt tìm mọi khu vực, 33 lượt lọc một khu vực và 33 lượt có gợi ý. Môi trường Windows có 16 CPU logic và 15,6 GiB RAM, Docker có 16 CPU và 7,6 GiB RAM, MySQL 8.4.13.
 - **Kiểm chứng tự động:** Backend `gradlew.bat --no-daemon test build` đạt 33/33 bài trên MySQL 8.4.13. Năm bài mới của T10 cũng đạt trên H2. Frontend đạt 17/17 bài, lint và build.
 - **Tình trạng triển khai:** Mã nguồn đã hoàn thành trong commit `e41e3b3`.
-- **Trello:** Đồng bộ checklist và trạng thái thẻ đang chờ quyền ghi Trello trong phiên làm việc.
+- **Trello:** Đã tick đủ 3 mục kiểm chứng, thêm ghi chú đối chiếu và chuyển thẻ sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(booking): hoàn thành API tìm bàn trống, kiểm tra khung giờ và gợi ý thay thế ngày 23/12/2026
