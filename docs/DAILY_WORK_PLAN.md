@@ -46,7 +46,7 @@ Trình tự thực hiện chuẩn:
 | `T11` | 3 | 2026-12-25 | Booking - Tạo/Tra cứu đơn (Backend) | `F04` | 4h | `Đã xong` | https://trello.com/c/H65hj3wN |
 | `T12` | 3 | 2026-12-27 | Booking (Frontend) | `F04` | 4h | `Đã xong` | https://trello.com/c/vTLkH4XN |
 | `T13` | 4 | 2026-12-30 | Pre-order - Đặt/Sửa món (Backend) | `F05` | 4h | `Đã xong` | https://trello.com/c/Ufl3NUcs |
-| `T14` | 4 | 2027-01-02 | Pre-order (Frontend) | `F05` | 4h | `Cần làm` | https://trello.com/c/w6ZwHhrF |
+| `T14` | 4 | 2027-01-02 | Pre-order (Frontend) | `F05` | 4h | `Đã xong` | https://trello.com/c/w6ZwHhrF |
 | `T15` | 4 | 2027-01-03 | QA & Integration Testing | `F04–F05` | 3h | `Cần làm` | https://trello.com/c/uUGaH09b |
 | `T16` | 5 | 2027-01-07 | Operations - Lễ tân (BE & FE) | `F06` | 4h | `Cần làm` | https://trello.com/c/kGe1klcq |
 | `T17` | 5 | 2027-01-09 | Operations & Job - Check-in/Sơ đồ | `F07` | 4h | `Cần làm` | https://trello.com/c/aeWiz3sy |
@@ -336,15 +336,17 @@ Trình tự thực hiện chuẩn:
   ```
 
 #### Ngày 02/01/2027 — `T14`: Dựng giỏ món, bước xác nhận lại giá và giao diện sửa món (`F05`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/w6ZwHhrF
+- **Trạng thái:** `Đã xong` ngày 16/12/2026 | **Ước tính:** 4h | **Ưu tiên:** Cao | **Trello:** https://trello.com/c/w6ZwHhrF
 - **Phạm vi kỹ thuật (Frontend `frontend/src/`):**
   - Xây dựng giỏ món đặt trước trong luồng đặt bàn (thêm/bớt/xóa/ghi chú, giữ trạng thái trong phiên `sessionStorage`, tự tính lại tạm tính).
   - Giao diện sửa món trên trang Chi tiết đơn (vô hiệu hóa khi quá hạn 120p hoặc đơn kết thúc).
   - Modal đối chiếu giá khi backend trả `409 PRICE_CHANGED` (hiển thị rõ từng dòng thay đổi ngay cả khi tổng tiền không đổi) để khách xác nhận lại.
 - **Checklist & Kiểm chứng:**
-  - [ ] Giỏ món đặt trước giữ phiên & cập nhật tạm tính tức thời.
-  - [ ] Modal xác nhận lại giá chi tiết từng dòng & UI sửa món.
-  - [ ] Pass `npm test && npm run lint && npm run build` (`AC-05.1..05.3`).
+  - [x] Giỏ hỗ trợ thêm, tăng, giảm, xóa, ghi chú từng món và khôi phục từ `sessionStorage` sau khi tải lại trang. Tạm tính VND cập nhật ngay, giỏ được xóa khi đặt bàn thành công.
+  - [x] Trang chi tiết cho phép sửa món với đơn `PENDING` hoặc `CONFIRMED` còn ít nhất 120 phút. Dòng món hết hoặc ẩn giữ giá đã lưu và chỉ cho giữ, giảm hoặc bỏ.
+  - [x] Hộp thoại `PRICE_CHANGED` hiển thị giá trước và sau theo từng món khi tạo hoặc sửa đơn, kể cả khi tạm tính không đổi. Chỉ gửi lại giá mới sau khi khách xác nhận.
+  - [x] Kiểm chứng `AC-05.1..05.3` bằng 23 bài frontend, lint và build, cùng Playwright trên Chrome ở 360 px và 1024 px với phản hồi API mô phỏng. Backend `test build` đạt 46/46 bài trên MySQL 8.4.13, gồm ca đối chiếu giá bằng chuỗi thập phân.
+- **Trello:** Chưa đồng bộ thẻ T14 vì phiên làm việc chưa có kết nối ghi vào Trello.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(frontend,booking): hoàn thành giỏ món đặt trước, giao diện sửa món và xác nhận giá ngày 02/01/2027
