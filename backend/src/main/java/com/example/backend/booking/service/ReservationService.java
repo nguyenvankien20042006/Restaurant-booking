@@ -2,6 +2,7 @@ package com.example.backend.booking.service;
 
 import com.example.backend.booking.entity.ReservationStatus;
 import com.example.backend.booking.repository.ReservationRepository;
+import com.example.backend.booking.repository.ReservationRepository.TableInterval;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
@@ -43,6 +45,11 @@ public class ReservationService {
 
     public boolean hasTableHistory(long tableId) {
         return repository.existsByTableId(tableId);
+    }
+
+    public List<TableInterval> findBlockingIntervals(Collection<Long> tableIds, LocalDateTime start, LocalDateTime end) {
+        validateInterval(start, end);
+        return tableIds.isEmpty() ? List.of() : repository.findBlockingIntervals(tableIds, BLOCKING_STATUSES, start, end);
     }
 
     public boolean hasUnfinishedReservation(long tableId) {
