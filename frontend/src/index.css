@@ -1,12 +1,20 @@
 :root {
-  font-family: system-ui, sans-serif;
-  color: #1b2b23;
-  background: #f2f6f0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--color-ink);
+  background: var(--color-canvas);
   line-height: 1.5;
+  accent-color: var(--color-brand);
+}
+
+::selection {
+  background: #f5deb3;
+  color: var(--color-forest-deep);
 }
 
 body {
   margin: 0;
+  color: var(--color-ink);
+  background: var(--color-canvas);
 }
 
 #root {
@@ -15,6 +23,7 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }

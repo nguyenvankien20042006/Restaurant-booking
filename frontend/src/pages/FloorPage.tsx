@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router'
 import { listAreas, listTables } from '../api/floorApi'
 import type { DiningTable, FloorArea } from '../api/floorApi'
 import { AccountField, AccountFeedback } from '../components/account/AccountFields'
@@ -109,6 +110,10 @@ export default function FloorPage() {
             })}
           </>
         )}
+      </div>
+      <div className="account-actions">
+        <Link className="account-button account-button--primary" to="/booking">Đặt bàn ngay</Link>
+        <Link className="account-button" to="/menu">Xem thực đơn</Link>
       </div>
     </section>
   )

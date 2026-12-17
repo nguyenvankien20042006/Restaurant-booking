@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { listStaffMenuItems, updateMenuAvailability } from '../api/menuApi'
 import { AccountFeedback } from '../components/account/AccountFields'
 import { MenuAvailabilityBadge, MenuLoadError } from '../components/menu/MenuFields'
@@ -41,7 +42,14 @@ export default function StaffMenuAvailabilityPage() {
 
   return (
     <section className="menu-page" aria-labelledby="staff-menu-title">
-      <h1 id="staff-menu-title">Tình trạng phục vụ</h1>
+      <header className="account-page-heading">
+        <h1 id="staff-menu-title">Tình trạng phục vụ</h1>
+        <div className="account-actions">
+          <Link className="account-button" to="/staff">Danh sách đơn</Link>
+          <Link className="account-button" to="/staff/check-in">Check-in</Link>
+          <Link className="account-button" to="/staff/floor-map">Sơ đồ bàn</Link>
+        </div>
+      </header>
       <AccountFeedback error={error} message={message} />
       {loadError && <MenuLoadError error={loadError} retry={() => {
         setLoadError('')

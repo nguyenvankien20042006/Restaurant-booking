@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import './MenuPages.css'
 import type { MenuAllergen, MenuItem } from '../../types/api'
 import { allergenLabels, availabilityLabels } from '../../utils/menu'
 

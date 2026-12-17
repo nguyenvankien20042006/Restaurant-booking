@@ -1,146 +1,142 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { listMenuCategories, listMenuItems } from '../api/menuApi'
-import type { MenuFilters } from '../api/menuApi'
-import { AccountFeedback, AccountField } from '../components/account/AccountFields'
-import { AllergenFields, MenuAvailabilityBadge, MenuLoadError } from '../components/menu/MenuFields'
-import type { MenuAllergen, MenuCategory, MenuItem } from '../types/api'
-import { formatVnd } from '../utils/format'
-import { allergenLabels, canSelectMenuItem, menuError } from '../utils/menu'
+import { useEffect, useRef, useState } from 'react'
+import { listMenuCategories, listMenuItems, type MenuFilters } from '../api/menuApi'
+import { AccountFeedback } from '../components/account/AccountFields'
+import { MenuDishCard } from '../components/menu/MenuDishCard'
+import { MenuFieldsLoading } from '../components/menu/MenuFieldsLoading'
+import { MenuLoadError } from '../components/menu/MenuFields'
+import { MenuFilterBar } from '../components/menu/MenuFilterBar'
+import { MenuHero } from '../components/menu/MenuHero'
+import '../components/menu/MenuPages.css'
+import type { MenuCategory, MenuItem } from '../types/api'
+import { readBookingCart, saveBookingCart } from '../utils/bookingCart'
+import type { BookingItem } from '../utils/booking'
+import { countCartDishes, menuError, toggleMenuCartItem } from '../utils/menu'
 
 export default function MenuPage() {
   const [categories, setCategories] = useState<MenuCategory[]>([])
-  const [categoryError, setCategoryError] = useState('')
-  const [categoryAttempt, setCategoryAttempt] = useState(0)
+  const [categoriesError, setCategoriesError] = useState('')
   const [filters, setFilters] = useState<MenuFilters>({})
-  const [filterError, setFilterError] = useState('')
+  const [feedbackError, setFeedbackError] = useState('')
   const [result, setResult] = useState<{ items: MenuItem[]; error?: string } | null>(null)
-  const [selected, setSelected] = useState<number[]>([])
+  const [cart, setCart] = useState<BookingItem[]>(() => readBookingCart())
+  const [filterResetKey, setFilterResetKey] = useState(0)
+  const requestRef = useRef<AbortController | null>(null)
 
-  useEffect(() => {
+  function load(nextFilters: MenuFilters) {
+    requestRef.current?.abort()
     const controller = new AbortController()
-    void listMenuCategories(controller.signal).then((loaded) => {
-      if (!controller.signal.aborted) setCategories(loaded)
-    }, (cause: unknown) => {
-      if (!controller.signal.aborted) setCategoryError(menuError(cause, 'Không thể tải danh mục món.'))
-    })
-    return () => controller.abort()
-  }, [categoryAttempt])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    void listMenuItems(filters, controller.signal).then((items) => {
-      if (controller.signal.aborted) return
-      setResult({ items })
-      const unavailable = new Set(items.filter((item) => !canSelectMenuItem(item)).map((item) => item.id))
-      setSelected((previous) => previous.filter((id) => !unavailable.has(id)))
-    }, (cause: unknown) => {
-      if (!controller.signal.aborted) {
-        setResult({ items: [], error: menuError(cause, 'Không thể tải thực đơn.') })
-      }
-    })
-    return () => controller.abort()
-  }, [filters])
-
-  function load(next: MenuFilters) {
-    setFilterError('')
+    requestRef.current = controller
+    setFilters(nextFilters)
+    setFeedbackError('')
     setResult(null)
-    setFilters(next)
+    listMenuItems(nextFilters, controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setResult({ items })
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted) {
+          setResult({ items: [], error: menuError(cause, 'Không thể tải thực đơn lúc này.') })
+        }
+      })
   }
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const minPrice = String(data.get('minPrice'))
-    const maxPrice = String(data.get('maxPrice'))
-    if (minPrice && maxPrice && Number(minPrice) > Number(maxPrice)) {
-      setFilterError('Giá tối thiểu phải nhỏ hơn hoặc bằng giá tối đa.')
+  function resetAllFilters() {
+    setFilterResetKey((value) => value + 1)
+    load({})
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    requestRef.current = controller
+    listMenuCategories(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) {
+          setCategories(items)
+          setCategoriesError('')
+        }
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted) {
+          setCategoriesError(menuError(cause, 'Không thể tải danh mục món.'))
+        }
+      })
+    listMenuItems({}, controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setResult({ items })
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted) {
+          setResult({ items: [], error: menuError(cause, 'Không thể tải thực đơn lúc này.') })
+        }
+      })
+    return () => {
+      controller.abort()
+      requestRef.current?.abort()
+    }
+  }, [])
+
+  function handleApplyFilters(next: MenuFilters) {
+    if (next.minPrice && next.maxPrice && Number(next.minPrice) > Number(next.maxPrice)) {
+      setFeedbackError('Giá tối thiểu không được lớn hơn giá tối đa.')
       return
     }
-    load({
-      keyword: String(data.get('keyword')),
-      categoryId: String(data.get('categoryId')),
-      minPrice,
-      maxPrice,
-      vegetarian: data.has('vegetarian'),
-      excludeAllergens: data.getAll('excludeAllergens') as MenuAllergen[],
-    })
+    load(next)
+  }
+
+  function handleToggleDish(item: MenuItem) {
+    const next = toggleMenuCartItem(cart, item)
+    if (next.error) {
+      setFeedbackError(next.error)
+      return
+    }
+    setFeedbackError('')
+    setCart(next.items)
+    saveBookingCart(next.items)
   }
 
   const categoryNames = new Map(categories.map(({ id, name }) => [id, name]))
+  const selectedIds = new Set(cart.map((entry) => entry.menuItemId))
+  const cartCount = countCartDishes(cart)
 
   return (
     <section className="menu-page" aria-labelledby="menu-title">
-      <h1 id="menu-title">Thực đơn</h1>
-      <form className="account-card account-form" onSubmit={applyFilters} onReset={() => load({})}>
-        <div className="menu-filter-fields">
-          <AccountField label="Tên món" name="keyword" type="search" maxLength={255} />
-          <label className="account-field">
-            <span>Danh mục</span>
-            <select name="categoryId">
-              <option value="">Tất cả danh mục</option>
-              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-            </select>
-          </label>
-          <AccountField label="Giá tối thiểu (VND)" name="minPrice" type="number" min="0" step="any" />
-          <AccountField label="Giá tối đa (VND)" name="maxPrice" type="number" min="0" step="any" />
+      <MenuHero cartCount={cartCount} />
+
+      <MenuFilterBar
+        key={filterResetKey}
+        categories={categories}
+        filters={filters}
+        onApply={handleApplyFilters}
+        onReset={resetAllFilters}
+      />
+
+      <AccountFeedback error={feedbackError || categoriesError} />
+
+      {result === null && <MenuFieldsLoading />}
+      {result?.error && <MenuLoadError error={result.error} retry={() => load(filters)} />}
+
+      {result && !result.error && result.items.length === 0 && (
+        <div className="account-card menu-empty">
+          <p>Không có món phù hợp bộ lọc hiện tại.</p>
+          <button type="button" className="account-button" onClick={resetAllFilters}>
+            Xem tất cả món
+          </button>
         </div>
-        {categoryError && <MenuLoadError error={categoryError} retry={() => {
-          setCategoryError('')
-          setCategoryAttempt((value) => value + 1)
-        }} />}
-        <label className="menu-check"><input type="checkbox" name="vegetarian" /> Chỉ hiện món chay</label>
-        <AllergenFields title="Loại trừ chất gây dị ứng" name="excludeAllergens" />
-        <p className="account-hint">Khi chọn loại trừ, kết quả chỉ gồm món đã khai báo dị ứng.</p>
-        <AccountFeedback error={filterError} />
-        <div className="account-actions">
-          <button className="account-button account-button--primary" type="submit">Lọc thực đơn</button>
-          <button className="account-button" type="reset">Xóa bộ lọc</button>
+      )}
+
+      {result && result.items.length > 0 && (
+        <div className="menu-grid">
+          {result.items.map((item) => (
+            <MenuDishCard
+              key={item.id}
+              item={item}
+              categoryName={categoryNames.get(item.categoryId)}
+              selected={selectedIds.has(item.id)}
+              onToggleSelect={handleToggleDish}
+            />
+          ))}
         </div>
-      </form>
-      <div className="menu-results" aria-busy={!result}>
-        {!result && <p role="status">Đang tải thực đơn…</p>}
-        {result?.error && <MenuLoadError error={result.error} retry={() => load({ ...filters })} />}
-        {result && !result.error && (
-          <>
-            <div className="menu-results-summary">
-              <p role="status">{result.items.length ? `${result.items.length} món` : 'Không có món phù hợp.'}</p>
-              {selected.length > 0 && <p role="status">Đã chọn {selected.length} món</p>}
-            </div>
-            <ul className="menu-grid">
-              {result.items.map((item) => {
-                const isSelected = selected.includes(item.id)
-                return (
-                  <li key={item.id} className="account-card menu-dish">
-                    {item.imageUrl && <img src={item.imageUrl} alt="" decoding="async"
-                      width="400" height="240" referrerPolicy="no-referrer" />}
-                    <div className="menu-dish-heading">
-                      <h2>{item.nameVi}</h2>
-                      <MenuAvailabilityBadge item={item} />
-                    </div>
-                    {item.nameEn && <p lang="en" className="account-muted">{item.nameEn}</p>}
-                    <p>{[categoryNames.get(item.categoryId), item.vegetarian && 'Món chay',
-                      item.spicyLevel > 0 && `Độ cay ${item.spicyLevel}/3`,
-                      `Khẩu phần ${item.servingSize} người`].filter(Boolean).join(' · ')}</p>
-                    <p className="account-muted">{item.allergens === null ? 'Chưa khai báo dị ứng.'
-                      : item.allergens.length === 0 ? 'Đã khai báo, không có chất gây dị ứng trong danh sách.'
-                        : `Dị ứng: ${item.allergens.map((code) => allergenLabels[code]).join(', ')}`}</p>
-                    <div className="menu-dish-footer">
-                      <strong>{formatVnd(item.priceExact ?? item.price)}</strong>
-                      <button className="account-button" type="button" disabled={!canSelectMenuItem(item)}
-                        aria-label={`${isSelected ? 'Bỏ chọn' : 'Thêm'} ${item.nameVi}`}
-                        onClick={() => setSelected((previous) => previous.includes(item.id)
-                          ? previous.filter((id) => id !== item.id) : [...previous, item.id])}>
-                        {isSelected ? 'Bỏ chọn' : 'Thêm món'}
-                      </button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </>
-        )}
-      </div>
+      )}
     </section>
   )
 }

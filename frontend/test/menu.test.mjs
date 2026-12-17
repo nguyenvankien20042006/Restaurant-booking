@@ -7,7 +7,16 @@ import {
 } from '../src/api/menuApi.ts'
 import { ApiRequestError } from '../src/api/httpClient.ts'
 import { endAuthSession, startAuthSession } from '../src/stores/authSession.ts'
-import { canSelectMenuItem, menuError } from '../src/utils/menu.ts'
+import {
+  applyPricePreset,
+  canSelectMenuItem,
+  countCartDishes,
+  describeAllergens,
+  describeMenuDish,
+  detectPricePreset,
+  menuError,
+  toggleMenuCartItem,
+} from '../src/utils/menu.ts'
 
 const category = { name: 'Món chính', description: null, sortOrder: 1, active: true }
 const item = {
@@ -112,4 +121,55 @@ test('shows how long to wait when the menu API returns 429 with Retry-After', as
   })
   assert.equal(menuError(new ApiRequestError(429, 'RATE_LIMITED', ''), 'fallback'),
     'Quá nhiều yêu cầu. Vui lòng thử lại sau.')
+})
+
+test('detects and applies price range presets cleanly', () => {
+  assert.equal(detectPricePreset(), 'all')
+  assert.equal(detectPricePreset(undefined, '49999'), 'under_50k')
+  assert.equal(detectPricePreset('50000', '150000'), '50k_to_150k')
+  assert.equal(detectPricePreset('150001'), 'over_150k')
+  assert.equal(detectPricePreset('25000', '80000'), 'custom')
+
+  const mid = applyPricePreset({ keyword: 'phở', minPrice: '1000', maxPrice: '2000' }, '50k_to_150k')
+  assert.deepEqual(mid, { keyword: 'phở', minPrice: '50000', maxPrice: '150000' })
+  assert.deepEqual(applyPricePreset(mid, 'all'), { keyword: 'phở' })
+})
+
+test('formats dish subtitle and allergen summary cleanly', () => {
+  assert.equal(
+    describeMenuDish({ nameEn: 'Hoi An Chicken Rice', servingSize: 2, spicyLevel: 1 }),
+    'Hoi An Chicken Rice · Khẩu phần 2 người · Độ cay 1/5',
+  )
+  assert.equal(describeMenuDish({ nameEn: null, servingSize: 1, spicyLevel: 0 }), 'Khẩu phần 1 người')
+  assert.equal(
+    describeAllergens({ allergensDeclared: true, allergens: ['SHELLFISH', 'PEANUT'] }),
+    'Chứa: Giáp xác và nhuyễn thể, Đậu phộng',
+  )
+  assert.equal(describeAllergens({ allergensDeclared: false, allergens: null }), 'Chưa khai báo chất dị ứng')
+  assert.equal(describeAllergens({ allergensDeclared: true, allergens: [] }), null)
+})
+
+test('toggles menu items into the booking cart while enforcing availability and max size', () => {
+  const dish = {
+    id: 12, categoryId: 1, nameVi: 'Cơm gà Hội An', nameEn: null,
+    price: 85000, priceExact: '85000', imageUrl: null,
+    spicyLevel: 0, servingSize: 1, vegetarian: false,
+    allergensDeclared: true, allergens: [], availability: 'AVAILABLE', visible: true, orderable: true,
+  }
+  const added = toggleMenuCartItem([], dish)
+  assert.equal(added.added, true)
+  assert.deepEqual(added.items, [{ menuItemId: 12, name: 'Cơm gà Hội An', quantity: 1, expectedUnitPrice: '85000' }])
+  assert.equal(countCartDishes(added.items), 1)
+
+  const removed = toggleMenuCartItem(added.items, dish)
+  assert.equal(removed.added, false)
+  assert.deepEqual(removed.items, [])
+
+  const soldOut = toggleMenuCartItem([], { ...dish, availability: 'SOLD_OUT' })
+  assert.equal(soldOut.added, false)
+  assert.match(soldOut.error ?? '', /không thể đặt trước/)
+
+  const capped = toggleMenuCartItem(added.items, { ...dish, id: 99 }, 1)
+  assert.equal(capped.added, false)
+  assert.match(capped.error ?? '', /Tối đa 1 món/)
 })

@@ -20,7 +20,7 @@
 
 .chat-turn {
   padding: 0.75rem;
-  background: #f2f6f0;
+  background: var(--color-surface-muted);
   border-radius: 0.625rem;
 }
 

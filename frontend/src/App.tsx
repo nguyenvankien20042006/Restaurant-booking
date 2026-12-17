@@ -57,14 +57,28 @@ function HomePage() {
   }
 
   return (
-    <section className="status-card" aria-labelledby="home-title">
-      <h1 id="home-title">Đặt bàn nhà hàng</h1>
-      <p className="connection-status" data-status={status} role="status">
-        {messages[status]}
-      </p>
-      <button type="button" onClick={retry} disabled={status === 'checking'}>
-        Kiểm tra lại
-      </button>
+    <section className="home-page" aria-labelledby="home-title">
+      <header className="home-hero">
+        <div className="home-hero-copy">
+          <span className="home-hero-eyebrow">Nhà hàng Mộc · Ẩm thực Việt</span>
+          <h1 id="home-title">Đặt bàn nhà hàng</h1>
+          <p>Khám phá thực đơn tinh tuyển, xem sơ đồ bàn theo khu vực hoặc trò chuyện cùng trợ lý đặt bàn nhanh.</p>
+        </div>
+        <div className="home-hero-actions">
+          <Link className="home-hero-cta home-hero-cta--ghost" to="/menu">Xem thực đơn</Link>
+          <Link className="home-hero-cta home-hero-cta--amber" to="/booking">Đặt bàn ngay</Link>
+        </div>
+      </header>
+
+      <div className="account-card home-status-bar">
+        <p className="connection-status" data-status={status} role="status">
+          {messages[status]}
+        </p>
+        <button type="button" className="account-button" onClick={retry} disabled={status === 'checking'}>
+          Kiểm tra lại
+        </button>
+      </div>
+
       <ChatPanel />
     </section>
   )
@@ -171,10 +185,13 @@ function App() {
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
       <header className="site-header">
         <div className="site-header-inner">
-          <Link className="site-brand" to="/">Đặt bàn nhà hàng</Link>
+          <Link className="site-brand" to="/">
+            <span className="site-brand-mark" aria-hidden="true">M</span>
+            <span>Nhà hàng Mộc</span>
+          </Link>
           <nav aria-label="Điều hướng chính" className="site-nav">
-            <NavLink to="/booking">Đặt bàn</NavLink>
             <NavLink to="/menu">Thực đơn</NavLink>
+            <NavLink to="/booking">Đặt bàn</NavLink>
             <NavLink to="/tables">Khu vực và bàn</NavLink>
             {user && (
               <>
@@ -184,7 +201,7 @@ function App() {
                 {user.role === 'ADMIN' && <NavLink to="/admin/floor">Quản lý khu vực và bàn</NavLink>}
                 {user.role === 'CUSTOMER' && <NavLink to="/reservations">Đơn của tôi</NavLink>}
                 <NavLink to="/profile">Hồ sơ</NavLink>
-                <button type="button" className="account-button" onClick={signOut}>Đăng xuất</button>
+                <button type="button" className="account-button site-signout" onClick={signOut}>Đăng xuất</button>
               </>
             )}
             {!session && (

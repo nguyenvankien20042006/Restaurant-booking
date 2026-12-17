@@ -49,7 +49,7 @@
 .booking-progress [aria-current='step'] {
   border-color: var(--account-green);
   color: var(--account-dark);
-  background: #e8f0e8;
+  background: var(--color-brand-tint);
 }
 
 .booking-step-number {
@@ -286,7 +286,7 @@
 }
 
 .staff-orders-table thead {
-  background: #eef3ee;
+  background: var(--color-surface-muted);
 }
 
 .staff-orders-table small {
