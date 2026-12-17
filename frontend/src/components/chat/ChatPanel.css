@@ -1,12 +1,19 @@
 .restaurant-chat {
-  margin-top: 1.75rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid #d2dfd3;
+  padding: clamp(1.125rem, 3.2vw, 1.65rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
 .restaurant-chat h2,
 .restaurant-chat h3 {
-  margin: 0;
+  margin: 0 0 0.4rem;
+}
+
+.restaurant-chat > p {
+  margin: 0 0 1rem;
+  color: var(--color-muted);
+  text-wrap: pretty;
 }
 
 .chat-transcript:not(:empty) {
@@ -42,33 +49,64 @@
 .chat-menu-cards li {
   display: grid;
   gap: 0.25rem;
-  border: 1px solid #d2dfd3;
-  border-radius: 0.5rem;
-  padding: 0.625rem;
-  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem;
+  background: var(--color-surface);
 }
 
 .chat-actions,
 .chat-booking-fields {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.55rem;
+}
+
+.chat-actions button {
+  min-height: 2.5rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-actions button[type='submit'] {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: #ffffff;
+}
+
+.chat-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .restaurant-chat label {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.35rem;
+  font-weight: 600;
+  font-size: 0.92rem;
 }
 
 .restaurant-chat textarea,
 .restaurant-chat input {
   box-sizing: border-box;
-  padding: 0.5rem;
-  border: 1px solid #859c8c;
-  border-radius: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
   color: inherit;
-  background: #fff;
+  background: var(--color-surface-muted);
   font: inherit;
+  font-weight: 400;
+}
+
+.restaurant-chat textarea:focus,
+.restaurant-chat input:focus {
+  background: var(--color-surface);
+  border-color: var(--color-brand);
 }
 
 .restaurant-chat textarea {

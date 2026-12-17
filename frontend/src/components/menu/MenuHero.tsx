@@ -8,7 +8,6 @@ export function MenuHero({ cartCount }: MenuHeroProps) {
   return (
     <header className="menu-hero">
       <div className="menu-hero-copy">
-        <span className="menu-hero-eyebrow">Hương vị Việt tinh tuyển</span>
         <h1 id="menu-title">Thực đơn công khai</h1>
         <p>Chọn món yêu thích để đặt trước khi đến quán, hoặc hỏi Trợ lý gợi ý theo khẩu vị.</p>
       </div>

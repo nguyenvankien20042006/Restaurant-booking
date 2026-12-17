@@ -27,3 +27,8 @@ select,
 textarea {
   font: inherit;
 }
+
+::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}

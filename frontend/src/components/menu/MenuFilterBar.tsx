@@ -121,18 +121,20 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
       <div className="menu-search-block">
         <label htmlFor={searchId}>Tìm theo tên món</label>
         <div className="menu-search-input-wrap">
-          <svg className="menu-search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
-          <input
-            id={searchId}
-            type="search"
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder="Cơm gà, Trà đào, Phở..."
-          />
-          <button type="submit" className="account-button menu-search-submit">Tìm</button>
+          <div className="menu-search-field">
+            <svg className="menu-search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              id={searchId}
+              type="search"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="Cơm gà, Trà đào, Phở..."
+            />
+          </div>
+          <button type="submit" className="account-button account-button--primary menu-search-submit">Tìm</button>
         </div>
       </div>
 

@@ -20,6 +20,7 @@ export default function MenuPage() {
   const [result, setResult] = useState<{ items: MenuItem[]; error?: string } | null>(null)
   const [cart, setCart] = useState<BookingItem[]>(() => readBookingCart())
   const [filterResetKey, setFilterResetKey] = useState(0)
+  const [attempt, setAttempt] = useState(0)
   const requestRef = useRef<AbortController | null>(null)
 
   function load(nextFilters: MenuFilters) {
@@ -73,7 +74,7 @@ export default function MenuPage() {
       controller.abort()
       requestRef.current?.abort()
     }
-  }, [])
+  }, [attempt])
 
   function handleApplyFilters(next: MenuFilters) {
     if (next.minPrice && next.maxPrice && Number(next.minPrice) > Number(next.maxPrice)) {
@@ -110,10 +111,22 @@ export default function MenuPage() {
         onReset={resetAllFilters}
       />
 
-      <AccountFeedback error={feedbackError || categoriesError} />
+      <AccountFeedback error={feedbackError || (!result?.error ? categoriesError : '')} />
 
       {result === null && <MenuFieldsLoading />}
-      {result?.error && <MenuLoadError error={result.error} retry={() => load(filters)} />}
+      {result?.error && (
+        <MenuLoadError
+          error={result.error}
+          retry={() => {
+            if (!categories.length) {
+              setResult(null)
+              setAttempt((value) => value + 1)
+            } else {
+              load(filters)
+            }
+          }}
+        />
+      )}
 
       {result && !result.error && result.items.length === 0 && (
         <div className="account-card menu-empty">

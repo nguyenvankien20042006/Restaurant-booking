@@ -54,7 +54,10 @@
 }
 
 .site-nav a {
-  padding: 0.45rem 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.5rem;
+  padding: 0.45rem 0.75rem;
   border-radius: var(--radius-sm);
   color: #e4ede6;
   font-size: 0.925rem;
@@ -133,7 +136,6 @@
   border: 1px solid var(--account-line);
   border-radius: var(--radius-card);
   background: var(--color-surface);
-  box-shadow: var(--shadow-card);
 }
 
 .account-card--auth {
@@ -395,31 +397,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 1.25rem;
-  padding: clamp(1.35rem, 2.5vw, 2rem);
+  padding: clamp(1.35rem, 2.5vw, 1.85rem) clamp(1.25rem, 2.5vw, 2rem);
+  border: 1px solid rgb(255 255 255 / 10%);
   border-radius: var(--radius-card);
   color: #f9f6ef;
-  background:
-    radial-gradient(circle at 86% 22%, rgba(232, 155, 45, 0.2), transparent 44%),
-    linear-gradient(135deg, var(--color-forest-deep) 0%, var(--color-forest) 65%, #264836 100%);
-  box-shadow: var(--shadow-elevated);
+  background: linear-gradient(135deg, var(--color-forest-deep) 0%, var(--color-forest) 100%);
 }
 
 .home-hero-copy {
   display: grid;
   gap: 0.55rem;
   max-width: 38rem;
-}
-
-.home-hero-eyebrow {
-  display: inline-flex;
-  justify-self: start;
-  padding: 0.24rem 0.72rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(232, 155, 45, 0.45);
-  background: rgba(232, 155, 45, 0.16);
-  color: #f4c471;
-  font-size: 0.78rem;
-  font-weight: 600;
 }
 
 .home-hero-copy h1 {
@@ -433,8 +421,9 @@
 
 .home-hero-copy p {
   margin: 0;
-  color: rgba(244, 241, 232, 0.86);
+  color: rgba(244, 241, 232, 0.88);
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .home-hero-actions {

@@ -60,7 +60,6 @@ function HomePage() {
     <section className="home-page" aria-labelledby="home-title">
       <header className="home-hero">
         <div className="home-hero-copy">
-          <span className="home-hero-eyebrow">Nhà hàng Mộc · Ẩm thực Việt</span>
           <h1 id="home-title">Đặt bàn nhà hàng</h1>
           <p>Khám phá thực đơn tinh tuyển, xem sơ đồ bàn theo khu vực hoặc trò chuyện cùng trợ lý đặt bàn nhanh.</p>
         </div>
