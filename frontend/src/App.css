@@ -1,25 +1,8 @@
-.status-card {
-  box-sizing: border-box;
-  width: min(100%, 30rem);
-  padding: clamp(1.5rem, 6vw, 2.5rem);
-  border: 1px solid #d2dfd3;
-  border-radius: 1rem;
-  background: #fff;
-  margin: 0 auto;
-}
-
-.status-card h1 {
-  margin: 0;
-  font-size: clamp(1.5rem, 5vw, 2rem);
-  line-height: 1.2;
-}
-
 .connection-status {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  margin: 1.25rem 0;
-  color: #45524a;
+  color: var(--color-ink-soft);
 }
 
 .connection-status::before {
@@ -31,28 +14,9 @@
 }
 
 .connection-status[data-status='connected'] {
-  color: #1d6947;
+  color: var(--color-brand);
 }
 
 .connection-status[data-status='unavailable'] {
-  color: #a23926;
-}
-
-.status-card button {
-  padding: 0.5rem 1rem;
-  border: 1px solid currentColor;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: #245d45;
-  cursor: pointer;
-}
-
-.status-card button:disabled {
-  color: #616a64;
-  cursor: wait;
-}
-
-.status-card button:focus-visible {
-  outline: 2px solid #245d45;
-  outline-offset: 3px;
+  color: var(--color-danger-ink);
 }

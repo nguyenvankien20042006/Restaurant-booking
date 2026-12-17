@@ -7,7 +7,7 @@
 }
 
 ::selection {
-  background: #f5deb3;
+  background: var(--color-selection);
   color: var(--color-forest-deep);
 }
 

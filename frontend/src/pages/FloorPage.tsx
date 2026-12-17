@@ -111,7 +111,7 @@ export default function FloorPage() {
           </>
         )}
       </div>
-      <div className="account-actions">
+      <div className="account-actions floor-cta">
         <Link className="account-button account-button--primary" to="/booking">Đặt bàn ngay</Link>
         <Link className="account-button" to="/menu">Xem thực đơn</Link>
       </div>

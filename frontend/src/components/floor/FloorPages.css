@@ -90,7 +90,7 @@
 
 .floor-editor textarea:focus-visible,
 .floor-warning button:focus-visible {
-  outline: 3px solid #316d50;
+  outline: 3px solid var(--color-brand);
   outline-offset: 3px;
 }
 
@@ -118,14 +118,18 @@
   display: inline-block;
   padding: 0.25rem 0.55rem;
   border-radius: 0.4rem;
-  background: #eef5ee;
-  color: #17492f;
+  background: var(--color-brand-tint);
+  color: var(--color-success-ink);
   white-space: nowrap;
 }
 
 .floor-status[data-active='false'] {
-  background: #fff0ec;
-  color: #902f20;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-ink);
+}
+
+.floor-cta {
+  margin-block-start: 1.25rem;
 }
 
 .floor-management td,

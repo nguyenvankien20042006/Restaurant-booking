@@ -19,6 +19,7 @@ export default function StaffCheckInPage() {
         <div className="account-actions">
           <Link className="account-button" to="/staff">Danh sách đơn</Link>
           <Link className="account-button" to="/staff/floor-map">Sơ đồ bàn</Link>
+          <Link className="account-button" to="/staff/menu">Tình trạng món</Link>
         </div>
       </header>
       <section className="account-card booking-stack" aria-label="Tra cứu đơn trong ngày">

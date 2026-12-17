@@ -187,9 +187,9 @@
   inline-size: 100%;
   min-block-size: 2.75rem;
   padding: 0.5rem 0.7rem;
-  border: 1px solid #8ba397;
-  border-radius: 0.45rem;
-  background: #fff;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
   color: var(--account-ink);
   font-size: 1rem;
 }
@@ -216,13 +216,19 @@
 }
 
 .account-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   min-block-size: 2.65rem;
-  padding: 0.45rem 0.9rem;
+  padding: 0.45rem 0.95rem;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--account-green);
   font-weight: 650;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
@@ -232,11 +238,12 @@
   border-color: var(--account-green);
 }
 
+.account-card a.account-button--primary,
 .account-button--primary {
   min-block-size: 2.8rem;
   border-color: var(--account-green);
   background: var(--account-green);
-  color: #fff;
+  color: #ffffff;
 }
 
 .account-button--primary:hover:not(:disabled) {
@@ -292,15 +299,15 @@
 }
 
 .account-feedback[data-tone='error'] {
-  border-color: #e7c6be;
-  background: #fff2ee;
-  color: #902f20;
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-ink);
 }
 
 .account-feedback[data-tone='success'] {
-  border-color: #c8dfce;
-  background: #eaf5ec;
-  color: #245437;
+  border-color: rgb(30 77 54 / 24%);
+  background: var(--color-success-soft);
+  color: var(--color-success-ink);
 }
 
 .admin-grid {
@@ -368,8 +375,8 @@
 }
 
 .account-badge[data-status='LOCKED'] {
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-ink);
 }
 
 .account-page-heading {
@@ -482,10 +489,20 @@
   color: var(--color-muted);
 }
 
+.home-status-bar .connection-status[data-status='connected'],
 .home-status-bar .connection-status[data-status='ok'] {
   color: var(--color-brand);
 }
 
+.home-status-bar .connection-status[data-status='unavailable'],
 .home-status-bar .connection-status[data-status='error'] {
-  color: var(--color-danger);
+  color: var(--color-danger-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-nav a,
+  .account-button,
+  .home-hero-cta {
+    transition: none;
+  }
 }

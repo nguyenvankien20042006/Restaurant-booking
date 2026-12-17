@@ -492,7 +492,7 @@
 }
 
 .menu-skeleton-box {
-  background: linear-gradient(90deg, #ede7da 25%, #f6f2e8 50%, #ede7da 75%);
+  background: linear-gradient(90deg, var(--color-canvas-subtle) 25%, var(--color-surface-muted) 50%, var(--color-canvas-subtle) 75%);
   background-size: 200% 100%;
   animation: menu-shimmer 1.4s infinite;
 }
@@ -500,7 +500,7 @@
 .menu-skeleton-line {
   height: 0.82rem;
   border-radius: 6px;
-  background: #ebe5d8;
+  background: var(--color-canvas-subtle);
 }
 
 .menu-skeleton-line--title {
@@ -593,9 +593,9 @@
 }
 
 .menu-availability[data-status='SOLD_OUT'] {
-  color: var(--color-danger);
+  color: var(--color-danger-ink);
   border-color: var(--color-danger-border);
-  background: var(--color-danger-bg);
+  background: var(--color-danger-soft);
 }
 
 .menu-management {

@@ -60,6 +60,7 @@ export default function StaffFloorMapPage() {
         <div className="account-actions">
           <Link className="account-button" to="/staff">Danh sách đơn</Link>
           <Link className="account-button" to="/staff/check-in">Check-in</Link>
+          <Link className="account-button" to="/staff/menu">Tình trạng món</Link>
         </div>
       </header>
       <section className="account-card live-floor-toolbar" aria-label="Bộ lọc sơ đồ">

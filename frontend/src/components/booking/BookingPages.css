@@ -95,8 +95,8 @@
   box-sizing: border-box;
   inline-size: 100%;
   padding: 0.6rem;
-  border: 1px solid #8ba397;
-  border-radius: 0.45rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
   font: inherit;
   resize: vertical;
 }
@@ -104,7 +104,7 @@
 .booking-contact textarea:focus-visible,
 .booking-cart textarea:focus-visible,
 .booking-action-fields textarea:focus-visible {
-  outline: 3px solid #316d50;
+  outline: 3px solid var(--color-brand);
   outline-offset: 3px;
 }
 
@@ -296,7 +296,7 @@
 }
 
 .staff-reservations .staff-warning {
-  color: #875011;
+  color: var(--color-warning-ink);
   font-weight: 650;
 }
 
@@ -361,13 +361,13 @@
   padding: 0.2rem 0.5rem;
   font-size: 0.875rem;
   font-weight: 650;
-  color: #17492f;
-  background: #eaf4eb;
+  color: var(--color-success-ink);
+  background: var(--color-success-soft);
 }
 
 .live-floor-table[data-status='INACTIVE'] .live-floor-badge {
-  color: #474951;
-  background: #ebedf1;
+  color: var(--color-ink-soft);
+  background: var(--color-canvas-subtle);
 }
 
 .live-floor-table[data-status='IN_SERVICE'] .live-floor-badge {
@@ -377,8 +377,8 @@
 
 .live-floor-table[data-status='BOOKED'] .live-floor-badge,
 .live-floor-pending {
-  color: #664b15;
-  background: #fff3d6;
+  color: var(--color-warning-ink);
+  background: var(--color-warning-soft);
 }
 
 .live-floor-pending {
@@ -414,18 +414,18 @@
   inline-size: fit-content;
   padding: 0.25rem 0.55rem;
   border-radius: 0.4rem;
-  color: #17492f;
-  background: #eaf4eb;
+  color: var(--color-success-ink);
+  background: var(--color-success-soft);
 }
 
 .booking-status[data-status='PENDING'] {
-  color: #664b15;
-  background: #fff3d6;
+  color: var(--color-warning-ink);
+  background: var(--color-warning-soft);
 }
 
 .booking-status:is([data-status='CANCELLED'], [data-status='NO_SHOW']) {
-  color: #902f20;
-  background: #fff0ec;
+  color: var(--color-danger-ink);
+  background: var(--color-danger-soft);
 }
 
 .booking-facts {
