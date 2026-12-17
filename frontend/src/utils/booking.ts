@@ -27,7 +27,7 @@ const bookingErrors: Record<string, string> = {
   MENU_ITEM_SOLD_OUT: 'Có món đã hết. Vui lòng quay lại để chọn món.',
   MENU_ITEM_UNAVAILABLE: 'Có món không còn phục vụ. Vui lòng quay lại để chọn món.',
   PRICE_CHANGED: 'Giá món đã thay đổi. Vui lòng kiểm tra lại danh sách món và tạm tính.',
-  INVALID_STATUS_TRANSITION: 'Trạng thái hiện tại của đơn không cho phép sửa món.',
+  INVALID_STATUS_TRANSITION: 'Trạng thái hiện tại của đơn không cho phép thao tác này.',
   ITEMS_EDIT_DEADLINE_PASSED: 'Đã qua hạn sửa món. Bạn có thể sửa món trước giờ đến ít nhất 120 phút.',
   CANCEL_DEADLINE_PASSED: 'Đã qua hạn tự hủy. Vui lòng liên hệ nhà hàng để được hỗ trợ.',
   CHECKIN_WINDOW_EXPIRED: 'Chưa đến giờ check-in hoặc đã hết hạn giữ bàn.',

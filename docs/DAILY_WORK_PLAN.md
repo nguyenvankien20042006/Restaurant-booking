@@ -346,7 +346,7 @@ Trình tự thực hiện chuẩn:
   - [x] Trang chi tiết cho phép sửa món với đơn `PENDING` hoặc `CONFIRMED` còn ít nhất 120 phút. Dòng món hết hoặc ẩn giữ giá đã lưu và chỉ cho giữ, giảm hoặc bỏ.
   - [x] Hộp thoại `PRICE_CHANGED` hiển thị giá trước và sau theo từng món khi tạo hoặc sửa đơn, kể cả khi tạm tính không đổi. Chỉ gửi lại giá mới sau khi khách xác nhận.
   - [x] Kiểm chứng `AC-05.1..05.3` bằng 23 bài frontend, lint và build, cùng Playwright trên Chrome ở 360 px và 1024 px với phản hồi API mô phỏng. Backend `test build` đạt 46/46 bài trên MySQL 8.4.13, gồm ca đối chiếu giá bằng chuỗi thập phân.
-- **Trello:** Chưa đồng bộ thẻ T14 vì phiên làm việc chưa có kết nối ghi vào Trello.
+- **Trello:** Đã thêm ghi chú đối chiếu, đánh dấu hoàn thành và chuyển thẻ T14 sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(frontend,booking): hoàn thành giỏ món đặt trước, giao diện sửa món và xác nhận giá ngày 02/01/2027
@@ -368,7 +368,7 @@ Trình tự thực hiện chuẩn:
   - [x] `AC-DR.1–2` trong luồng tạo và sửa món — Kiểm tra khóa duy nhất và khóa ngoại do Flyway tạo, đơn có/không có món, tác nhân và thời điểm ghi log, cùng việc từ chối sửa hoặc xóa log qua API.
 - **Kiểm chứng:** Backend `gradlew.bat --no-daemon --rerun-tasks test build jacocoTestReport` đạt 50/50 bài trên MySQL 8.4.13, gồm 16 ca trong `ReservationCreationIntegrationTests`. Frontend đạt 23/23 bài, lint và build. Playwright trên Chrome 360 px và 1024 px gọi API thật với MySQL thử nghiệm, xác nhận giỏ giữ phiên, xác nhận lại giá, sửa món, phân trang/lọc đơn, chủ đơn đọc được chi tiết, khách khác nhận `404` và lễ tân đọc được qua API.
 - **Kiểm chứng bổ sung ở T16:** Ca đặt mới đồng thời với đổi bàn (`AC-NFR.3`) và nhật ký đổi bàn, đổi trạng thái (`AC-DR.2`) đã đạt sau khi triển khai API vận hành.
-- **Trello:** Chưa đồng bộ thẻ T15 vì phiên làm việc chưa có kết nối ghi vào Trello.
+- **Trello:** Đã thêm ghi chú đối chiếu, đánh dấu hoàn thành và chuyển thẻ T15 sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   test(booking): hoàn thành kiểm thử tích hợp đặt bàn, đặt món và rollback giao dịch ngày 03/01/2027
@@ -395,7 +395,7 @@ Trình tự thực hiện chuẩn:
   - [x] Quầy lễ tân lọc theo ngày, trạng thái, khu vực, mã đơn, tên hoặc số điện thoại. Chi tiết hiện cảnh báo món hết/ẩn, cờ cần đổi bàn và nhật ký. Hộp thoại từ chối và hủy yêu cầu lý do.
   - [x] Kiểm thử `AC-06.1..06.4`, `AC-DR.2` và 10 cặp đặt mới đồng thời với đổi bàn (`AC-NFR.3`). Mỗi cặp chỉ có một yêu cầu chiếm được bàn đích. Hai lệnh chuyển trạng thái xung đột chỉ sinh một log thao tác.
 - **Kiểm chứng:** Backend `gradlew.bat --no-daemon --rerun-tasks test build jacocoTestReport` đạt 56/56 bài trên MySQL 8.4.13. Frontend đạt 23/23 bài, lint và build. Playwright trên Chrome gọi API thật để kiểm tra lọc đơn, cảnh báo, đổi bàn, duyệt, từ chối, hủy và xem nhật ký ở 1024 px, cùng luồng khách tự hủy ở 360 px.
-- **Trello:** Chưa đồng bộ thẻ T16 vì phiên làm việc chưa có kết nối ghi vào Trello.
+- **Trello:** Đã thêm ghi chú đối chiếu, đánh dấu hoàn thành và chuyển thẻ T16 sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(operations): hoàn thành phân hệ lễ tân duyệt, từ chối, đổi bàn và hủy đơn ngày 07/01/2027
@@ -420,7 +420,7 @@ Trình tự thực hiện chuẩn:
   - [x] Sơ đồ ưu tiên Ngừng sử dụng, Đang phục vụ, Đã đặt, Trống. Hiển thị đơn chờ duyệt trong cửa sổ đặt bàn và cảnh báo lượt đã xác nhận sắp đến trong 30 phút. Giao diện dùng cả chữ và màu, tự cập nhật mỗi 30 giây.
   - [x] Bộ kiểm thử `AC-07.1..07.4` bao gồm tra cứu nhiều đơn, biên check-in, chạy tác vụ lặp hoặc đồng thời, cảnh báo, bốn trạng thái và giải phóng bàn khi hoàn thành.
 - **Kiểm chứng:** Backend `gradlew.bat --no-daemon --rerun-tasks test build jacocoTestReport` đạt 60/60 bài trên MySQL 8.4.13. Frontend đạt 23/23 bài, lint và build. Playwright trên Chrome gọi API thật ở 1024 px và 360 px, xác nhận trạng thái bàn đổi ở chu kỳ làm mới 30 giây. Tác vụ mặc định xử lý cả hai đơn thử đã quá hạn sau 28,7 giây kể từ khi nạp dữ liệu, mỗi đơn có một log hệ thống.
-- **Trello:** Chưa đồng bộ thẻ T17 vì phiên làm việc chưa có kết nối ghi vào Trello.
+- **Trello:** Đã thêm ghi chú đối chiếu, đánh dấu hoàn thành và chuyển thẻ T17 sang cột `Đã xong`.
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(operations,job): hoàn thành check-in, hoàn thành đơn, sơ đồ bàn và tác vụ quá hạn ngày 09/01/2027

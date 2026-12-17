@@ -87,7 +87,7 @@ public class ReservationController {
     public ReservationResponse detail(@AuthenticationPrincipal Long viewerId, Authentication authentication,
                                       @PathVariable String code) {
         boolean staff = authentication.getAuthorities().stream().anyMatch(authority ->
-                authority.getAuthority().equals("ROLE_ADMIN") || authority.getAuthority().equals("ROLE_RECEPTIONIST"));
+                "ROLE_ADMIN".equals(authority.getAuthority()) || "ROLE_RECEPTIONIST".equals(authority.getAuthority()));
         return read.detail(viewerId, staff, code);
     }
 }

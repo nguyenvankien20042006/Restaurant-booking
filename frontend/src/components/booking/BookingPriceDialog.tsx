@@ -13,9 +13,13 @@ export function BookingPriceDialog({ review, dismiss, confirm }: {
 
   useEffect(() => {
     const element = dialog.current
+    const opener = document.activeElement
     element?.showModal()
     cancel.current?.focus()
-    return () => element?.close()
+    return () => {
+      element?.close()
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
   }, [])
 
   return (
