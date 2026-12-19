@@ -19,6 +19,7 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
   const navigate = useNavigate()
   const heading = useRef<HTMLHeadingElement>(null)
   const draftFromLogin = location.state?.bookingDraft as BookingDraft | undefined
+  const bookingPrefill = location.state?.bookingPrefill as Partial<BookingSearch> | undefined
   const initial = draftFromLogin?.search && draftFromLogin.choice?.table && Array.isArray(draftFromLogin.items)
     ? draftFromLogin : undefined
   const [step, setStep] = useState<Step>(initial ? 3 : 0)
@@ -66,6 +67,7 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
             setChoice(null)
             changeItems([])
             setStep(0)
+            if (bookingPrefill) void navigate('/booking', { replace: true, state: null })
           }}>Đặt bàn mới</button>
         </div>
       </section>
@@ -84,7 +86,7 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
       </ol>
       <section className="account-card" aria-labelledby="booking-step">
         <h2 ref={heading} tabIndex={-1} id="booking-step">{steps[step]}</h2>
-        {step === 0 && <BookingSearchStep previous={search} found={(query, response) => {
+        {step === 0 && <BookingSearchStep previous={search ?? bookingPrefill} found={(query, response) => {
           setSearch(query)
           setResult(response)
           setChoice(null)

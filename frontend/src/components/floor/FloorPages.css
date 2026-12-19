@@ -1,8 +1,10 @@
+.floor-page {
+  display: grid;
+  gap: var(--section-gap);
+}
+
 .floor-page > h1 {
-  margin: 0 0 1.25rem;
-  color: var(--account-dark);
-  font-size: clamp(1.7rem, 4vw, 2.35rem);
-  line-height: 1.15;
+  margin: 0;
 }
 
 .floor-filters,
@@ -22,10 +24,6 @@
   gap: 1rem;
 }
 
-.floor-results {
-  margin-block-start: 1rem;
-}
-
 .floor-results > p,
 .floor-area h2,
 .floor-area p,
@@ -35,8 +33,28 @@
 
 .floor-area {
   display: grid;
-  gap: 0.65rem;
+  gap: 0.85rem;
   overflow-wrap: anywhere;
+}
+
+.floor-area-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.floor-area-head > div:first-child {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.floor-area-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 .floor-table-grid,
@@ -59,9 +77,15 @@
 .floor-table-grid li {
   display: grid;
   gap: 0.25rem;
-  padding: 0.75rem;
+  padding: 0.8rem 0.9rem;
   border: 1px solid var(--account-line);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+
+.floor-table-grid li span {
+  font-size: 0.86rem;
+  color: var(--account-muted);
 }
 
 .floor-section-heading {
@@ -77,21 +101,16 @@
   margin-block-end: 1rem;
   padding: 1rem;
   border: 1px solid var(--account-line);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
 }
 
 .floor-editor textarea {
   padding: 0.5rem 0.7rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 0.45rem;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
   font: inherit;
   resize: vertical;
-}
-
-.floor-editor textarea:focus-visible,
-.floor-warning button:focus-visible {
-  outline: 3px solid var(--color-brand);
-  outline-offset: 3px;
 }
 
 .floor-wide-field {
@@ -117,7 +136,9 @@
 .floor-status {
   display: inline-block;
   padding: 0.25rem 0.55rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--type-label);
+  font-weight: 650;
   background: var(--color-brand-tint);
   color: var(--color-success-ink);
   white-space: nowrap;
@@ -128,24 +149,8 @@
   color: var(--color-danger-ink);
 }
 
-.floor-cta {
-  margin-block-start: 1.25rem;
-}
-
-.floor-management td,
-.floor-management th {
-  overflow-wrap: anywhere;
-}
-
-.floor-warning {
-  inline-size: min(32rem, calc(100% - 2rem));
-  max-block-size: calc(100dvh - 2rem);
-  margin: auto;
-  overflow-y: auto;
-}
-
-.floor-warning::backdrop {
-  background: rgb(17 35 26 / 55%);
+.floor-management section + section .account-table {
+  min-inline-size: 47rem;
 }
 
 .floor-warning h2 {

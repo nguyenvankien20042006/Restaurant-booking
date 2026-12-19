@@ -6,13 +6,13 @@ type MenuHeroProps = {
 
 export function MenuHero({ cartCount }: MenuHeroProps) {
   return (
-    <header className="menu-hero">
-      <div className="menu-hero-copy">
-        <h1 id="menu-title">Thực đơn công khai</h1>
+    <header className="public-hero">
+      <div className="public-hero-copy">
+        <h1 id="menu-title">Thực đơn Nhà hàng Mộc</h1>
         <p>Chọn món yêu thích để đặt trước khi đến quán, hoặc hỏi Trợ lý gợi ý theo khẩu vị.</p>
       </div>
-      <div className="menu-hero-actions">
-        <Link className="menu-hero-btn menu-hero-btn--ghost" to="/">
+      <div className="public-hero-actions">
+        <Link className="public-hero-button public-hero-button--ghost" to="/#chat-title">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             <path d="M8 10h.01" />
@@ -21,7 +21,7 @@ export function MenuHero({ cartCount }: MenuHeroProps) {
           </svg>
           <span>Hỏi Trợ lý gợi ý món</span>
         </Link>
-        <Link className="menu-hero-btn menu-hero-btn--amber" to="/booking">
+        <Link className="public-hero-button public-hero-button--amber" to="/booking">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="2" />
             <path d="M16 2v4" />

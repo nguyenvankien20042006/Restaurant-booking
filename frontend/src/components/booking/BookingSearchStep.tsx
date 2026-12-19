@@ -8,7 +8,7 @@ import { bookingError, restaurantDate } from '../../utils/booking'
 import { AccountFeedback, AccountField } from '../account/AccountFields'
 
 export function BookingSearchStep({ previous, found }: {
-  previous: BookingSearch | null
+  previous: Partial<BookingSearch> | null | undefined
   found: (search: BookingSearch, result: Availability) => void
 }) {
   const areaField = useId()
@@ -66,6 +66,9 @@ export function BookingSearchStep({ previous, found }: {
 
   return (
     <form className="account-form" aria-label="Tìm bàn trống" onSubmit={submit}>
+      <p className="booking-policy-note">
+        Giờ phục vụ 10:00–20:00 theo khung 30 phút. Vui lòng đặt trước tối thiểu 120 phút (trong vòng 30 ngày tới).
+      </p>
       <div className="booking-search-grid">
         <AccountField label="Ngày đến" type="date" name="date" min={today} required
           defaultValue={previous?.date ?? today} disabled={busy} />

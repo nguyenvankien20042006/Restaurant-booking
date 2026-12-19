@@ -69,10 +69,16 @@ function CustomerCancellation({ order, onCancelled }: { order: Reservation; onCa
 
   return (
     <section className="account-card booking-stack" aria-label="Hủy đặt bàn">
-      {tooLate && <p id="customer-cancel-deadline">Đã qua hạn tự hủy. Vui lòng liên hệ nhà hàng để được hỗ trợ.</p>}
+      {tooLate ? (
+        <p id="customer-cancel-deadline">Đã qua hạn tự hủy. Vui lòng liên hệ nhà hàng để được hỗ trợ.</p>
+      ) : (
+        <p className="booking-policy-note" id="customer-cancel-deadline">
+          Bạn có thể tự hủy đơn hoặc thay đổi món trước giờ đến ít nhất 120 phút.
+        </p>
+      )}
       <div className="account-actions">
         <button className="account-button" type="button" onClick={() => setOpen(true)}
-          aria-describedby={tooLate ? 'customer-cancel-deadline' : undefined} disabled={tooLate}>Hủy đơn</button>
+          aria-describedby="customer-cancel-deadline" disabled={tooLate}>Hủy đơn</button>
       </div>
       {open && (
         <ReservationActionDialog title="Hủy đơn đặt bàn" button="Xác nhận hủy" disabled={tooLate}

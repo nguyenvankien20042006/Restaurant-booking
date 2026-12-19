@@ -54,11 +54,6 @@ export default function StaffReservationsPage() {
     <section className="booking-page staff-reservations booking-stack" aria-labelledby="staff-orders-title">
       <header className="booking-heading">
         <h1 id="staff-orders-title">Quầy lễ tân</h1>
-        <div className="account-actions">
-          <Link className="account-button" to="/staff/check-in">Check-in</Link>
-          <Link className="account-button" to="/staff/floor-map">Sơ đồ bàn</Link>
-          <Link className="account-button" to="/staff/menu">Cập nhật tình trạng món</Link>
-        </div>
       </header>
       <section className="account-card booking-stack" aria-labelledby="staff-list-title">
         <h2 id="staff-list-title">Đơn đặt bàn</h2>
@@ -136,29 +131,46 @@ function StaffOrders({ query, changePage }: { query: string; changePage: (page: 
   return (
     <>
       {result.items.length ? (
-        <div className="staff-table-wrap" tabIndex={0} role="region" aria-label="Bảng đơn đặt bàn">
-          <table className="staff-orders-table">
-            <thead>
-              <tr><th scope="col">Mã đơn</th><th scope="col">Giờ đến</th><th scope="col">Khách</th>
-                <th scope="col">Khu vực và bàn</th><th scope="col">Số khách</th><th scope="col">Trạng thái</th></tr>
-            </thead>
-            <tbody>
-              {result.items.map((order) => (
-                <tr key={order.id}>
-                  <th scope="row"><Link to={`/staff/reservations/${order.id}${query ? '?' + query : ''}`}>{order.code}</Link></th>
-                  <td>{bookingDateTime(order.startTime)}</td>
-                  <td>{order.contactName}<small>{order.contactPhone}</small></td>
-                  <td>{order.tableCode}<small>{order.areaName}</small></td>
-                  <td>{order.partySize}</td>
-                  <td>
-                    <ReservationStatusBadge status={order.status} />
-                    {order.needsTableChange && <small className="staff-warning">Cần đổi bàn</small>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="staff-table-wrap" tabIndex={0} role="region" aria-label="Bảng đơn đặt bàn">
+            <table className="staff-orders-table">
+              <thead>
+                <tr><th scope="col">Mã đơn</th><th scope="col">Giờ đến</th><th scope="col">Khách</th>
+                  <th scope="col">Khu vực và bàn</th><th scope="col">Số khách</th><th scope="col">Trạng thái</th></tr>
+              </thead>
+              <tbody>
+                {result.items.map((order) => (
+                  <tr key={order.id}>
+                    <th scope="row"><Link to={`/staff/reservations/${order.id}${query ? '?' + query : ''}`}>{order.code}</Link></th>
+                    <td>{bookingDateTime(order.startTime)}</td>
+                    <td>{order.contactName}<small>{order.contactPhone}</small></td>
+                    <td>{order.tableCode}<small>{order.areaName}</small></td>
+                    <td>{order.partySize}</td>
+                    <td>
+                      <ReservationStatusBadge status={order.status} />
+                      {order.needsTableChange && <small className="staff-warning">Cần đổi bàn</small>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="staff-mobile-cards" aria-label="Danh sách đơn đặt bàn trên di động">
+            {result.items.map((order) => (
+              <li key={order.id} className="staff-mobile-card">
+                <div className="staff-mobile-card-head">
+                  <Link className="booking-code" to={`/staff/reservations/${order.id}${query ? '?' + query : ''}`}>{order.code}</Link>
+                  <ReservationStatusBadge status={order.status} />
+                </div>
+                <p className="staff-mobile-card-meta">
+                  {bookingDateTime(order.startTime)} · Bàn {order.tableCode} ({order.areaName}) · {order.partySize} khách
+                </p>
+                <p className="staff-mobile-card-contact">{order.contactName} · {order.contactPhone}</p>
+                {order.needsTableChange && <p className="staff-warning">Cần đổi bàn</p>}
+              </li>
+            ))}
+          </ul>
+        </>
       ) : <p role="status">Không có đơn phù hợp.</p>}
       {(result.totalPages > 1 || result.page > 0) && (
         <nav className="booking-pagination" aria-label="Phân trang đơn đặt bàn">

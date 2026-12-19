@@ -135,7 +135,7 @@ export default function AdminUsersPage({ user }: { user: User }) {
             <p role="status" className="account-muted">Không có tài khoản phù hợp với bộ lọc.</p>
           )}
           {result && result.users.length > 0 && (
-            <div className="account-table-wrap">
+            <div className="account-table-wrap" tabIndex={0} role="region" aria-labelledby="users-title">
               <table className="account-table" aria-labelledby="users-title">
                 <thead>
                   <tr>

@@ -25,25 +25,31 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
   const [maxDraft, setMaxDraft] = useState(filters.maxPrice ?? '')
   const [allergenOpen, setAllergenOpen] = useState(false)
   const popoverRef = useRef<HTMLDivElement>(null)
+  const allergenTrigger = useRef<HTMLButtonElement>(null)
   const searchId = useId()
   const categoryId = useId()
   const priceId = useId()
   const allergenPanelId = useId()
+  const allergenLabelId = useId()
+  const allergenSummaryId = useId()
 
   useEffect(() => {
     if (!allergenOpen) return
-    const handlePointer = (event: MouseEvent) => {
+    const handlePointer = (event: PointerEvent) => {
       if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
         setAllergenOpen(false)
       }
     }
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setAllergenOpen(false)
+      if (event.key === 'Escape' && popoverRef.current?.contains(document.activeElement)) {
+        setAllergenOpen(false)
+        allergenTrigger.current?.focus()
+      }
     }
-    document.addEventListener('mousedown', handlePointer)
+    document.addEventListener('pointerdown', handlePointer)
     document.addEventListener('keydown', handleKey)
     return () => {
-      document.removeEventListener('mousedown', handlePointer)
+      document.removeEventListener('pointerdown', handlePointer)
       document.removeEventListener('keydown', handleKey)
     }
   }, [allergenOpen])
@@ -168,15 +174,17 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
         </div>
 
         <div className="account-field menu-allergen-picker" ref={popoverRef}>
-          <span className="menu-filter-label">Loại trừ chất dị ứng</span>
+          <span className="menu-filter-label" id={allergenLabelId}>Loại trừ chất dị ứng</span>
           <button
             type="button"
             className="menu-popover-trigger"
+            ref={allergenTrigger}
+            aria-labelledby={`${allergenLabelId} ${allergenSummaryId}`}
             aria-expanded={allergenOpen}
-            aria-controls={allergenPanelId}
+            aria-controls={allergenOpen ? allergenPanelId : undefined}
             onClick={() => setAllergenOpen((open) => !open)}
           >
-            <span>{allergenSummary}</span>
+            <span id={allergenSummaryId}>{allergenSummary}</span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
             </svg>
@@ -210,7 +218,10 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
                 <button
                   type="button"
                   className="account-button account-button--primary menu-popover-done"
-                  onClick={() => setAllergenOpen(false)}
+                  onClick={() => {
+                    setAllergenOpen(false)
+                    allergenTrigger.current?.focus()
+                  }}
                 >
                   Xong
                 </button>

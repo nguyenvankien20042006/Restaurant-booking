@@ -1,25 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { getCurrentUser } from './api/authApi'
-import { checkConnection } from './api/healthApi'
-import type { ConnectionStatus } from './types/api'
-import ChatPanel from './components/chat/ChatPanel'
-import AdminFloorPage from './pages/AdminFloorPage'
-import AdminMenuPage from './pages/AdminMenuPage'
-import AdminUsersPage from './pages/AdminUsersPage'
+import RouteErrorBoundary from './components/navigation/RouteErrorBoundary'
+import SiteNavigation from './components/navigation/SiteNavigation'
 import BookingPage from './pages/BookingPage'
 import FloorPage from './pages/FloorPage'
+import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import MenuPage from './pages/MenuPage'
 import MyReservationsPage from './pages/MyReservationsPage'
 import ProfilePage from './pages/ProfilePage'
 import RegisterPage from './pages/RegisterPage'
 import ReservationDetailPage from './pages/ReservationDetailPage'
-import StaffMenuAvailabilityPage from './pages/StaffMenuAvailabilityPage'
-import StaffCheckInPage from './pages/StaffCheckInPage'
-import StaffFloorMapPage from './pages/StaffFloorMapPage'
-import StaffReservationDetailPage from './pages/StaffReservationDetailPage'
-import StaffReservationsPage from './pages/StaffReservationsPage'
 import { endAuthSession, updateAuthUser } from './stores/authSession'
 import { useAuthStore } from './stores/useAuthStore'
 import type { UserRole } from './types/auth'
@@ -30,58 +22,14 @@ import './components/menu/MenuPages.css'
 import './components/floor/FloorPages.css'
 import './components/booking/BookingPages.css'
 
-const messages: Record<ConnectionStatus, string> = {
-  checking: 'Đang kiểm tra kết nối…',
-  connected: 'Đã kết nối với máy chủ.',
-  unavailable: 'Không thể kết nối với máy chủ.',
-}
-
-function HomePage() {
-  const [status, setStatus] = useState<ConnectionStatus>('checking')
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
-
-    void checkConnection(signal).then((result) => {
-      if (!controller.signal.aborted) setStatus(result)
-    })
-
-    return () => controller.abort()
-  }, [attempt])
-
-  function retry() {
-    setStatus('checking')
-    setAttempt((previous) => previous + 1)
-  }
-
-  return (
-    <section className="home-page" aria-labelledby="home-title">
-      <header className="home-hero">
-        <div className="home-hero-copy">
-          <h1 id="home-title">Đặt bàn nhà hàng</h1>
-          <p>Khám phá thực đơn tinh tuyển, xem sơ đồ bàn theo khu vực hoặc trò chuyện cùng trợ lý đặt bàn nhanh.</p>
-        </div>
-        <div className="home-hero-actions">
-          <Link className="home-hero-cta home-hero-cta--ghost" to="/menu">Xem thực đơn</Link>
-          <Link className="home-hero-cta home-hero-cta--amber" to="/booking">Đặt bàn ngay</Link>
-        </div>
-      </header>
-
-      <div className="account-card home-status-bar">
-        <p className="connection-status" data-status={status} role="status">
-          {messages[status]}
-        </p>
-        <button type="button" className="account-button" onClick={retry} disabled={status === 'checking'}>
-          Kiểm tra lại
-        </button>
-      </div>
-
-      <ChatPanel />
-    </section>
-  )
-}
+const AdminFloorPage = lazy(() => import('./pages/AdminFloorPage'))
+const AdminMenuPage = lazy(() => import('./pages/AdminMenuPage'))
+const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'))
+const StaffMenuAvailabilityPage = lazy(() => import('./pages/StaffMenuAvailabilityPage'))
+const StaffCheckInPage = lazy(() => import('./pages/StaffCheckInPage'))
+const StaffFloorMapPage = lazy(() => import('./pages/StaffFloorMapPage'))
+const StaffReservationDetailPage = lazy(() => import('./pages/StaffReservationDetailPage'))
+const StaffReservationsPage = lazy(() => import('./pages/StaffReservationsPage'))
 
 function destination(role: UserRole, from: unknown) {
   if (role === 'CUSTOMER' && typeof from === 'string'
@@ -106,10 +54,13 @@ function App() {
 
   useEffect(() => {
     if (lastPath.current !== location.pathname) {
-      main.current?.focus()
+      const chatHeading = location.pathname === '/' && location.hash === '#chat-title'
+        ? document.getElementById('chat-title') : null
+      if (chatHeading) chatHeading.focus()
+      else main.current?.focus()
       lastPath.current = location.pathname
     }
-  }, [location.pathname])
+  }, [location.hash, location.pathname])
 
   useEffect(() => {
     if (!session) return
@@ -182,73 +133,49 @@ function App() {
   return (
     <>
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
-      <header className="site-header">
-        <div className="site-header-inner">
-          <Link className="site-brand" to="/">
-            <span className="site-brand-mark" aria-hidden="true">M</span>
-            <span>Nhà hàng Mộc</span>
-          </Link>
-          <nav aria-label="Điều hướng chính" className="site-nav">
-            <NavLink to="/menu">Thực đơn</NavLink>
-            <NavLink to="/booking">Đặt bàn</NavLink>
-            <NavLink to="/tables">Khu vực và bàn</NavLink>
-            {user && (
-              <>
-                {user.role !== 'CUSTOMER' && <NavLink to="/staff">Quầy lễ tân</NavLink>}
-                {user.role === 'ADMIN' && <NavLink to="/admin/users">Quản trị</NavLink>}
-                {user.role === 'ADMIN' && <NavLink to="/admin/menu">Quản trị thực đơn</NavLink>}
-                {user.role === 'ADMIN' && <NavLink to="/admin/floor">Quản lý khu vực và bàn</NavLink>}
-                {user.role === 'CUSTOMER' && <NavLink to="/reservations">Đơn của tôi</NavLink>}
-                <NavLink to="/profile">Hồ sơ</NavLink>
-                <button type="button" className="account-button site-signout" onClick={signOut}>Đăng xuất</button>
-              </>
-            )}
-            {!session && (
-              <>
-                <NavLink to="/login">Đăng nhập</NavLink>
-                <NavLink to="/register">Đăng ký</NavLink>
-              </>
-            )}
-          </nav>
-        </div>
-      </header>
+      <SiteNavigation key={location.pathname} pathname={location.pathname}
+        role={user?.role} hasSession={Boolean(session)} onSignOut={signOut} />
       <main ref={main} className="site-main" id="main-content" tabIndex={-1}>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/menu" element={<MenuPage />} />
-          <Route path="/tables" element={<FloorPage />} />
-          <Route path="/booking" element={<BookingPage user={user} sessionNotice={session && !user ? restoreNotice() : null} />} />
-          <Route path="/reservations" element={protectedPage((account) =>
-            <MyReservationsPage key={account.id} />, ['CUSTOMER'])} />
-          <Route path="/reservations/:code" element={protectedPage((account) =>
-            <ReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['CUSTOMER'])} />
-          <Route path="/login" element={guestPage(<LoginPage />)} />
-          <Route path="/register" element={guestPage(<RegisterPage />)} />
-          <Route path="/profile" element={protectedPage((account, accessToken) =>
-            <ProfilePage key={account.id} user={account} token={accessToken} />)} />
-          <Route path="/admin/users" element={protectedPage((account) =>
-            <AdminUsersPage key={account.id} user={account} />, ['ADMIN'])} />
-          <Route path="/admin/menu" element={protectedPage((account) =>
-            <AdminMenuPage key={account.id} />, ['ADMIN'])} />
-          <Route path="/admin/floor" element={protectedPage((account) =>
-            <AdminFloorPage key={account.id} />, ['ADMIN'])} />
-          <Route path="/staff/menu" element={protectedPage((account) =>
-            <StaffMenuAvailabilityPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
-          <Route path="/staff" element={protectedPage((account) =>
-            <StaffReservationsPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
-          <Route path="/staff/check-in" element={protectedPage((account) =>
-            <StaffCheckInPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
-          <Route path="/staff/floor-map" element={protectedPage((account) =>
-            <StaffFloorMapPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
-          <Route path="/staff/reservations/:id" element={protectedPage((account) =>
-            <StaffReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['RECEPTIONIST', 'ADMIN'])} />
-          <Route path="*" element={
-            <section className="account-card account-card--auth">
-              <h1>Trang không tồn tại</h1>
-              <Link to="/">Về trang chủ</Link>
-            </section>
-          } />
-        </Routes>
+        <RouteErrorBoundary key={location.pathname}>
+          <Suspense fallback={<p className="account-feedback" role="status">Đang tải trang…</p>}>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/menu" element={<MenuPage />} />
+              <Route path="/tables" element={<FloorPage />} />
+              <Route path="/booking" element={<BookingPage user={user} sessionNotice={session && !user ? restoreNotice() : null} />} />
+              <Route path="/reservations" element={protectedPage((account) =>
+                <MyReservationsPage key={account.id} />, ['CUSTOMER'])} />
+              <Route path="/reservations/:code" element={protectedPage((account) =>
+                <ReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['CUSTOMER'])} />
+              <Route path="/login" element={guestPage(<LoginPage />)} />
+              <Route path="/register" element={guestPage(<RegisterPage />)} />
+              <Route path="/profile" element={protectedPage((account, accessToken) =>
+                <ProfilePage key={account.id} user={account} token={accessToken} />)} />
+              <Route path="/admin/users" element={protectedPage((account) =>
+                <AdminUsersPage key={account.id} user={account} />, ['ADMIN'])} />
+              <Route path="/admin/menu" element={protectedPage((account) =>
+                <AdminMenuPage key={account.id} />, ['ADMIN'])} />
+              <Route path="/admin/floor" element={protectedPage((account) =>
+                <AdminFloorPage key={account.id} />, ['ADMIN'])} />
+              <Route path="/staff/menu" element={protectedPage((account) =>
+                <StaffMenuAvailabilityPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+              <Route path="/staff" element={protectedPage((account) =>
+                <StaffReservationsPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+              <Route path="/staff/check-in" element={protectedPage((account) =>
+                <StaffCheckInPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+              <Route path="/staff/floor-map" element={protectedPage((account) =>
+                <StaffFloorMapPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+              <Route path="/staff/reservations/:id" element={protectedPage((account) =>
+                <StaffReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['RECEPTIONIST', 'ADMIN'])} />
+              <Route path="*" element={
+                <section className="account-card account-card--auth">
+                  <h1>Trang không tồn tại</h1>
+                  <Link to="/">Về trang chủ</Link>
+                </section>
+              } />
+            </Routes>
+          </Suspense>
+        </RouteErrorBoundary>
       </main>
     </>
   )

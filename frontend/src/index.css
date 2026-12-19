@@ -32,3 +32,63 @@ textarea {
   color: var(--color-muted);
   opacity: 1;
 }
+
+*, ::before, ::after {
+  box-sizing: border-box;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  color: var(--color-forest);
+  font-size: var(--type-page);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+h2 {
+  font-size: var(--type-section);
+  line-height: 1.25;
+  letter-spacing: -0.018em;
+}
+
+a {
+  color: var(--color-brand);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus-color, var(--color-brand));
+  outline-offset: 3px;
+}
+
+input, select, textarea, fieldset {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input[type="checkbox"] {
+  flex: none;
+}
+
+dialog.account-card {
+  inline-size: min(34rem, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+  overflow: auto;
+  margin: auto;
+  border: 0;
+  color: var(--color-ink);
+  box-shadow: var(--shadow-elevated);
+  overflow-wrap: anywhere;
+}
+
+dialog::backdrop {
+  background: var(--color-scrim);
+}

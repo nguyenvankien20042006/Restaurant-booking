@@ -57,11 +57,6 @@ export default function StaffFloorMapPage() {
     <section className="booking-page staff-reservations booking-stack" aria-labelledby="floor-map-title">
       <header className="booking-heading">
         <h1 id="floor-map-title">Sơ đồ bàn</h1>
-        <div className="account-actions">
-          <Link className="account-button" to="/staff">Danh sách đơn</Link>
-          <Link className="account-button" to="/staff/check-in">Check-in</Link>
-          <Link className="account-button" to="/staff/menu">Tình trạng món</Link>
-        </div>
       </header>
       <section className="account-card live-floor-toolbar" aria-label="Bộ lọc sơ đồ">
         <label className="account-field">
@@ -76,6 +71,12 @@ export default function StaffFloorMapPage() {
           <button className="account-button" type="button" onClick={() => setRefresh((current) => current + 1)}>Làm mới</button>
         </div>
       </section>
+      <ul className="live-floor-legend" aria-label="Chú thích trạng thái bàn">
+        <li data-status="FREE">{tableStatuses.FREE}</li>
+        <li data-status="BOOKED">{tableStatuses.BOOKED}</li>
+        <li data-status="IN_SERVICE">{tableStatuses.IN_SERVICE}</li>
+        <li data-status="INACTIVE">{tableStatuses.INACTIVE}</li>
+      </ul>
       <AccountFeedback error={error} />
       {!snapshot && !error && <p role="status">Đang tải sơ đồ bàn…</p>}
       {snapshot && !shown.length && <p role="status">Chưa có bàn trong khu vực.</p>}

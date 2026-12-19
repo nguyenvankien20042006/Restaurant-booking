@@ -103,7 +103,7 @@ export default function AdminMenuPage() {
             )}
             {!menu.categories.length && <p>Chưa có danh mục.</p>}
             {!!menu.categories.length && (
-              <div className="account-table-wrap">
+              <div className="account-table-wrap" tabIndex={0} role="region" aria-labelledby="category-management-title">
                 <table className="account-table" aria-labelledby="category-management-title">
                   <thead><tr><th scope="col">Danh mục</th><th scope="col">Thứ tự</th>
                     <th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
@@ -148,7 +148,7 @@ export default function AdminMenuPage() {
             )}
             {!menu.items.length && <p>Chưa có món.</p>}
             {!!menu.items.length && (
-              <div className="account-table-wrap">
+              <div className="account-table-wrap" tabIndex={0} role="region" aria-labelledby="item-management-title">
                 <table className="account-table" aria-labelledby="item-management-title">
                   <thead><tr><th scope="col">Món</th><th scope="col">Giá</th><th scope="col">Phục vụ</th>
                     <th scope="col">Hiển thị</th><th scope="col">Thao tác</th></tr></thead>

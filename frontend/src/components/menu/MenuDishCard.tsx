@@ -23,7 +23,7 @@ export function MenuDishCard({ item, categoryName, selected, onToggleSelect }: M
 
   return (
     <article className={`account-card menu-dish${selectable ? '' : ' menu-dish--unavailable'}`}>
-      <div className="menu-dish-media">
+      <div className={`menu-dish-media${item.imageUrl ? '' : ' menu-dish-media--compact'}`}>
         {item.imageUrl && !imageFailed ? (
           <img
             src={item.imageUrl}

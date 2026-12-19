@@ -96,12 +96,24 @@ export default function FloorPage() {
               const areaTables = tablesByArea.get(item.id) ?? []
               return (
                 <section key={item.id} className="account-card floor-area" aria-labelledby={`floor-area-${item.id}`}>
-                  <h2 id={`floor-area-${item.id}`}>{item.name}</h2>
-                  {item.description && <p>{item.description}</p>}
+                  <div className="floor-area-head">
+                    <div>
+                      <h2 id={`floor-area-${item.id}`}>{item.name}</h2>
+                      {item.description && <p>{item.description}</p>}
+                    </div>
+                    <div className="floor-area-meta">
+                      <span className="floor-status">{areaTables.length} bàn</span>
+                      {areaTables.length > 0 && (
+                        <Link className="account-button" to="/booking" state={{ bookingPrefill: { areaId: item.id } }}>
+                          Đặt khu vực này
+                        </Link>
+                      )}
+                    </div>
+                  </div>
                   {areaTables.length ? (
                     <ul className="floor-table-grid" aria-label={`Bàn tại ${item.name}`}>
                       {areaTables.map((table) => (
-                        <li key={table.id}><strong>{table.code}</strong><span>{table.capacity} khách</span></li>
+                        <li key={table.id}><strong>Bàn {table.code}</strong><span>Sức chứa {table.capacity} khách</span></li>
                       ))}
                     </ul>
                   ) : <p className="account-muted">Chưa có bàn phù hợp trong khu vực này.</p>}

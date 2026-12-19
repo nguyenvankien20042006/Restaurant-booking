@@ -44,7 +44,7 @@ export function BookingTablesStep({ result, choose, back }: {
         <div className="booking-stack">
           <p role="status">{result.guidance ?? 'Hết bàn theo yêu cầu. Bạn có thể chọn một phương án còn chỗ bên dưới.'}</p>
           {result.alternatives.length > 0 && (
-            <section className="booking-stack" aria-labelledby="booking-alternatives">
+            <section className="booking-stack booking-alternatives-box" aria-labelledby="booking-alternatives">
               <h3 id="booking-alternatives">Phương án thay thế</h3>
               {result.alternatives.map((option, index) => (
                 <section className="booking-options" key={`${option.areaId}/${option.startTime}`}

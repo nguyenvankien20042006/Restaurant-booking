@@ -1,14 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useNavigate } from 'react-router'
 import { deleteChatSession, sendChatMessage } from '../../api/chatApi'
 import { ApiRequestError } from '../../api/httpClient'
 import type { BookingForm, ChatResponse, MenuCard } from '../../types/api'
+import type { BookingItem } from '../../utils/booking'
+import { readBookingCart, saveBookingCart } from '../../utils/bookingCart'
 import { formatVnd } from '../../utils/format'
+import { AccountFeedback } from '../account/AccountFields'
 import './ChatPanel.css'
 
 type Turn = { id: number; message: string; response: ChatResponse }
 
 const emptyForm: BookingForm = { url: '#booking-form', date: null, time: null, partySize: null }
+const quickPrompts = [
+  'Gợi ý món chay dưới 200k cho 2 người',
+  'Món nào không có đậu phộng?',
+  'Đặt bàn 4 người tối nay lúc 19:00',
+]
 
 function ChatPanel() {
   const [input, setInput] = useState('')
@@ -17,8 +26,23 @@ function ChatPanel() {
   const [bookingForm, setBookingForm] = useState<BookingForm | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [cart, setCart] = useState<BookingItem[]>(() => readBookingCart())
   const nextTurn = useRef(0)
   const transcript = useRef<HTMLDivElement>(null)
+
+  function toggleSuggestedDish(card: MenuCard) {
+    const exists = cart.some((item) => item.menuItemId === card.menuItemId)
+    const next = exists
+      ? cart.filter((item) => item.menuItemId !== card.menuItemId)
+      : [...cart, {
+          menuItemId: card.menuItemId,
+          name: card.name,
+          quantity: Math.max(1, card.quantity || 1),
+          expectedUnitPrice: String(card.unitPrice),
+        }].slice(0, 30)
+    setCart(next)
+    saveBookingCart(next)
+  }
 
   useEffect(() => {
     const log = transcript.current
@@ -88,17 +112,32 @@ function ChatPanel() {
 
   return (
     <section className="restaurant-chat" aria-labelledby="chat-title">
-      <h2 id="chat-title">Trợ lý nhà hàng</h2>
-      {turns.length === 0 && <p>Thử hỏi “Gợi ý món chay dưới 200k cho 2 người”.</p>}
-      <div ref={transcript} className="chat-transcript" role="log" aria-label="Hội thoại">
+      <h2 id="chat-title" tabIndex={-1}>Trợ lý nhà hàng</h2>
+      {turns.length === 0 && (
+        <>
+          <p>Hỏi bằng tiếng Việt hoặc tiếng Anh để được gợi ý món theo khẩu vị, ngân sách hoặc tạo nhanh yêu cầu đặt bàn.</p>
+          <div className="chat-quick-prompts" aria-label="Gợi ý câu hỏi nhanh">
+            {quickPrompts.map((prompt) => (
+              <button key={prompt} type="button" className="chat-prompt-chip" disabled={busy}
+                onClick={() => setInput(prompt)}>
+                {prompt}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div ref={transcript} className="chat-transcript" role="log" aria-label="Hội thoại"
+        tabIndex={turns.length ? 0 : undefined}>
         {turns.map(({ id, message, response }) => (
           <div key={id} className="chat-turn">
             <p className="chat-user-message">{message}</p>
-            <div lang={response.language}>
+            <div className="chat-assistant-reply" lang={response.language}>
               <p>{response.reply}</p>
-              <MenuCards cards={response.cards} language={response.language} />
+              <MenuCards cards={response.cards} language={response.language} cart={cart} onToggle={toggleSuggestedDish} />
               {response.bookingForm && (
-                <a href={response.bookingForm.url}>{response.language === 'en' ? 'Open booking form' : 'Mở biểu mẫu đặt bàn'}</a>
+                <a className="chat-form-jump" href={response.bookingForm.url}>
+                  {response.language === 'en' ? 'Open booking form' : 'Mở biểu mẫu đặt bàn'}
+                </a>
               )}
             </div>
           </div>
@@ -109,14 +148,14 @@ function ChatPanel() {
         <textarea id="chat-message" value={input} maxLength={500} rows={2}
           disabled={busy} onChange={(event) => setInput(event.target.value)} />
         <div className="chat-actions">
-          <button type="submit" disabled={busy || !input.trim()}>Gửi</button>
-          <button type="button" disabled={busy || (!turns.length && !bookingForm)} onClick={() => void reset()}>
+          <button className="account-button account-button--primary" type="submit" disabled={busy || !input.trim()}>Gửi</button>
+          <button className="account-button" type="button" disabled={busy || (!turns.length && !bookingForm)} onClick={() => void reset()}>
             Chat mới
           </button>
         </div>
       </form>
-      {busy && <p role="status">Đang xử lý…</p>}
-      {error && <p role="alert">{error}</p>}
+      {busy && <p className="chat-progress" role="status">Đang xử lý…</p>}
+      <AccountFeedback error={error} />
       {bookingForm && (
         <BookingDetails
           key={`${bookingForm.date}/${bookingForm.time}/${bookingForm.partySize}`}
@@ -127,33 +166,73 @@ function ChatPanel() {
   )
 }
 
-function MenuCards({ cards, language }: { cards: MenuCard[]; language: 'vi' | 'en' }) {
+function MenuCards({ cards, language, cart, onToggle }: {
+  cards: MenuCard[]
+  language: 'vi' | 'en'
+  cart: BookingItem[]
+  onToggle: (card: MenuCard) => void
+}) {
   if (!cards.length) return null
   const english = language === 'en'
+  const selectedIds = new Set(cart.map((item) => item.menuItemId))
   return (
     <ul className="chat-menu-cards">
-      {cards.map((card) => (
-        <li key={card.menuItemId}>
-          <strong>{card.name}</strong>
-          <span>{card.quantity} × {formatVnd(card.unitPrice, language)} = {formatVnd(card.total, language)}</span>
-          <span>{english ? 'Serves' : 'Khẩu phần'} {card.servingSize} {english ? 'per serving' : 'người mỗi suất'}</span>
-        </li>
-      ))}
+      {cards.map((card) => {
+        const selected = selectedIds.has(card.menuItemId)
+        return (
+          <li key={card.menuItemId}>
+            <div className="chat-menu-card-head">
+              <strong>{card.name}</strong>
+              <span className="chat-menu-card-price">{formatVnd(card.total, language)}</span>
+            </div>
+            <span className="chat-menu-card-meta">
+              {card.quantity} × {formatVnd(card.unitPrice, language)} · {english ? 'Serves' : 'Khẩu phần'} {card.servingSize} {english ? 'per serving' : 'người'}
+            </span>
+            <button type="button"
+              className={`account-button chat-card-toggle${selected ? ' chat-card-toggle--selected' : ''}`}
+              aria-pressed={selected}
+              onClick={() => onToggle(card)}>
+              {selected ? (english ? 'Selected' : 'Đã trong giỏ') : (english ? '+ Pre-order' : '+ Chọn trước món')}
+            </button>
+          </li>
+        )
+      })}
     </ul>
   )
 }
 
 function BookingDetails({ details }: { details: BookingForm }) {
+  const navigate = useNavigate()
+
+  function openBooking(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const partySize = Number(fields.get('partySize'))
+    void navigate('/booking', {
+      state: {
+        bookingPrefill: {
+          date: fields.get('date') || undefined,
+          time: fields.get('time') || undefined,
+          partySize: partySize || undefined,
+        },
+      },
+    })
+  }
+
   return (
-    <section id="booking-form" className="chat-booking-form" tabIndex={-1} aria-labelledby="booking-form-title">
+    <form id="booking-form" className="chat-booking-form account-form" tabIndex={-1}
+      aria-labelledby="booking-form-title" onSubmit={openBooking}>
       <h3 id="booking-form-title">Chuẩn bị thông tin đặt bàn</h3>
       <p>Thông tin tại đây chưa được gửi đến nhà hàng.</p>
       <div className="chat-booking-fields">
-        <label>Ngày <input type="date" defaultValue={details.date ?? ''} /></label>
-        <label>Giờ <input type="time" defaultValue={details.time?.slice(0, 5) ?? ''} /></label>
-        <label>Số khách <input type="number" min={1} max={20} defaultValue={details.partySize ?? ''} /></label>
+        <label>Ngày <input name="date" type="date" defaultValue={details.date ?? ''} /></label>
+        <label>Giờ <input name="time" type="time" defaultValue={details.time?.slice(0, 5) ?? ''} /></label>
+        <label>Số khách <input name="partySize" type="number" min={1} max={20} defaultValue={details.partySize ?? ''} /></label>
       </div>
-    </section>
+      <div className="account-actions">
+        <button type="submit" className="account-button account-button--primary">Tiếp tục đặt bàn</button>
+      </div>
+    </form>
   )
 }
 

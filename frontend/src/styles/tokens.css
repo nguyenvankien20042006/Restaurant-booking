@@ -32,7 +32,26 @@
   --color-danger-ink: #902f20;
   --color-selection: #f5deb3;
 
-  --shadow-card: 0 2px 10px rgb(27 43 35 / 5%);
+  --color-on-dark: #f9f6ef;
+  --color-on-dark-muted: #dbebde;
+  --color-on-dark-line: rgb(249 246 239 / 34%);
+  --color-on-dark-hover: rgb(249 246 239 / 12%);
+  --color-info-soft: #e4f0fc;
+  --color-info-ink: #204c70;
+  --color-control-border: #827e72;
+  --color-scrim: rgb(21 38 29 / 58%);
+
+  --shell-width: 78rem;
+  --reading-width: 52rem;
+  --form-width: 30rem;
+  --page-gutter: clamp(1rem, 3vw, 2rem);
+  --section-gap: clamp(1.25rem, 2.5vw, 2rem);
+  --card-padding: clamp(1rem, 2.4vw, 1.75rem);
+  --control-height: 2.75rem;
+  --type-display: clamp(2rem, 5.2vw, 4rem);
+  --type-page: clamp(1.8rem, 3.6vw, 2.65rem);
+  --type-section: clamp(1.15rem, 2vw, 1.4rem);
+  --type-label: 0.875rem;
   --shadow-elevated: 0 10px 28px rgb(21 38 29 / 12%);
   --radius-sm: 0.45rem;
   --radius-card: 0.75rem;

@@ -1,0 +1,263 @@
+.home-page {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.home-hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 1.5rem;
+  align-items: center;
+  padding: clamp(1.35rem, 2.8vw, 2rem);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: var(--radius-card);
+  color: #f9f6ef;
+  background: linear-gradient(135deg, var(--color-forest-deep) 0%, var(--color-forest) 100%);
+}
+
+.home-hero-copy {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.home-hero-copy h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.home-hero-copy p {
+  margin: 0;
+  color: rgba(244, 241, 232, 0.88);
+  font-size: 1rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.home-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block-start: 0.25rem;
+}
+
+.home-hero-media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--color-forest-deep);
+  border: 1px solid rgb(255 255 255 / 14%);
+}
+
+.home-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.home-hero-media-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: rgba(244, 241, 232, 0.7);
+}
+
+.home-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.65rem;
+  padding: 0.5rem 1.2rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.home-hero-cta--ghost {
+  color: #f7f4ec;
+  border: 1px solid rgba(249, 246, 239, 0.34);
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.home-hero-cta--ghost:hover {
+  background: rgba(255, 255, 255, 0.19);
+}
+
+.home-hero-cta--amber {
+  color: var(--color-amber-ink);
+  border: 1px solid var(--color-amber);
+  background: var(--color-amber);
+}
+
+.home-hero-cta--amber:hover {
+  background: var(--color-amber-hover);
+  border-color: var(--color-amber-hover);
+}
+
+.home-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.15rem;
+}
+
+.home-status-bar .connection-status {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+/* --- 3-Role Portal --- */
+
+.role-portal {
+  display: grid;
+  gap: 1rem;
+}
+
+.role-portal-heading {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.role-portal-heading h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+  font-weight: 700;
+  color: var(--color-forest);
+  letter-spacing: -0.02em;
+}
+
+.role-portal-heading p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.94rem;
+}
+
+.role-portal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+
+.role-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.role-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.role-card-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 2.35rem;
+  block-size: 2.35rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-brand-tint);
+  color: var(--color-brand);
+}
+
+.role-card-badge {
+  padding: 0.22rem 0.65rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.role-card-badge--active {
+  background: var(--color-brand-tint);
+  border-color: rgb(30 77 54 / 22%);
+  color: var(--color-brand);
+}
+
+.role-card h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: var(--color-ink);
+}
+
+.role-card-summary {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+  text-wrap: pretty;
+}
+
+.role-card-links {
+  list-style: none;
+  margin: 0.15rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+  flex: 1;
+}
+
+.role-card-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-block-size: 2.25rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.role-card-links a:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-brand);
+}
+
+.role-card-cta {
+  width: 100%;
+  margin-block-start: 0.35rem;
+}
+
+@media (max-width: 960px) {
+  .home-hero-split {
+    grid-template-columns: 1fr;
+  }
+
+  .role-portal-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 619px) {
+  .home-hero-actions,
+  .home-hero-cta {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-cta,
+  .role-card-links a {
+    transition: none;
+  }
+}

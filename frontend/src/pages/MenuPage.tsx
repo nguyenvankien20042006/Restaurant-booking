@@ -48,7 +48,6 @@ export default function MenuPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    requestRef.current = controller
     listMenuCategories(controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) {
@@ -61,6 +60,12 @@ export default function MenuPage() {
           setCategoriesError(menuError(cause, 'Không thể tải danh mục món.'))
         }
       })
+    return () => controller.abort()
+  }, [attempt])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    requestRef.current = controller
     listMenuItems({}, controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) setResult({ items })
@@ -74,7 +79,7 @@ export default function MenuPage() {
       controller.abort()
       requestRef.current?.abort()
     }
-  }, [attempt])
+  }, [])
 
   function handleApplyFilters(next: MenuFilters) {
     if (next.minPrice && next.maxPrice && Number(next.minPrice) > Number(next.maxPrice)) {
@@ -118,12 +123,8 @@ export default function MenuPage() {
         <MenuLoadError
           error={result.error}
           retry={() => {
-            if (!categories.length) {
-              setResult(null)
-              setAttempt((value) => value + 1)
-            } else {
-              load(filters)
-            }
+            if (categoriesError) setAttempt((value) => value + 1)
+            load(filters)
           }}
         />
       )}

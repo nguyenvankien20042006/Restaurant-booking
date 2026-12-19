@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router'
 import { updateProfile } from '../api/authApi'
 import { AccountFeedback, AccountField } from '../components/account/AccountFields'
 import { updateAuthUser } from '../stores/authSession'
@@ -64,6 +65,20 @@ export default function ProfilePage({ user, token }: { user: User; token: string
           {busy ? 'Đang lưu…' : 'Lưu hồ sơ'}
         </button>
       </form>
+      <div className="account-actions profile-shortcuts">
+        {user.role === 'CUSTOMER' && (
+          <>
+            <Link className="account-button" to="/reservations">Đơn của tôi</Link>
+            <Link className="account-button" to="/booking">Đặt bàn ngay</Link>
+          </>
+        )}
+        {(user.role === 'RECEPTIONIST' || user.role === 'ADMIN') && (
+          <Link className="account-button" to="/staff">Quầy lễ tân</Link>
+        )}
+        {user.role === 'ADMIN' && (
+          <Link className="account-button" to="/admin/users">Quản trị hệ thống</Link>
+        )}
+      </div>
     </section>
   )
 }

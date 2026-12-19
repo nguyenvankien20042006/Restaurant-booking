@@ -119,7 +119,7 @@ export default function AdminFloorPage() {
                   (saved) => updateAreas((current) => upsert(current, saved)), 'Đã lưu khu vực.')} />
             )}
             {areas.length ? (
-              <div className="account-table-wrap">
+              <div className="account-table-wrap" tabIndex={0} role="region" aria-labelledby="admin-areas-title">
                 <table className="account-table" aria-labelledby="admin-areas-title">
                   <thead><tr><th scope="col">Tên</th><th scope="col">Thứ tự</th>
                     <th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
@@ -162,7 +162,7 @@ export default function AdminFloorPage() {
                   (saved) => updateTables((current) => upsert(current, saved)), 'Đã lưu bàn.')} />
             )}
             {tables.length ? (
-              <div className="account-table-wrap">
+              <div className="account-table-wrap" tabIndex={0} role="region" aria-labelledby="admin-tables-title">
                 <table className="account-table" aria-labelledby="admin-tables-title">
                   <thead><tr><th scope="col">Mã bàn</th><th scope="col">Khu vực</th><th scope="col">Sức chứa</th>
                     <th scope="col">Vị trí</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
