@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { updateReservationItems } from '../../api/bookingApi'
-import type { Reservation } from '../../api/bookingApi'
-import { bookingError, reservationItemsWrite, validateBookingMenuItems } from '../../utils/booking'
-import type { BookingItem } from '../../utils/booking'
-import { bookingPriceReview, itemsEditDeadline, itemsEditIssue, reservationCart } from '../../utils/bookingCart'
-import type { BookingPriceReview } from '../../utils/bookingCart'
+import { updateReservationItems, type Reservation } from '../../api/bookingApi'
+import { bookingError, reservationItemsWrite, validateBookingMenuItems, type BookingItem } from '../../utils/booking'
+import {
+  bookingPriceReview,
+  itemsEditDeadline,
+  itemsEditIssue,
+  reservationCart,
+  type BookingPriceReview,
+} from '../../utils/bookingCart'
 import { formatVnd } from '../../utils/format'
 import { AccountFeedback } from '../account/AccountFields'
 import { BookingMenuEditor } from './BookingMenuEditor'
@@ -44,40 +47,83 @@ export function ReservationMenuSection({ order, onSaved }: {
   }
 
   return (
-    <section className="account-card booking-stack" aria-labelledby="order-items">
-      <h2 id="order-items" ref={editorHeading} tabIndex={-1}>Món đặt trước</h2>
+    <section
+      className="bg-white/95 border border-[#E2D6C3] rounded-2xl shadow-sm p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-md"
+      aria-labelledby="order-items"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant pb-3">
+        <h2 id="order-items" ref={editorHeading} tabIndex={-1} className="font-title text-title-lg text-light-on-surface m-0">
+          Món đặt trước
+        </h2>
+        {!editing && (
+          <button
+            ref={editButton}
+            type="button"
+            className="min-h-[40px] px-4 py-1.5 rounded-xl bg-light-primary text-light-on-primary font-label text-label-md hover:opacity-95 cursor-pointer disabled:opacity-50"
+            disabled={Boolean(issue)}
+            aria-describedby={issue ? 'items-edit-issue' : undefined}
+            onClick={() => {
+              setSaved(false)
+              setEditing(true)
+            }}
+          >
+            Sửa món
+          </button>
+        )}
+      </div>
+
       {editing ? (
-        <ReservationItemsForm order={order} issue={issue} cancel={closeEditor} complete={(result) => {
-          onSaved(result)
-          setSaved(true)
-          closeEditor()
-        }} />
+        <ReservationItemsForm
+          order={order}
+          issue={issue}
+          cancel={closeEditor}
+          complete={(result) => {
+            onSaved(result)
+            setSaved(true)
+            closeEditor()
+          }}
+        />
       ) : (
         <>
           {order.items.length ? (
-            <ul className="booking-orders">
+            <ul className="flex flex-col gap-2 list-none pl-0 m-0">
               {order.items.map((item) => (
-                <li key={item.menuItemId}>
+                <li
+                  key={item.menuItemId}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#E2D6C3] bg-light-surface-container-low"
+                >
                   <div>
-                    <strong>{item.itemName}</strong>
-                    <small>{item.quantity} phần × {formatVnd(item.unitPriceExact ?? item.unitPrice)}</small>
-                    {item.note && <small className="booking-item-note">{item.note}</small>}
+                    <strong className="font-title text-title-sm text-light-on-surface block">{item.itemName}</strong>
+                    <small className="font-mono text-body-sm text-light-on-surface-variant block">
+                      {item.quantity} phần × {formatVnd(item.unitPriceExact ?? item.unitPrice)}
+                    </small>
+                    {item.note && <small className="text-body-sm text-light-secondary block">Ghi chú: {item.note}</small>}
                   </div>
-                  <strong>{formatVnd(item.lineTotalExact ?? item.lineTotal)}</strong>
+                  <strong className="font-mono text-mono-md text-light-primary tabular-nums">
+                    {formatVnd(item.lineTotalExact ?? item.lineTotal)}
+                  </strong>
                 </li>
               ))}
             </ul>
-          ) : <p>Không có món đặt trước.</p>}
-          <p className="booking-total">Tạm tính <strong>{formatVnd(order.estimatedTotalExact ?? order.estimatedTotal)}</strong></p>
-          <AccountFeedback message={saved ? 'Đã lưu món đặt trước.' : undefined} />
-          {issue && <p className="booking-muted" id="items-edit-issue">{issue}</p>}
-          <div className="account-actions">
-            <button ref={editButton} type="button" className="account-button" disabled={Boolean(issue)}
-              aria-describedby={issue ? 'items-edit-issue' : undefined} onClick={() => {
-                setSaved(false)
-                setEditing(true)
-              }}>Sửa món</button>
+          ) : (
+            <p className="text-body-md text-light-on-surface-variant m-0">Không có món đặt trước.</p>
+          )}
+
+          <div className="flex flex-wrap items-baseline justify-between gap-2 pt-2 border-t border-light-outline-variant">
+            <span className="text-body-sm text-light-on-surface-variant">
+              Tạm tính chưa gồm VAT, phí phục vụ và phát sinh tại quán
+            </span>
+            <strong className="font-mono text-title-lg text-light-primary tabular-nums">
+              {formatVnd(order.estimatedTotalExact ?? order.estimatedTotal)}
+            </strong>
           </div>
+
+          <AccountFeedback message={saved ? 'Đã lưu món đặt trước.' : undefined} />
+          {issue && (
+            <p className="text-body-sm text-light-error font-label m-0" id="items-edit-issue">
+              {issue}
+            </p>
+          )}
         </>
       )}
     </section>
@@ -124,24 +170,48 @@ function ReservationItemsForm({ order, issue, cancel, complete }: {
   }
 
   return (
-    <form ref={formRef} className="account-form" aria-label="Sửa món đặt trước" onSubmit={(event) => {
-      event.preventDefault()
-      void save(items)
-    }}>
-      <BookingMenuEditor items={items} original={original} disabled={busy || Boolean(issue)}
-        onChange={(updated) => { setItems(updated); setError('') }} />
+    <form
+      ref={formRef}
+      className="flex flex-col gap-gutter-md"
+      aria-label="Sửa món đặt trước"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save(items)
+      }}
+    >
+      <BookingMenuEditor
+        items={items}
+        original={original}
+        disabled={busy || Boolean(issue)}
+        onChange={(updated) => { setItems(updated); setError('') }}
+      />
       <AccountFeedback error={issue || error} />
-      <div className="account-actions">
-        <button className="account-button" type="button" disabled={busy} onClick={cancel}>Hủy chỉnh sửa</button>
-        <button className="account-button account-button--primary" type="submit" disabled={busy || Boolean(issue)}>
+      <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-light-outline-variant">
+        <button
+          className="min-h-[44px] px-4 py-2 rounded-xl border border-light-outline-variant bg-white font-label text-label-md cursor-pointer"
+          type="button"
+          disabled={busy}
+          onClick={cancel}
+        >
+          Hủy chỉnh sửa
+        </button>
+        <button
+          className="min-h-[44px] px-5 py-2 rounded-xl bg-light-primary text-light-on-primary font-label text-label-md hover:opacity-95 cursor-pointer disabled:opacity-60"
+          type="submit"
+          disabled={busy || Boolean(issue)}
+        >
           {busy ? 'Đang lưu món…' : 'Lưu món'}
         </button>
       </div>
       {review && !issue && (
-        <BookingPriceDialog review={review} dismiss={() => setReview(null)} confirm={() => {
-          setItems(review.items)
-          void save(review.items)
-        }} />
+        <BookingPriceDialog
+          review={review}
+          dismiss={() => setReview(null)}
+          confirm={() => {
+            setItems(review.items)
+            void save(review.items)
+          }}
+        />
       )}
     </form>
   )

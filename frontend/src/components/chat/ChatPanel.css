@@ -1,3 +1,4 @@
+﻿@layer components {
 .restaurant-chat {
   padding: clamp(1.125rem, 3.2vw, 1.65rem);
   border: 1px solid var(--color-border);
@@ -215,3 +216,6 @@
     transition: none;
   }
 }
+
+}
+

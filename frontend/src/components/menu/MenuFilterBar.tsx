@@ -21,6 +21,7 @@ const allergenEntries = Object.entries(allergenLabels) as Array<[MenuAllergen, s
 export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFilterBarProps) {
   const [keyword, setKeyword] = useState(filters.keyword ?? '')
   const [customPriceOpen, setCustomPriceOpen] = useState(false)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [minDraft, setMinDraft] = useState(filters.minPrice ?? '')
   const [maxDraft, setMaxDraft] = useState(filters.maxPrice ?? '')
   const [allergenOpen, setAllergenOpen] = useState(false)
@@ -123,93 +124,144 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
     : `Loại trừ ${excluded.length} chất`
 
   return (
-    <form className="account-card menu-filter-card" onSubmit={submitSearch}>
-      <div className="menu-search-block">
-        <label htmlFor={searchId}>Tìm theo tên món</label>
-        <div className="menu-search-input-wrap">
-          <div className="menu-search-field">
-            <svg className="menu-search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-            <input
-              id={searchId}
-              type="search"
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              placeholder="Cơm gà, Trà đào, Phở..."
-            />
+    <form
+      className="bg-white/95 backdrop-blur-sm border border-[#E2D6C3] rounded-2xl p-gutter-md shadow-sm flex flex-col gap-gutter-md"
+      onSubmit={submitSearch}
+    >
+      <div className="flex items-end gap-2">
+        <div className="flex-1 flex flex-col gap-1">
+          <label htmlFor={searchId} className="font-label text-label-md text-light-on-surface">
+            Tìm theo tên món
+          </label>
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 flex items-center">
+              <span
+                className="material-symbols-outlined absolute left-3 text-light-on-surface-variant text-title-md pointer-events-none"
+                aria-hidden="true"
+              >
+                search
+              </span>
+              <input
+                id={searchId}
+                type="search"
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                placeholder="Cơm gà, Trà đào, Phở..."
+                className="w-full min-h-[44px] rounded-xl border border-light-outline-variant bg-white pl-10 pr-3 py-2 text-body-md text-light-on-surface"
+              />
+            </div>
+            <button
+              type="submit"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-light-primary text-light-on-primary font-label text-label-md hover:opacity-95 cursor-pointer shrink-0"
+            >
+              Tìm
+            </button>
           </div>
-          <button type="submit" className="account-button account-button--primary menu-search-submit">Tìm</button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen((value) => !value)}
+          aria-expanded={mobileFiltersOpen}
+          className="md:hidden inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-light-outline-variant bg-light-surface-container-low font-label text-label-md shrink-0 cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">
+            tune
+          </span>
+          <span>Bộ lọc</span>
+        </button>
       </div>
 
-      <div className="menu-filter-row">
-        <div className="account-field">
-          <label htmlFor={categoryId}>Danh mục</label>
+      <div
+        className={`${mobileFiltersOpen ? 'grid' : 'hidden'} md:grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end`}
+      >
+        <div className="md:col-span-3 flex flex-col gap-1">
+          <label htmlFor={categoryId} className="font-label text-label-md text-light-on-surface">
+            Danh mục
+          </label>
           <select
             id={categoryId}
             value={filters.categoryId ?? ''}
             onChange={(event) => handleCategoryChange(event.target.value)}
+            className="w-full min-h-[44px] rounded-xl border border-light-outline-variant px-3 py-2 text-body-md bg-white"
           >
             <option value="">Tất cả</option>
             {categories.map((category) => (
-              <option key={category.id} value={String(category.id)}>{category.name}</option>
+              <option key={category.id} value={String(category.id)}>
+                {category.name}
+              </option>
             ))}
           </select>
         </div>
 
-        <div className="account-field">
-          <label htmlFor={priceId}>Khoảng giá</label>
+        <div className="md:col-span-3 flex flex-col gap-1">
+          <label htmlFor={priceId} className="font-label text-label-md text-light-on-surface">
+            Khoảng giá
+          </label>
           <select
             id={priceId}
             value={detectedPreset}
             onChange={(event) => handlePriceChange(event.target.value as PriceRangePreset)}
+            className="w-full min-h-[44px] rounded-xl border border-light-outline-variant px-3 py-2 text-body-md bg-white"
           >
             {priceRangePresets.map((preset) => (
-              <option key={preset.value} value={preset.value}>{preset.label}</option>
+              <option key={preset.value} value={preset.value}>
+                {preset.label}
+              </option>
             ))}
             <option value="custom">Nhập khoảng tùy chỉnh...</option>
           </select>
         </div>
 
-        <div className="account-field menu-allergen-picker" ref={popoverRef}>
-          <span className="menu-filter-label" id={allergenLabelId}>Loại trừ chất dị ứng</span>
+        <div className="md:col-span-3 relative flex flex-col gap-1" ref={popoverRef}>
+          <span className="font-label text-label-md text-light-on-surface" id={allergenLabelId}>
+            Loại trừ chất dị ứng
+          </span>
           <button
             type="button"
-            className="menu-popover-trigger"
             ref={allergenTrigger}
             aria-labelledby={`${allergenLabelId} ${allergenSummaryId}`}
             aria-expanded={allergenOpen}
             aria-controls={allergenOpen ? allergenPanelId : undefined}
             onClick={() => setAllergenOpen((open) => !open)}
+            className="w-full min-h-[44px] rounded-xl border border-light-outline-variant px-3 py-2 text-body-md bg-white flex items-center justify-between gap-2 text-left cursor-pointer"
           >
-            <span id={allergenSummaryId}>{allergenSummary}</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+            <span id={allergenSummaryId} className="truncate">
+              {allergenSummary}
+            </span>
+            <span className="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">
+              expand_more
+            </span>
           </button>
 
           {allergenOpen && (
-            <div id={allergenPanelId} className="menu-allergen-popover" role="region" aria-label="Chọn chất dị ứng cần loại trừ">
-              <p className="menu-allergen-hint">Khi chọn loại trừ, kết quả chỉ gồm món đã khai báo dị ứng.</p>
-              <div className="menu-checks">
+            <div
+              id={allergenPanelId}
+              className="absolute left-0 top-full mt-2 z-20 w-72 max-w-[90vw] rounded-2xl border border-[#E2D6C3] bg-white p-3.5 shadow-xl flex flex-col gap-2.5"
+              role="region"
+              aria-label="Chọn chất dị ứng cần loại trừ"
+            >
+              <p className="text-body-sm text-light-on-surface-variant m-0">
+                Khi chọn loại trừ, kết quả chỉ gồm món đã khai báo dị ứng.
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
                 {allergenEntries.map(([code, label]) => (
-                  <label key={code}>
+                  <label key={code} className="inline-flex items-center gap-2 text-body-sm cursor-pointer">
                     <input
                       type="checkbox"
                       checked={excluded.includes(code)}
                       onChange={() => toggleAllergen(code)}
+                      className="rounded border-light-outline-variant text-light-primary"
                     />
                     <span>{label}</span>
                   </label>
                 ))}
               </div>
-              <div className="menu-popover-actions">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-light-outline-variant">
                 {excluded.length > 0 && (
                   <button
                     type="button"
-                    className="menu-text-action"
+                    className="px-2.5 py-1 text-label-sm font-label text-light-secondary underline cursor-pointer"
                     onClick={() => onApply({ ...filters, excludeAllergens: undefined })}
                   >
                     Bỏ chọn
@@ -217,7 +269,7 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
                 )}
                 <button
                   type="button"
-                  className="account-button account-button--primary menu-popover-done"
+                  className="px-3 py-1.5 rounded-lg bg-light-primary text-light-on-primary font-label text-label-sm cursor-pointer"
                   onClick={() => {
                     setAllergenOpen(false)
                     allergenTrigger.current?.focus()
@@ -230,17 +282,22 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
           )}
         </div>
 
-        <div className="menu-filter-toggles">
-          <label className="menu-veg-toggle">
+        <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-2 pb-2">
+          <label className="inline-flex items-center gap-2 font-label text-label-md cursor-pointer">
             <input
               type="checkbox"
               checked={Boolean(filters.vegetarian)}
               onChange={(event) => handleVegetarianChange(event.target.checked)}
+              className="w-4 h-4 rounded border-light-outline-variant text-light-primary"
             />
             <span>Chỉ món chay</span>
           </label>
           {hasActiveFilters && (
-            <button type="button" className="menu-text-action" onClick={handleReset}>
+            <button
+              type="button"
+              className="font-label text-label-sm text-light-primary underline cursor-pointer"
+              onClick={handleReset}
+            >
               Xóa bộ lọc
             </button>
           )}
@@ -248,9 +305,11 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
       </div>
 
       {detectedPreset === 'custom' && (
-        <div className="menu-custom-price-row">
-          <div className="account-field">
-            <label htmlFor={`${priceId}-min`}>Giá tối thiểu (VND)</label>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md items-end pt-2 border-t border-light-outline-variant">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${priceId}-min`} className="font-label text-label-sm text-light-on-surface-variant">
+              Giá tối thiểu (VND)
+            </label>
             <input
               id={`${priceId}-min`}
               type="number"
@@ -259,10 +318,13 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
               value={minDraft}
               onChange={(event) => setMinDraft(event.target.value)}
               placeholder="Ví dụ 50000"
+              className="min-h-[44px] rounded-xl border border-light-outline-variant px-3 py-2 font-mono text-mono-md bg-white"
             />
           </div>
-          <div className="account-field">
-            <label htmlFor={`${priceId}-max`}>Giá tối đa (VND)</label>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${priceId}-max`} className="font-label text-label-sm text-light-on-surface-variant">
+              Giá tối đa (VND)
+            </label>
             <input
               id={`${priceId}-max`}
               type="number"
@@ -271,9 +333,15 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
               value={maxDraft}
               onChange={(event) => setMaxDraft(event.target.value)}
               placeholder="Ví dụ 200000"
+              className="min-h-[44px] rounded-xl border border-light-outline-variant px-3 py-2 font-mono text-mono-md bg-white"
             />
           </div>
-          <button type="submit" className="account-button account-button--primary">Áp dụng giá</button>
+          <button
+            type="submit"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-light-primary text-light-on-primary font-label text-label-md hover:opacity-95 cursor-pointer"
+          >
+            Áp dụng giá
+          </button>
         </div>
       )}
     </form>

@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { changeTableStatus, deleteArea, deleteTable, listAdminAreas, listAdminTables, saveArea, saveTable } from '../api/floorApi'
-import type { AffectedReservation, DiningTable, FloorArea } from '../api/floorApi'
+import {
+  changeTableStatus,
+  deleteArea,
+  deleteTable,
+  listAdminAreas,
+  listAdminTables,
+  saveArea,
+  saveTable,
+  type AffectedReservation,
+  type DiningTable,
+  type FloorArea,
+} from '../api/floorApi'
 import { AccountFeedback } from '../components/account/AccountFields'
 import { AffectedReservationsDialog } from '../components/floor/AffectedReservationsDialog'
 import { AreaForm, TableForm } from '../components/floor/FloorForms'
@@ -74,10 +84,14 @@ export default function AdminFloorPage() {
   function toggle(table: DiningTable, trigger: HTMLButtonElement) {
     const inactive = table.status === 'ACTIVE'
     statusTrigger.current = trigger
-    void mutate(() => changeTableStatus(table.id, inactive ? 'INACTIVE' : 'ACTIVE'), ({ table: saved, affectedReservations }) => {
-      updateTables((tables) => upsert(tables, saved))
-      if (affectedReservations.length) setImpact({ code: saved.code, reservations: affectedReservations })
-    }, inactive ? `Đã ngừng sử dụng bàn ${table.code}.` : `Đã đưa bàn ${table.code} vào sử dụng.`)
+    void mutate(
+      () => changeTableStatus(table.id, inactive ? 'INACTIVE' : 'ACTIVE'),
+      ({ table: saved, affectedReservations }) => {
+        updateTables((tables) => upsert(tables, saved))
+        if (affectedReservations.length) setImpact({ code: saved.code, reservations: affectedReservations })
+      },
+      inactive ? `Đã ngừng sử dụng bàn ${table.code}.` : `Đã đưa bàn ${table.code} vào sử dụng.`,
+    )
   }
 
   function dismissImpact() {
@@ -92,119 +106,293 @@ export default function AdminFloorPage() {
   const disableActions = busy || editor !== null
 
   return (
-    <section className="floor-page" aria-labelledby="admin-floor-title">
-      <h1 id="admin-floor-title">Quản lý khu vực và bàn</h1>
+    <section className="flex flex-col gap-gutter-md" aria-labelledby="admin-floor-title">
+      <div className="bg-white/95 border border-[#E2D6C3] rounded-2xl shadow-sm p-gutter-md">
+        <h1 id="admin-floor-title" className="font-headline text-headline-lg-mobile md:text-headline-lg m-0 text-light-on-surface">
+          Quản lý Khu vực &amp; Bàn
+        </h1>
+        <p className="text-body-sm text-light-on-surface-variant m-0 mt-1">
+          Thêm, sửa, xóa khu vực và bàn. Ngừng sử dụng bàn gắn cờ “Cần đổi bàn” cho đơn tương lai.
+        </p>
+      </div>
+
       <AccountFeedback message={notice} error={editor ? undefined : error} />
+
       {loadError && (
-        <div>
+        <div className="bg-white/95 border border-[#E2D6C3] rounded-2xl p-gutter-md flex flex-col items-start gap-2">
           <AccountFeedback error={loadError} />
-          <button type="button" className="account-button" onClick={() => {
-            setLoadError('')
-            setAttempt((value) => value + 1)
-          }}>Thử lại</button>
+          <button
+            type="button"
+            className="min-h-[40px] px-4 py-1.5 rounded-xl border border-light-outline-variant bg-white font-label text-label-md cursor-pointer"
+            onClick={() => {
+              setLoadError('')
+              setAttempt((value) => value + 1)
+            }}
+          >
+            Thử lại
+          </button>
         </div>
       )}
-      {!data && !loadError && <p role="status">Đang tải khu vực và bàn…</p>}
+
+      {!data && !loadError && <p className="text-body-md text-light-on-surface-variant m-0" role="status">Đang tải khu vực và bàn…</p>}
+
       {data && (
-        <div className="floor-management">
-          <section className="account-card" aria-labelledby="admin-areas-title">
-            <header className="floor-section-heading">
-              <h2 id="admin-areas-title">Khu vực</h2>
-              <button type="button" className="account-button account-button--primary" disabled={disableActions}
-                onClick={() => openEditor({ type: 'area' })}>Thêm khu vực</button>
+        <div className="flex flex-col gap-gutter-md">
+          {/* Areas Section */}
+          <section
+            className="bg-white/95 border border-[#E2D6C3] rounded-2xl shadow-sm overflow-hidden"
+            aria-labelledby="admin-areas-title"
+          >
+            <header className="px-4 py-3 border-b border-light-outline-variant bg-light-surface-container-low flex flex-wrap items-center justify-between gap-2">
+              <h2 id="admin-areas-title" className="font-title text-title-md m-0 text-light-on-surface">
+                Khu vực phục vụ
+              </h2>
+              <button
+                type="button"
+                className="px-3.5 py-1.5 rounded-xl border border-light-primary text-light-primary font-label text-label-sm hover:bg-light-primary-container/25 cursor-pointer disabled:opacity-50"
+                disabled={disableActions}
+                onClick={() => openEditor({ type: 'area' })}
+              >
+                + Thêm khu vực
+              </button>
             </header>
+
             {editor?.type === 'area' && (
-              <AreaForm area={editor.area} busy={busy} error={error} cancel={() => openEditor(null)}
-                save={(write) => void mutate(() => saveArea(write, editor.area?.id),
-                  (saved) => updateAreas((current) => upsert(current, saved)), 'Đã lưu khu vực.')} />
+              <div className="p-gutter-md border-b border-light-outline-variant bg-light-surface-container-low/50">
+                <AreaForm
+                  area={editor.area}
+                  busy={busy}
+                  error={error}
+                  cancel={() => openEditor(null)}
+                  save={(write) =>
+                    void mutate(
+                      () => saveArea(write, editor.area?.id),
+                      (saved) => updateAreas((current) => upsert(current, saved)),
+                      'Đã lưu khu vực.',
+                    )
+                  }
+                />
+              </div>
             )}
+
             {areas.length ? (
-              <div className="account-table-wrap" tabIndex={0} role="region" aria-labelledby="admin-areas-title">
-                <table className="account-table" aria-labelledby="admin-areas-title">
-                  <thead><tr><th scope="col">Tên</th><th scope="col">Thứ tự</th>
-                    <th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
-                  <tbody>{areas.map((area) => (
-                    <tr key={area.id}>
-                      <th scope="row">{area.name}
-                        {area.description && <span className="account-table-email">{area.description}</span>}
-                      </th>
-                      <td>{area.sortOrder}</td>
-                      <td><span className="floor-status" data-active={area.active}>
-                        {area.active ? 'Hoạt động' : 'Ngừng hoạt động'}
-                      </span></td>
-                      <td><div className="account-actions">
-                        <button type="button" className="account-button" disabled={disableActions} aria-label={`Sửa khu vực ${area.name}`}
-                          onClick={() => openEditor({ type: 'area', area })}>Sửa</button>
-                        <button type="button" className="account-button" disabled={disableActions} aria-label={`Xóa khu vực ${area.name}`}
-                          onClick={() => {
-                            if (window.confirm(`Xóa khu vực “${area.name}”?`)) {
-                              void mutate(() => deleteArea(area.id),
-                                () => updateAreas((current) => current.filter((item) => item.id !== area.id)), 'Đã xóa khu vực.')
-                            }
-                          }}>Xóa</button>
-                      </div></td>
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="admin-areas-title">
+                <table className="w-full text-left border-collapse" aria-labelledby="admin-areas-title">
+                  <thead className="bg-light-surface-container-low border-b border-light-outline-variant">
+                    <tr>
+                      <th scope="col" className="px-4 py-3 font-label text-label-md">Tên khu vực</th>
+                      <th scope="col" className="px-4 py-3 font-label text-label-md">Thứ tự</th>
+                      <th scope="col" className="px-4 py-3 font-label text-label-md">Trạng thái</th>
+                      <th scope="col" className="px-4 py-3 font-label text-label-md text-right">Thao tác</th>
                     </tr>
-                  ))}</tbody>
+                  </thead>
+                  <tbody className="divide-y divide-light-outline-variant">
+                    {areas.map((area) => (
+                      <tr key={area.id} className="hover:bg-light-surface-container-low transition-colors">
+                        <th scope="row" className="px-4 py-3 text-left">
+                          <span className="font-title text-title-sm text-light-on-surface block">{area.name}</span>
+                          {area.description && (
+                            <span className="text-body-sm text-light-on-surface-variant font-normal">{area.description}</span>
+                          )}
+                        </th>
+                        <td className="px-4 py-3 font-mono text-mono-sm">{area.sortOrder}</td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                              area.active
+                                ? 'bg-success-container text-on-success-container'
+                                : 'bg-light-surface-container-high text-light-on-surface-variant'
+                            }`}
+                            data-active={area.active}
+                          >
+                            {area.active ? 'Hoạt động' : 'Ngừng hoạt động'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex flex-wrap gap-1.5 justify-end">
+                            <button
+                              type="button"
+                              className="px-3 py-1 rounded-lg border border-light-outline-variant bg-white font-label text-label-sm cursor-pointer disabled:opacity-50"
+                              disabled={disableActions}
+                              aria-label={`Sửa khu vực ${area.name}`}
+                              onClick={() => openEditor({ type: 'area', area })}
+                            >
+                              Sửa
+                            </button>
+                            <button
+                              type="button"
+                              className="px-3 py-1 rounded-lg border border-light-error/50 text-light-error bg-white font-label text-label-sm cursor-pointer disabled:opacity-50"
+                              disabled={disableActions}
+                              aria-label={`Xóa khu vực ${area.name}`}
+                              onClick={() => {
+                                if (window.confirm(`Xóa khu vực “${area.name}”?`)) {
+                                  void mutate(
+                                    () => deleteArea(area.id),
+                                    () => updateAreas((current) => current.filter((item) => item.id !== area.id)),
+                                    'Đã xóa khu vực.',
+                                  )
+                                }
+                              }}
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
-            ) : <p>Chưa có khu vực.</p>}
-          </section>
-          <section className="account-card" aria-labelledby="admin-tables-title">
-            <header className="floor-section-heading">
-              <h2 id="admin-tables-title">Bàn</h2>
-              <button type="button" className="account-button account-button--primary" disabled={disableActions || !hasActiveArea}
-                onClick={() => openEditor({ type: 'table' })}>Thêm bàn</button>
-            </header>
-            {!hasActiveArea && <p>Thêm hoặc kích hoạt một khu vực để tạo bàn.</p>}
-            {editor?.type === 'table' && (
-              <TableForm table={editor.table} areas={areas} busy={busy} error={error} cancel={() => openEditor(null)}
-                save={(write) => void mutate(() => saveTable(write, editor.table?.id),
-                  (saved) => updateTables((current) => upsert(current, saved)), 'Đã lưu bàn.')} />
+            ) : (
+              <p className="p-4 text-body-sm text-light-on-surface-variant m-0">Chưa có khu vực.</p>
             )}
+          </section>
+
+          {/* Tables Section */}
+          <section
+            className="bg-white/95 border border-[#E2D6C3] rounded-2xl shadow-sm overflow-hidden"
+            aria-labelledby="admin-tables-title"
+          >
+            <header className="px-4 py-3 border-b border-light-outline-variant bg-light-surface-container-low flex flex-wrap items-center justify-between gap-2">
+              <h2 id="admin-tables-title" className="font-title text-title-md m-0 text-light-on-surface">
+                Danh sách bàn
+              </h2>
+              <button
+                type="button"
+                className="px-3.5 py-1.5 rounded-xl bg-light-primary text-light-on-primary font-label text-label-sm hover:opacity-95 shadow-sm cursor-pointer disabled:opacity-50"
+                disabled={disableActions || !hasActiveArea}
+                onClick={() => openEditor({ type: 'table' })}
+              >
+                + Thêm bàn
+              </button>
+            </header>
+
+            {!hasActiveArea && (
+              <p className="p-4 text-body-sm text-light-on-surface-variant m-0">
+                Thêm hoặc kích hoạt một khu vực để tạo bàn.
+              </p>
+            )}
+
+            {editor?.type === 'table' && (
+              <div className="p-gutter-md border-b border-light-outline-variant bg-light-surface-container-low/50">
+                <TableForm
+                  table={editor.table}
+                  areas={areas}
+                  busy={busy}
+                  error={error}
+                  cancel={() => openEditor(null)}
+                  save={(write) =>
+                    void mutate(
+                      () => saveTable(write, editor.table?.id),
+                      (saved) => updateTables((current) => upsert(current, saved)),
+                      'Đã lưu bàn.',
+                    )
+                  }
+                />
+              </div>
+            )}
+
             {tables.length ? (
-              <div className="account-table-wrap" tabIndex={0} role="region" aria-labelledby="admin-tables-title">
-                <table className="account-table" aria-labelledby="admin-tables-title">
-                  <thead><tr><th scope="col">Mã bàn</th><th scope="col">Khu vực</th><th scope="col">Sức chứa</th>
-                    <th scope="col">Vị trí</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
-                  <tbody>{tables.map((table) => (
-                    <tr key={table.id}>
-                      <th scope="row">{table.code}
-                        {table.note && <span className="account-table-email">{table.note}</span>}
-                      </th>
-                      <td>{areaNames.get(table.areaId) ?? '—'}</td>
-                      <td>{table.capacity} khách</td>
-                      <td>
-                        {table.positionX === null && table.positionY === null
-                          ? '—' : `X ${table.positionX ?? '—'}, Y ${table.positionY ?? '—'}`}
-                      </td>
-                      <td><span className="floor-status" data-active={table.status === 'ACTIVE'}>
-                        {table.status === 'ACTIVE' ? 'Đang sử dụng' : 'Ngừng sử dụng'}
-                      </span></td>
-                      <td><div className="account-actions">
-                        <button type="button" className="account-button" disabled={disableActions} aria-label={`Sửa bàn ${table.code}`}
-                          onClick={() => openEditor({ type: 'table', table })}>Sửa</button>
-                        <button type="button" className="account-button" disabled={disableActions}
-                          aria-label={table.status === 'ACTIVE' ? `Ngừng sử dụng bàn ${table.code}` : `Kích hoạt bàn ${table.code}`}
-                          onClick={(event) => toggle(table, event.currentTarget)}>
-                          {table.status === 'ACTIVE' ? 'Ngừng sử dụng' : 'Kích hoạt'}
-                        </button>
-                        <button type="button" className="account-button" disabled={disableActions} aria-label={`Xóa bàn ${table.code}`}
-                          onClick={() => {
-                            if (window.confirm(`Xóa bàn “${table.code}”?`)) {
-                              void mutate(() => deleteTable(table.id),
-                                () => updateTables((current) => current.filter((item) => item.id !== table.id)), 'Đã xóa bàn.')
-                            }
-                          }}>Xóa</button>
-                      </div></td>
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="admin-tables-title">
+                <table className="w-full text-left border-collapse" aria-labelledby="admin-tables-title">
+                  <thead className="bg-light-surface-container-low border-b border-light-outline-variant">
+                    <tr>
+                      <th scope="col" className="px-4 py-3 font-label text-label-md">Mã bàn</th>
+                      <th scope="col" className="px-4 py-3 font-label text-label-md">Khu vực</th>
+                      <th scope="col" className="px-4 py-3 font-label text-label-md">Sức chứa</th>
+                      <th scope="col" className="px-4 py-3 font-label text-label-md">Tọa độ</th>
+                      <th scope="col" className="px-4 py-3 font-label text-label-md">Trạng thái</th>
+                      <th scope="col" className="px-4 py-3 font-label text-label-md text-right">Thao tác</th>
                     </tr>
-                  ))}</tbody>
+                  </thead>
+                  <tbody className="divide-y divide-light-outline-variant">
+                    {tables.map((table) => (
+                      <tr key={table.id} className="hover:bg-light-surface-container-low transition-colors">
+                        <th scope="row" className="px-4 py-3 text-left font-mono text-mono-md text-light-primary">
+                          {table.code}
+                          {table.note && (
+                            <span className="font-body text-body-sm text-light-on-surface-variant block font-normal">
+                              {table.note}
+                            </span>
+                          )}
+                        </th>
+                        <td className="px-4 py-3 text-body-md">{areaNames.get(table.areaId) ?? '—'}</td>
+                        <td className="px-4 py-3 font-mono text-mono-sm">{table.capacity} khách</td>
+                        <td className="px-4 py-3 font-mono text-body-sm text-light-on-surface-variant">
+                          {table.positionX === null && table.positionY === null
+                            ? '—'
+                            : `X ${table.positionX ?? '—'}, Y ${table.positionY ?? '—'}`}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                              table.status === 'ACTIVE'
+                                ? 'bg-success-container text-on-success-container'
+                                : 'bg-light-surface-container-high text-light-on-surface-variant'
+                            }`}
+                            data-active={table.status === 'ACTIVE'}
+                          >
+                            {table.status === 'ACTIVE' ? 'Đang sử dụng' : 'Ngừng sử dụng'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <div className="inline-flex flex-wrap gap-1.5 justify-end">
+                            <button
+                              type="button"
+                              className="px-3 py-1 rounded-lg border border-light-outline-variant bg-white font-label text-label-sm cursor-pointer disabled:opacity-50"
+                              disabled={disableActions}
+                              aria-label={`Sửa bàn ${table.code}`}
+                              onClick={() => openEditor({ type: 'table', table })}
+                            >
+                              Sửa
+                            </button>
+                            <button
+                              type="button"
+                              className="px-3 py-1 rounded-lg border border-light-outline-variant bg-white font-label text-label-sm cursor-pointer disabled:opacity-50"
+                              disabled={disableActions}
+                              aria-label={table.status === 'ACTIVE' ? `Ngừng sử dụng bàn ${table.code}` : `Kích hoạt bàn ${table.code}`}
+                              onClick={(event) => toggle(table, event.currentTarget)}
+                            >
+                              {table.status === 'ACTIVE' ? 'Ngừng sử dụng' : 'Kích hoạt'}
+                            </button>
+                            <button
+                              type="button"
+                              className="px-3 py-1 rounded-lg border border-light-error/50 text-light-error bg-white font-label text-label-sm cursor-pointer disabled:opacity-50"
+                              disabled={disableActions}
+                              aria-label={`Xóa bàn ${table.code}`}
+                              onClick={() => {
+                                if (window.confirm(`Xóa bàn “${table.code}”?`)) {
+                                  void mutate(
+                                    () => deleteTable(table.id),
+                                    () => updateTables((current) => current.filter((item) => item.id !== table.id)),
+                                    'Đã xóa bàn.',
+                                  )
+                                }
+                              }}
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
-            ) : <p>Chưa có bàn.</p>}
+            ) : (
+              <p className="p-4 text-body-sm text-light-on-surface-variant m-0">Chưa có bàn.</p>
+            )}
           </section>
         </div>
       )}
-      {impact && <AffectedReservationsDialog code={impact.code} reservations={impact.reservations} dismiss={dismissImpact} />}
+
+      {impact && (
+        <AffectedReservationsDialog
+          code={impact.code}
+          reservations={impact.reservations}
+          dismiss={dismissImpact}
+        />
+      )}
     </section>
   )
 }

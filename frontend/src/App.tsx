@@ -47,6 +47,7 @@ function App() {
   const token = session?.token
   const [attempt, setAttempt] = useState(0)
   const [failedToken, setFailedToken] = useState<string>()
+  const [signedOutPath, setSignedOutPath] = useState<string | null>(null)
   const location = useLocation()
   const navigate = useNavigate()
   const main = useRef<HTMLElement>(null)
@@ -56,8 +57,12 @@ function App() {
     if (lastPath.current !== location.pathname) {
       const chatHeading = location.pathname === '/' && location.hash === '#chat-title'
         ? document.getElementById('chat-title') : null
-      if (chatHeading) chatHeading.focus()
-      else main.current?.focus()
+      if (chatHeading) {
+        chatHeading.focus()
+      } else {
+        main.current?.focus({ preventScroll: true })
+        window.scrollTo({ top: 0, behavior: 'auto' })
+      }
       lastPath.current = location.pathname
     }
   }, [location.hash, location.pathname])
@@ -84,9 +89,10 @@ function App() {
   }, [token, user, attempt])
 
   function signOut() {
+    setSignedOutPath(location.pathname)
     saveBookingCart([])
     endAuthSession()
-    void navigate('/login', { replace: true })
+    void navigate('/login', { replace: true, state: null })
   }
 
   function restoreNotice() {
@@ -117,7 +123,15 @@ function App() {
 
   function protectedPage(page: (account: NonNullable<typeof user>, accessToken: string) => React.ReactNode,
     allowed?: UserRole[]) {
-    if (!session) return <Navigate replace to="/login" state={{ from: location.pathname }} />
+    if (!session) {
+      return (
+        <Navigate
+          replace
+          to="/login"
+          state={signedOutPath === location.pathname ? null : { from: location.pathname }}
+        />
+      )
+    }
     if (!user) return restoreNotice()
     if (allowed && !allowed.includes(user.role)) {
       return (
@@ -130,12 +144,32 @@ function App() {
     return page(user, session.token)
   }
 
+  const path = location.pathname.toLowerCase()
+  const isHome = path === '/'
+  const inStaffOrAdmin = Boolean(
+    user && (
+      ((user.role === 'RECEPTIONIST' || user.role === 'ADMIN') && (path === '/staff' || path.startsWith('/staff/')))
+      || (user.role === 'ADMIN' && path.startsWith('/admin/'))
+    ),
+  )
+
   return (
-    <>
+    <div className={inStaffOrAdmin ? 'min-h-screen flex flex-col lg:flex-row' : 'min-h-screen flex flex-col'}>
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
       <SiteNavigation key={location.pathname} pathname={location.pathname}
         role={user?.role} hasSession={Boolean(session)} onSignOut={signOut} />
-      <main ref={main} className="site-main" id="main-content" tabIndex={-1}>
+      <main
+        ref={main}
+        className={
+          isHome
+            ? 'flex-1 flex flex-col focus:outline-none'
+            : inStaffOrAdmin
+              ? 'flex-1 p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md min-w-0 focus:outline-none'
+              : 'flex-1 max-w-7xl w-full mx-auto px-4 md:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md focus:outline-none'
+        }
+        id="main-content"
+        tabIndex={-1}
+      >
         <RouteErrorBoundary key={location.pathname}>
           <Suspense fallback={<p className="account-feedback" role="status">Đang tải trang…</p>}>
             <Routes>
@@ -177,7 +211,7 @@ function App() {
           </Suspense>
         </RouteErrorBoundary>
       </main>
-    </>
+    </div>
   )
 }
 

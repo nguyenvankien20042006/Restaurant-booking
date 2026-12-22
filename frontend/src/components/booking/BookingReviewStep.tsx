@@ -1,16 +1,21 @@
-import { useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { createReservation } from '../../api/bookingApi'
-import type { Reservation, ReservationWrite } from '../../api/bookingApi'
+import { createReservation, type Reservation, type ReservationWrite } from '../../api/bookingApi'
 import { ApiRequestError } from '../../api/httpClient'
 import type { User } from '../../types/auth'
 import { validateContact } from '../../utils/accountForms'
-import { bookingAuthentication, bookingDateTime, bookingError, bookingTotal, reservationItemsWrite, reservationWrite } from '../../utils/booking'
-import type { BookingDraft, BookingItem } from '../../utils/booking'
+import {
+  bookingAuthentication,
+  bookingDateTime,
+  bookingError,
+  bookingTotal,
+  reservationItemsWrite,
+  reservationWrite,
+  type BookingDraft,
+  type BookingItem,
+} from '../../utils/booking'
 import { bookingAttempt, clearBookingAttempt } from '../../utils/bookingAttempt'
-import { bookingPriceReview } from '../../utils/bookingCart'
-import type { BookingPriceReview } from '../../utils/bookingCart'
+import { bookingPriceReview, type BookingPriceReview } from '../../utils/bookingCart'
 import { formatVnd } from '../../utils/format'
 import { AccountFeedback, AccountField } from '../account/AccountFields'
 import { BookingPriceDialog } from './BookingPriceDialog'
@@ -90,64 +95,155 @@ export function BookingReviewStep({ draft, user, sessionNotice, changeItems, bac
 
   const authentication = bookingAuthentication(draft)
   return (
-    <div className="booking-stack">
-      <dl className="booking-facts">
-        <div><dt>Giờ đến</dt><dd>{bookingDateTime(choice.startTime)}</dd></div>
-        <div><dt>Khu vực và bàn</dt><dd>{choice.table.areaName} · {choice.table.code}</dd></div>
-        <div><dt>Số khách</dt><dd>{search.partySize}</dd></div>
-        <div><dt>Tạm tính món</dt><dd>{formatVnd(bookingTotal(items))}</dd></div>
-      </dl>
-      {items.length > 0 ? (
-        <ul className="booking-review-items" aria-label="Món đặt trước">
-          {items.map((item) => (
-            <li key={item.menuItemId}>
-              {item.name} · {item.quantity} phần · {formatVnd(item.expectedUnitPrice)} / phần
-              {item.note && <small className="booking-item-note">{item.note}</small>}
-            </li>
-          ))}
-        </ul>
-      ) : <p className="booking-muted">Không có món đặt trước.</p>}
+    <div className="flex flex-col gap-gutter-lg">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+        <div className="bg-light-surface-container-low border border-[#E2D6C3] rounded-xl p-gutter-md flex flex-col gap-2">
+          <h3 className="font-title text-title-md text-light-on-surface m-0">Thông tin đặt bàn</h3>
+          <p className="text-body-md m-0">
+            Giờ đến: <strong className="font-mono">{bookingDateTime(choice.startTime)}</strong> · <strong>{search.partySize} khách</strong>
+          </p>
+          <p className="text-body-md m-0">
+            Khu vực &amp; Bàn: <strong>{choice.table.areaName} · Bàn {choice.table.code}</strong>
+          </p>
+        </div>
+
+        <div className="bg-light-surface-container-low border border-[#E2D6C3] rounded-xl p-gutter-md flex flex-col justify-between gap-2">
+          <div>
+            <h3 className="font-title text-title-md text-light-on-surface m-0 mb-1.5">Món đặt trước</h3>
+            {items.length > 0 ? (
+              <ul className="flex flex-col gap-1 text-body-sm list-none pl-0 m-0" aria-label="Món đặt trước">
+                {items.map((item) => (
+                  <li key={item.menuItemId}>
+                    <div className="flex justify-between gap-2">
+                      <span>{item.name} × {item.quantity}</span>
+                      <span className="font-mono tabular-nums">{formatVnd(item.expectedUnitPrice)}</span>
+                    </div>
+                    {item.note && <small className="text-light-on-surface-variant block">Ghi chú: {item.note}</small>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-body-sm text-light-on-surface-variant m-0">Không có món đặt trước.</p>
+            )}
+          </div>
+          <div className="border-t border-light-outline-variant pt-2 flex justify-between items-baseline">
+            <span className="font-title text-title-md">Tạm tính</span>
+            <span className="font-mono text-title-lg text-light-primary tabular-nums">
+              {formatVnd(bookingTotal(items))}
+            </span>
+          </div>
+        </div>
+      </div>
+
       {sessionNotice ?? (user?.role === 'CUSTOMER' ? (
-        <form className="account-form" aria-label="Xác nhận đặt bàn" key={user.id} ref={formRef} onSubmit={submit}>
-          <div className="booking-contact">
-            <AccountField label="Tên liên hệ" name="contactName" required maxLength={100} autoComplete="name"
-              defaultValue={user.fullName} disabled={busy} />
-            <AccountField label="Số điện thoại" name="contactPhone" type="tel" required maxLength={32} autoComplete="tel"
-              defaultValue={user.phone} disabled={busy} />
-            <label className="account-field booking-wide">
-              <span>Ghi chú</span>
-              <textarea name="note" rows={2} maxLength={500} disabled={busy} />
+        <form className="flex flex-col gap-gutter-md" aria-label="Xác nhận đặt bàn" key={user.id} ref={formRef} onSubmit={submit}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <AccountField
+              label="Tên liên hệ"
+              name="contactName"
+              required
+              maxLength={100}
+              autoComplete="name"
+              defaultValue={user.fullName}
+              disabled={busy}
+            />
+            <AccountField
+              label="Số điện thoại"
+              name="contactPhone"
+              type="tel"
+              required
+              maxLength={32}
+              autoComplete="tel"
+              defaultValue={user.phone}
+              disabled={busy}
+            />
+            <label className="sm:col-span-2 flex flex-col gap-1.5">
+              <span className="font-label text-label-md text-light-on-surface">Ghi chú đơn (tối đa 500 ký tự)</span>
+              <textarea
+                name="note"
+                rows={2}
+                maxLength={500}
+                disabled={busy}
+                placeholder="Ví dụ: Có trẻ nhỏ, cần ghế em bé"
+                className="w-full rounded-xl border border-light-outline-variant bg-white px-3 py-2 text-body-sm text-light-on-surface"
+              />
             </label>
           </div>
           <AccountFeedback error={error} />
-          <div className="account-actions">
-            <button className="account-button" type="button" onClick={back} disabled={busy}>Quay lại</button>
-            {shouldFindTable && <button className="account-button" type="button" onClick={searchAgain}>Tìm bàn khác</button>}
-            <button className="account-button account-button--primary" type="submit" disabled={busy}>
-              {busy ? 'Đang gửi đơn…' : 'Gửi yêu cầu đặt bàn'}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-gutter-sm border-t border-light-outline-variant">
+            <button
+              className="min-h-[44px] px-gutter-md py-2 rounded-xl border border-light-outline-variant bg-white font-label text-label-lg cursor-pointer"
+              type="button"
+              onClick={back}
+              disabled={busy}
+            >
+              ← Quay lại
             </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {shouldFindTable && (
+                <button
+                  className="min-h-[44px] px-gutter-md py-2 rounded-xl border border-light-secondary text-light-secondary font-label text-label-md cursor-pointer"
+                  type="button"
+                  onClick={searchAgain}
+                >
+                  Tìm bàn khác
+                </button>
+              )}
+              <button
+                className="min-h-[44px] px-gutter-lg py-2.5 rounded-xl bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-95 cursor-pointer disabled:opacity-60"
+                type="submit"
+                disabled={busy}
+              >
+                {busy ? 'Đang gửi đơn…' : 'Gửi yêu cầu đặt bàn'}
+              </button>
+            </div>
           </div>
         </form>
       ) : (
-        <div className="booking-stack">
-          <p>{user ? 'Hãy dùng tài khoản khách hàng để gửi đơn đặt bàn.' : 'Đăng nhập để gửi yêu cầu đặt bàn.'}</p>
-          <div className="account-actions">
-            <button className="account-button" type="button" onClick={back}>Quay lại</button>
+        <div className="flex flex-col gap-3 rounded-xl bg-info-container/40 border border-info p-gutter-md">
+          <p className="text-body-md text-light-on-surface m-0">
+            {user ? 'Hãy dùng tài khoản khách hàng để gửi đơn đặt bàn.' : 'Đăng nhập để gửi yêu cầu đặt bàn.'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              className="min-h-[44px] px-gutter-md py-2 rounded-xl border border-light-outline-variant bg-white font-label text-label-md cursor-pointer"
+              type="button"
+              onClick={back}
+            >
+              ← Quay lại
+            </button>
             {!user && (
               <>
-                <Link className="account-button account-button--primary" to="/login" state={authentication}>Đăng nhập</Link>
-                <Link className="account-button" to="/register" state={authentication}>Đăng ký</Link>
+                <Link
+                  className="min-h-[44px] inline-flex items-center px-gutter-lg py-2 rounded-xl bg-light-primary text-light-on-primary font-label text-label-md no-underline"
+                  to="/login"
+                  state={authentication}
+                >
+                  Đăng nhập
+                </Link>
+                <Link
+                  className="min-h-[44px] inline-flex items-center px-gutter-md py-2 rounded-xl border border-light-outline-variant bg-white font-label text-label-md text-light-on-surface no-underline"
+                  to="/register"
+                  state={authentication}
+                >
+                  Đăng ký
+                </Link>
               </>
             )}
           </div>
         </div>
       ))}
+
       {priceReview && user?.role === 'CUSTOMER' && !sessionNotice && (
-        <BookingPriceDialog review={priceReview.quote} dismiss={() => setPriceReview(null)} confirm={() => {
-          const updated = priceReview.quote.items
-          changeItems(updated)
-          void send({ ...priceReview.data, ...reservationItemsWrite(updated) }, updated)
-        }} />
+        <BookingPriceDialog
+          review={priceReview.quote}
+          dismiss={() => setPriceReview(null)}
+          confirm={() => {
+            const updated = priceReview.quote.items
+            changeItems(updated)
+            void send({ ...priceReview.data, ...reservationItemsWrite(updated) }, updated)
+          }}
+        />
       )}
     </div>
   )

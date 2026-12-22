@@ -1,3 +1,4 @@
+﻿@layer components {
 .booking-page {
   max-inline-size: var(--reading-width);
   margin-inline: auto;
@@ -607,3 +608,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+}
+

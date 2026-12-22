@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { MenuItem } from '../../types/api'
+import { resolveDishImageUrl } from '../../utils/dishImages'
 import { formatVnd } from '../../utils/format'
 import {
   availabilityLabels,
@@ -20,63 +21,76 @@ export function MenuDishCard({ item, categoryName, selected, onToggleSelect }: M
   const selectable = canSelectMenuItem(item)
   const subtitle = describeMenuDish(item)
   const allergenNote = describeAllergens(item)
+  const resolvedImage = resolveDishImageUrl(item.nameVi, item.imageUrl)
 
   return (
-    <article className={`account-card menu-dish${selectable ? '' : ' menu-dish--unavailable'}`}>
-      <div className={`menu-dish-media${item.imageUrl ? '' : ' menu-dish-media--compact'}`}>
-        {item.imageUrl && !imageFailed ? (
-          <img
-            src={item.imageUrl}
-            alt={item.nameVi}
-            loading="lazy"
-            decoding="async"
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <div className="menu-dish-placeholder" aria-hidden="true">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 17h18" />
-              <path d="M5 17a7 7 0 0 1 14 0" />
-              <path d="M12 7V5" />
-              <path d="M10 5h4" />
-            </svg>
-          </div>
-        )}
+    <article className="bg-light-surface-container-lowest border border-[#E2D6C3] rounded-2xl overflow-hidden flex flex-col justify-between h-full shadow-sm hover:shadow-md transition-shadow">
+      <div>
+        <div className="relative aspect-[4/3] overflow-hidden bg-light-surface-container-low">
+          {resolvedImage && !imageFailed ? (
+            <img
+              src={resolvedImage}
+              alt={item.nameVi}
+              loading="lazy"
+              decoding="async"
+              onError={() => setImageFailed(true)}
+              className={`w-full h-full object-cover ${selectable ? '' : 'opacity-60'}`}
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-light-on-surface-variant" aria-hidden="true">
+              <span className="material-symbols-outlined text-display-lg">restaurant</span>
+            </div>
+          )}
 
-        {item.vegetarian && (
-          <span className="menu-pill menu-pill--veg">Món chay</span>
-        )}
-        {!selectable && (
-          <span className="menu-pill menu-pill--soldout">
-            {item.availability === 'SOLD_OUT' ? availabilityLabels.SOLD_OUT : 'Tạm ngưng'}
-          </span>
-        )}
-      </div>
-
-      <div className="menu-dish-body">
-        <div className="menu-dish-head">
-          <h3>{item.nameVi}</h3>
-          <strong className="menu-dish-price">{formatVnd(item.priceExact ?? item.price)}</strong>
+          {item.vegetarian && (
+            <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md shadow-sm">
+              Món chay
+            </span>
+          )}
+          {!selectable && (
+            <span className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-light-error text-light-on-error font-label text-label-md shadow-sm">
+              {item.availability === 'SOLD_OUT' ? availabilityLabels.SOLD_OUT : 'Tạm ngưng'}
+            </span>
+          )}
         </div>
 
-        {subtitle && <p className="menu-dish-desc">{subtitle}</p>}
-        {allergenNote && <p className="menu-dish-allergen">{allergenNote}</p>}
+        <div className="p-gutter-md flex flex-col gap-1.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="font-title text-title-md text-light-on-surface m-0">{item.nameVi}</h3>
+            <strong className="font-mono text-mono-md text-light-primary tabular-nums whitespace-nowrap">
+              {formatVnd(item.priceExact ?? item.price)}
+            </strong>
+          </div>
+
+          {subtitle && (
+            <p className="font-body text-body-sm text-light-on-surface-variant m-0">{subtitle}</p>
+          )}
+          {allergenNote && (
+            <span className="font-label text-label-sm text-light-secondary">{allergenNote}</span>
+          )}
+        </div>
       </div>
 
-      <div className="menu-dish-footer">
-        <span className="menu-dish-category">{categoryName ?? 'Món ăn'}</span>
+      <footer className="p-gutter-md pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between gap-2">
+        <span className="font-label text-label-sm text-light-on-surface-variant">
+          {categoryName ?? 'Món ăn'}
+        </span>
         {selectable ? (
           <button
             type="button"
-            className={`menu-add-btn${selected ? ' menu-add-btn--selected' : ''}`}
+            className={`px-3 py-1.5 rounded-lg font-label text-label-md transition cursor-pointer inline-flex items-center gap-1 ${
+              selected
+                ? 'bg-success-container text-on-success-container border border-success'
+                : 'bg-light-primary text-light-on-primary hover:opacity-95'
+            }`}
             aria-pressed={selected}
             onClick={() => onToggleSelect(item)}
           >
             {selected ? (
               <>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M20 6 9 17l-5-5" />
-                </svg>
+                <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                  check
+                </span>
                 <span>Đã chọn</span>
               </>
             ) : (
@@ -84,11 +98,15 @@ export function MenuDishCard({ item, categoryName, selected, onToggleSelect }: M
             )}
           </button>
         ) : (
-          <button type="button" className="menu-add-btn menu-add-btn--disabled" disabled>
+          <button
+            type="button"
+            className="px-3 py-1.5 rounded-lg bg-light-surface-container-high text-light-on-surface-variant font-label text-label-md opacity-60 cursor-not-allowed"
+            disabled
+          >
             {item.availability === 'SOLD_OUT' ? availabilityLabels.SOLD_OUT : 'Không khả dụng'}
           </button>
         )}
-      </div>
+      </footer>
     </article>
   )
 }

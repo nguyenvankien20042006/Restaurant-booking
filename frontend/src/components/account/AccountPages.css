@@ -1,3 +1,4 @@
+﻿@layer components {
 :root {
   --account-ink: var(--color-ink);
   --account-muted: var(--color-muted);
@@ -6,11 +7,7 @@
   --account-line: var(--color-border);
 }
 
-.site-main {
-  max-inline-size: var(--shell-width);
-  margin-inline: auto;
-  padding: clamp(1.5rem, 4vw, 3rem) var(--page-gutter);
-}
+
 
 .site-main:focus {
   outline: none;
@@ -399,3 +396,6 @@
     transition: none;
   }
 }
+
+}
+

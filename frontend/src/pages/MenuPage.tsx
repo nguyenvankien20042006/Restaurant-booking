@@ -105,7 +105,7 @@ export default function MenuPage() {
   const cartCount = countCartDishes(cart)
 
   return (
-    <section className="menu-page" aria-labelledby="menu-title">
+    <section className="flex flex-col gap-gutter-lg" aria-labelledby="menu-title">
       <MenuHero cartCount={cartCount} />
 
       <MenuFilterBar
@@ -130,16 +130,22 @@ export default function MenuPage() {
       )}
 
       {result && !result.error && result.items.length === 0 && (
-        <div className="account-card menu-empty">
-          <p>Không có món phù hợp bộ lọc hiện tại.</p>
-          <button type="button" className="account-button" onClick={resetAllFilters}>
+        <div className="bg-light-surface-container-low border border-[#E2D6C3] rounded-2xl p-gutter-xl text-center flex flex-col items-center gap-3">
+          <p className="font-title text-title-md text-light-on-surface m-0">
+            Không tìm thấy món phù hợp với bộ lọc hiện tại
+          </p>
+          <button
+            type="button"
+            className="px-4 py-2 rounded-xl bg-light-primary text-light-on-primary font-label text-label-md cursor-pointer"
+            onClick={resetAllFilters}
+          >
             Xem tất cả món
           </button>
         </div>
       )}
 
       {result && result.items.length > 0 && (
-        <div className="menu-grid">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
           {result.items.map((item) => (
             <MenuDishCard
               key={item.id}

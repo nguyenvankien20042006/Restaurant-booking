@@ -1,17 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import type { Availability, BookingSearch, Reservation } from '../api/bookingApi'
 import { BookingMenuStep } from '../components/booking/BookingMenuStep'
 import { BookingReviewStep } from '../components/booking/BookingReviewStep'
 import { BookingSearchStep } from '../components/booking/BookingSearchStep'
 import { BookingTablesStep } from '../components/booking/BookingTablesStep'
+import { ReservationStatusBadge } from '../components/booking/ReservationStatusBadge'
 import type { User } from '../types/auth'
-import { bookingDateTime, reservationStatuses } from '../utils/booking'
-import type { BookingChoice, BookingDraft, BookingItem } from '../utils/booking'
+import {
+  bookingDateTime,
+  bookingTotal,
+  type BookingChoice,
+  type BookingDraft,
+  type BookingItem,
+} from '../utils/booking'
 import { readBookingCart, saveBookingCart } from '../utils/bookingCart'
+import { formatVnd } from '../utils/format'
 
-const steps = ['Thông tin đến', 'Chọn bàn', 'Chọn món', 'Xác nhận']
+const steps = ['Giờ hẹn & khách', 'Chọn bàn', 'Đặt trước món', 'Xác nhận']
 type Step = 0 | 1 | 2 | 3
 
 export default function BookingPage({ user, sessionNotice }: { user: User | null; sessionNotice?: ReactNode }) {
@@ -45,68 +51,255 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
     }
   }, [initial, navigate])
 
+  const subtotal = bookingTotal(items)
+
   if (confirmed) {
     return (
-      <section className="account-card booking-page booking-confirmed" aria-labelledby="booking-success">
-        <h1 ref={heading} id="booking-success" tabIndex={-1}>Đã gửi yêu cầu đặt bàn</h1>
-        <dl className="booking-facts">
-          <div><dt>Mã đơn</dt><dd className="booking-code">{confirmed.code}</dd></div>
-          <div><dt>Trạng thái</dt><dd>{reservationStatuses[confirmed.status]}</dd></div>
-          <div><dt>Giờ đến</dt><dd>{bookingDateTime(confirmed.startTime)}</dd></div>
-          <div><dt>Bàn</dt><dd>{confirmed.areaName} · {confirmed.tableCode}</dd></div>
-        </dl>
-        <div className="account-actions">
-          <Link className="account-button account-button--primary" to={`/reservations/${confirmed.code}`}>
-            Xem chi tiết đơn
+      <section
+        className="bg-white/95 border border-[#E2D6C3] rounded-2xl shadow-sm p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg max-w-3xl mx-auto w-full"
+        aria-labelledby="booking-success"
+      >
+        <div className="bg-success-container/60 border-2 border-success rounded-2xl p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+          <div>
+            <div className="flex flex-wrap items-center gap-gutter-sm">
+              <h1 ref={heading} id="booking-success" tabIndex={-1} className="font-mono text-headline-md text-light-primary font-bold m-0">
+                Mã đơn: {confirmed.code}
+              </h1>
+              <ReservationStatusBadge status={confirmed.status} />
+            </div>
+            <p className="text-body-md text-light-on-surface mt-1.5 m-0">
+              Yêu cầu đặt bàn lúc <strong className="font-mono">{bookingDateTime(confirmed.startTime)}</strong> tại{' '}
+              <strong>{confirmed.areaName} · {confirmed.tableCode}</strong> đã được ghi nhận.
+            </p>
+          </div>
+          <div className="font-mono text-title-lg text-light-primary tabular-nums font-semibold">
+            {formatVnd(confirmed.estimatedTotalExact ?? confirmed.estimatedTotal)}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <Link
+            className="min-h-[44px] inline-flex items-center px-gutter-lg py-2.5 rounded-xl bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-95 no-underline"
+            to={`/reservations/${confirmed.code}`}
+          >
+            Xem chi tiết đơn →
           </Link>
-          <Link className="account-button" to="/reservations">Đơn của tôi</Link>
-          <button className="account-button" type="button" onClick={() => {
-            setConfirmed(null)
-            setSearch(null)
-            setResult(null)
-            setChoice(null)
-            changeItems([])
-            setStep(0)
-            if (bookingPrefill) void navigate('/booking', { replace: true, state: null })
-          }}>Đặt bàn mới</button>
+          <Link
+            className="min-h-[44px] inline-flex items-center px-gutter-md py-2.5 rounded-xl border border-light-outline-variant bg-white text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low no-underline"
+            to="/reservations"
+          >
+            Đơn của tôi
+          </Link>
+          <button
+            className="min-h-[44px] px-gutter-md py-2.5 rounded-xl border border-light-outline-variant bg-light-surface-container-low text-light-on-surface font-label text-label-md cursor-pointer"
+            type="button"
+            onClick={() => {
+              setConfirmed(null)
+              setSearch(null)
+              setResult(null)
+              setChoice(null)
+              changeItems([])
+              setStep(0)
+              if (bookingPrefill) void navigate('/booking', { replace: true, state: null })
+            }}
+          >
+            Đặt bàn mới
+          </button>
         </div>
       </section>
     )
   }
 
   return (
-    <section className="booking-page" aria-labelledby="booking-title">
-      <h1 id="booking-title">Đặt bàn</h1>
-      <ol className="booking-progress" aria-label="Tiến trình đặt bàn">
-        {steps.map((name, index) => (
-          <li key={name} aria-current={index === step ? 'step' : undefined} data-done={index < step}>
-            <span className="booking-step-number">{index + 1}</span><span>{name}</span>
-          </li>
-        ))}
+    <section className="flex flex-col gap-gutter-md" aria-labelledby="booking-title">
+      {/* Atmospheric Sub-hero Banner */}
+      <div className="relative rounded-2xl overflow-hidden shadow-md border border-white/20 bg-[#1B2E22]">
+        <img
+          src="/images/hero_nha_hang_moc.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-40"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#13261B]/90 via-[#1D2D21]/85 to-[#2F4F3B]/80" />
+        <div className="relative z-10 p-5 md:p-6 flex flex-wrap items-center justify-between gap-gutter-md text-white">
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-200 font-label text-label-sm mb-2">
+              <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+                table_restaurant
+              </span>
+              Đặt chỗ &amp; Chọn món trước
+            </span>
+            <h1 id="booking-title" className="font-headline text-headline-lg-mobile md:text-headline-lg text-white m-0">
+              Đặt bàn &amp; Đặt trước món
+            </h1>
+            <p className="font-body text-body-md text-emerald-100/90 m-0 mt-1">
+              Giờ mở cửa 10:00–22:00, mỗi lượt 120 phút.
+            </p>
+          </div>
+          <Link
+            to="/menu"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-white/25 bg-white/15 backdrop-blur-md text-white font-label text-label-md hover:bg-white/25 transition-colors no-underline"
+          >
+            <span className="material-symbols-outlined text-title-md text-amber-300" aria-hidden="true">
+              restaurant_menu
+            </span>
+            <span>Xem thêm thực đơn</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Stitch Stepper Pills */}
+      <ol
+        className="flex flex-wrap items-center gap-gutter-xs bg-white/90 backdrop-blur-sm border border-[#E2D6C3] rounded-2xl p-1.5 shadow-sm self-start list-none m-0"
+        aria-label="Tiến trình đặt bàn"
+      >
+        {steps.map((name, index) => {
+          const active = index === step
+          const done = index < step
+          return (
+            <li
+              key={name}
+              aria-current={active ? 'step' : undefined}
+              className={`px-3.5 py-2 rounded-xl font-label text-label-md transition-colors ${
+                active
+                  ? 'bg-light-primary text-light-on-primary shadow-sm'
+                  : done
+                    ? 'bg-light-primary-container/60 text-light-on-primary-container'
+                    : 'text-light-on-surface-variant'
+              }`}
+            >
+              {index + 1}. {name}
+            </li>
+          )
+        })}
       </ol>
-      <section className="account-card" aria-labelledby="booking-step">
-        <h2 ref={heading} tabIndex={-1} id="booking-step">{steps[step]}</h2>
-        {step === 0 && <BookingSearchStep previous={search ?? bookingPrefill} found={(query, response) => {
-          setSearch(query)
-          setResult(response)
-          setChoice(null)
-          setStep(1)
-        }} />}
-        {step === 1 && result && <BookingTablesStep result={result} back={() => setStep(0)} choose={(next) => {
-          setChoice(next)
-          setStep(2)
-        }} />}
-        {step === 2 && <BookingMenuStep items={items} onChange={changeItems}
-          back={() => setStep(result ? 1 : 0)} next={() => setStep(3)} />}
-        {step === 3 && search && choice && (
-          <BookingReviewStep draft={{ search, choice, items }} user={user} sessionNotice={sessionNotice}
-            changeItems={changeItems}
-            back={() => setStep(2)} searchAgain={() => setStep(0)} complete={(order) => {
-              changeItems([])
-              setConfirmed(order)
-            }} />
-        )}
-      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        <div className="lg:col-span-8 flex flex-col gap-gutter-lg">
+          <section
+            className="bg-white/95 border border-[#E2D6C3] rounded-2xl shadow-sm p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg"
+            aria-labelledby="booking-step"
+          >
+            <h2 ref={heading} tabIndex={-1} id="booking-step" className="font-title text-title-lg text-light-on-surface m-0">
+              Bước {step + 1}: {steps[step]}
+            </h2>
+
+            {step === 0 && (
+              <BookingSearchStep
+                previous={search ?? bookingPrefill}
+                found={(query, response) => {
+                  setSearch(query)
+                  setResult(response)
+                  setChoice(null)
+                  setStep(1)
+                }}
+              />
+            )}
+
+            {step === 1 && result && (
+              <BookingTablesStep
+                result={result}
+                back={() => setStep(0)}
+                choose={(next) => {
+                  setChoice(next)
+                  setStep(2)
+                }}
+              />
+            )}
+
+            {step === 2 && (
+              <BookingMenuStep
+                items={items}
+                onChange={changeItems}
+                back={() => setStep(result ? 1 : 0)}
+                next={() => setStep(3)}
+              />
+            )}
+
+            {step === 3 && search && choice && (
+              <BookingReviewStep
+                draft={{ search, choice, items }}
+                user={user}
+                sessionNotice={sessionNotice}
+                changeItems={changeItems}
+                back={() => setStep(2)}
+                searchAgain={() => setStep(0)}
+                complete={(order) => {
+                  changeItems([])
+                  setConfirmed(order)
+                }}
+              />
+            )}
+          </section>
+        </div>
+
+        {/* Right Sidebar: Live Booking Summary */}
+        <aside className="lg:col-span-4 lg:sticky lg:top-24 bg-light-surface-container-lowest border border-[#E2D6C3] rounded-2xl shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between border-b border-light-outline-variant pb-3">
+            <h2 className="font-title text-title-lg text-light-on-surface m-0">Tóm tắt đặt bàn</h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm">
+              Bước {step + 1}/4
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-2.5 text-body-md">
+            <div className="flex justify-between gap-2">
+              <span className="text-light-on-surface-variant">Ngày &amp; giờ</span>
+              <span className="font-mono text-mono-md text-light-on-surface tabular-nums">
+                {choice
+                  ? bookingDateTime(choice.startTime)
+                  : search
+                    ? `${search.date} · ${search.time}`
+                    : 'Chưa chọn'}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-light-on-surface-variant">Số khách</span>
+              <span className="font-mono text-mono-md text-light-on-surface tabular-nums">
+                {search?.partySize ? `${search.partySize} khách` : '—'}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-light-on-surface-variant">Bàn đã chọn</span>
+              <span className="font-label text-label-md text-light-on-surface text-right">
+                {choice ? `${choice.table.areaName} · ${choice.table.code}` : 'Chưa chọn bàn'}
+              </span>
+            </div>
+          </div>
+
+          <div className="border-t border-light-outline-variant pt-3 flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="font-label text-label-md text-light-on-surface-variant">Món đặt trước</span>
+              <span className="font-mono text-mono-sm text-light-on-surface">
+                {items.reduce((sum, item) => sum + item.quantity, 0)} phần
+              </span>
+            </div>
+            {items.length > 0 ? (
+              <ul className="flex flex-col gap-1 text-body-sm text-light-on-surface-variant list-none pl-0 m-0">
+                {items.map((item) => (
+                  <li key={item.menuItemId} className="flex justify-between gap-2">
+                    <span className="truncate">
+                      {item.quantity} × {item.name}
+                    </span>
+                    <span className="font-mono tabular-nums shrink-0">
+                      {formatVnd(bookingTotal([item]))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-body-sm text-light-on-surface-variant m-0">Chưa chọn món đặt trước.</p>
+            )}
+          </div>
+
+          <div className="border-t border-light-outline-variant pt-3 flex items-baseline justify-between">
+            <span className="font-title text-title-md text-light-on-surface">Tạm tính món</span>
+            <span className="font-mono text-title-lg text-light-primary tabular-nums font-semibold">
+              {formatVnd(subtotal)}
+            </span>
+          </div>
+        </aside>
+      </div>
     </section>
   )
 }
