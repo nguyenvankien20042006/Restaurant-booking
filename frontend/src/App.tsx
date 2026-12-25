@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-r
 import { getCurrentUser } from './api/authApi'
 import RouteErrorBoundary from './components/navigation/RouteErrorBoundary'
 import SiteNavigation from './components/navigation/SiteNavigation'
+import ChatPanel from './components/chat/ChatPanel'
 import BookingPage from './pages/BookingPage'
 import FloorPage from './pages/FloorPage'
 import HomePage from './pages/HomePage'
@@ -33,7 +34,7 @@ const StaffReservationsPage = lazy(() => import('./pages/StaffReservationsPage')
 
 function destination(role: UserRole, from: unknown) {
   if (role === 'CUSTOMER' && typeof from === 'string'
-    && (from === '/booking' || from === '/reservations' || /^\/reservations\/[A-Za-z0-9-]+$/.test(from))) return from
+    && (from === '/chat' || from === '/booking' || from === '/reservations' || /^\/reservations\/[A-Za-z0-9-]+$/.test(from))) return from
   if (from === '/profile' || ((from === '/admin/users' || from === '/admin/menu' || from === '/admin/floor') && role === 'ADMIN')
     || ((from === '/staff' || from === '/staff/menu' || from === '/staff/check-in' || from === '/staff/floor-map'
       || (typeof from === 'string' && /^\/staff\/reservations\/[0-9]+$/.test(from))) && role !== 'CUSTOMER')) return from
@@ -115,7 +116,8 @@ function App() {
   function guestPage(page: React.ReactNode) {
     if (user) {
       const target = destination(user.role, location.state?.from)
-      const state = target === '/booking' ? { bookingDraft: location.state?.bookingDraft } : undefined
+      const state = target === '/booking' ? { bookingDraft: location.state?.bookingDraft }
+        : target === '/chat' ? { resume: location.state?.resume } : undefined
       return <Navigate replace to={target} state={state} />
     }
     return session ? restoreNotice() : page
@@ -174,6 +176,7 @@ function App() {
           <Suspense fallback={<p className="account-feedback" role="status">Đang tải trang…</p>}>
             <Routes>
               <Route path="/" element={<HomePage />} />
+              <Route path="/chat" element={session && !user ? restoreNotice() : <ChatPanel key={user?.id ?? 'guest'} />} />
               <Route path="/menu" element={<MenuPage />} />
               <Route path="/tables" element={<FloorPage />} />
               <Route path="/booking" element={<BookingPage user={user} sessionNotice={session && !user ? restoreNotice() : null} />} />

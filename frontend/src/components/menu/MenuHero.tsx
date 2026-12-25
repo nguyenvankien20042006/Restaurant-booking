@@ -29,7 +29,7 @@ export function MenuHero({ cartCount }: MenuHeroProps) {
 
         <div className="flex flex-wrap items-center gap-gutter-sm">
           <Link
-            to="/#chat-title"
+            to="/chat"
             className="inline-flex items-center gap-gutter-xs px-gutter-md py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white font-label text-label-lg transition"
           >
             <span className="material-symbols-outlined text-title-md text-amber-300" aria-hidden="true">

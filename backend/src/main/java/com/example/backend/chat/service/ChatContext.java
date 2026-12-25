@@ -1,5 +1,6 @@
 package com.example.backend.chat.service;
 
+import com.example.backend.chat.dto.ChatMessageResponse.Intent;
 import com.example.backend.menu.entity.MenuAllergen;
 
 import java.math.BigDecimal;
@@ -9,11 +10,10 @@ import java.util.Set;
 
 record ChatContext(boolean english, Intent intent, BigDecimal budget, Boolean vegetarian,
                    Spice spice, Set<MenuAllergen> excluded, boolean unknownExclusion,
-                   Integer partySize, LocalDate date, LocalTime time) {
-    enum Intent { MENU, BOOKING, LOOKUP, HELP }
+                   Integer partySize, LocalDate date, LocalTime time, Boolean evening) {
     enum Spice { ANY, NONE, MILD, SPICY }
 
     static ChatContext empty() {
-        return new ChatContext(false, Intent.HELP, null, null, Spice.ANY, Set.of(), false, null, null, null);
+        return new ChatContext(false, Intent.HELP, null, null, Spice.ANY, Set.of(), false, null, null, null, false);
     }
 }

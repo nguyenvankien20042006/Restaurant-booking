@@ -17,6 +17,8 @@ public class BookingTimePolicy {
 
     static final ZoneId RESTAURANT_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
+    public static final int CUSTOMER_CHANGE_MINUTES = 120;
+
     private final BookingProperties properties;
     private final Clock clock;
 
@@ -55,7 +57,7 @@ public class BookingTimePolicy {
     }
 
     public LocalDateTime customerChangeDeadline(LocalDateTime start) {
-        return start.minusMinutes(120);
+        return start.minusMinutes(CUSTOMER_CHANGE_MINUTES);
     }
 
     public void requireAllowed(LocalDateTime start, LocalDateTime now) {

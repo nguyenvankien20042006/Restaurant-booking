@@ -1,5 +1,8 @@
 package com.example.backend.chat.service;
 
+import com.example.backend.chat.dto.ChatMessageRequest;
+import com.example.backend.chat.dto.ChatMessageRequest.Selection;
+import com.example.backend.chat.dto.ChatMessageResponse;
 import com.example.backend.chat.service.LlmAssistantClient.TurnMessage;
 import com.example.backend.common.exception.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
@@ -18,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 
 @Service
 @Profile("!health")
@@ -29,38 +33,57 @@ public class ChatSessions {
     private final ObjectMapper json;
     private final Clock clock;
 
-    public Session update(UUID id, String owner, String message) {
-        var row = id == null ? null : owned(id, owner);
-        var previous = row == null ? new State(ChatContext.empty(), List.of()) : json.readValue(row.stateJson, State.class);
+    @Transactional(readOnly = true)
+    public State read(UUID id, String owner, String guest) {
+        if (id == null) return State.empty();
+        var row = db.find(ChatSession.class, id.toString());
+        requireOwner(row, owner, guest);
+        return json.readValue(row.stateJson, State.class);
+    }
+
+    // No network calls while holding the session lock. Re-read state after classification.
+    public ChatMessageResponse update(ChatMessageRequest input, String owner, String guest, ModelHint hint,
+                                      Function<Session, ChatMessageResponse> handle) {
+        var id = input.sessionId();
+        var row = id == null ? null : db.find(ChatSession.class, id.toString(), LockModeType.PESSIMISTIC_WRITE);
+        if (id != null) requireOwner(row, owner, guest);
+        var previous = row == null ? State.empty() : json.readValue(row.stateJson, State.class);
         var now = clock.instant();
-        var today = now.atZone(ChatService.RESTAURANT_ZONE).toLocalDate();
-        var context = ChatMessageParser.parse(message, previous.context(), today);
+        var local = LocalDateTime.ofInstant(now, ChatService.RESTAURANT_ZONE);
+        var text = ChatMessageParser.normalize(input.message());
+        var context = ChatMessageParser.parse(text, previous.context(), local, input.language(), hint);
         var turns = new ArrayList<>(previous.history());
-        turns.add(new TurnMessage("user", PiiSanitizer.sanitize(message)));
-        // Leave one slot for the current message on the next Gemini request.
-        if (turns.size() > 9) turns.remove(0);
-        var state = json.writeValueAsString(new State(context, turns));
-        var expiresAt = LocalDateTime.ofInstant(now, ZoneOffset.UTC).plusMinutes(30);
-        if (row == null) {
-            id = UUID.randomUUID();
-            db.persist(new ChatSession(id.toString(), owner, state, expiresAt));
-        } else {
-            row.stateJson = state;
-            row.expiresAt = expiresAt;
+        if (!ChatMessageParser.sensitive(text)) {
+            turns.add(new TurnMessage("user", PiiSanitizer.sanitize(input.message())));
+            if (turns.size() > 9) turns.remove(0);
         }
-        return new Session(id, context, previous.history(), today);
+
+        if (id == null) id = UUID.randomUUID();
+        var session = new Session(id, context, local.toLocalDate(), previous.cart());
+        var result = handle.apply(session);
+        var state = json.writeValueAsString(new State(context, turns, session.cart));
+        var expiry = LocalDateTime.ofInstant(now, ZoneOffset.UTC).plusMinutes(30);
+        if (row == null) {
+            db.persist(new ChatSession(id.toString(), owner, state, expiry));
+        } else {
+            row.ownerKey = owner; // Only the guest cookie holder can resume after sign-in.
+            row.stateJson = state;
+            row.expiresAt = expiry;
+        }
+        return result;
     }
 
     public void delete(UUID id, String owner) {
-        db.remove(owned(id, owner));
+        var row = db.find(ChatSession.class, id.toString(), LockModeType.PESSIMISTIC_WRITE);
+        requireOwner(row, owner, null);
+        db.remove(row);
     }
 
-    private ChatSession owned(UUID id, String owner) {
-        var row = db.find(ChatSession.class, id.toString(), LockModeType.PESSIMISTIC_WRITE);
-        if (row == null || !row.ownerKey.equals(owner) || !row.expiresAt.isAfter(utcNow())) {
+    private void requireOwner(ChatSession row, String owner, String guest) {
+        if (row == null || !(row.ownerKey.equals(owner) || row.ownerKey.equals(guest))
+                || !row.expiresAt.isAfter(utcNow())) {
             throw new ResourceNotFoundException("CHAT_SESSION_NOT_FOUND", "Chat session unavailable");
         }
-        return row;
     }
 
     @Scheduled(fixedDelay = 60_000)
@@ -76,6 +99,25 @@ public class ChatSessions {
         return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
-    record State(ChatContext context, List<TurnMessage> history) {}
-    record Session(UUID id, ChatContext context, List<TurnMessage> history, LocalDate today) {}
+    record State(ChatContext context, List<TurnMessage> history, Cart cart) {
+        static State empty() {
+            return new State(ChatContext.empty(), List.of(), null);
+        }
+    }
+
+    record Cart(Long areaId, Long tableId, List<Selection> items, UUID draftId) {}
+
+    static final class Session {
+        final UUID id;
+        final ChatContext context;
+        final LocalDate today;
+        Cart cart;
+
+        Session(UUID id, ChatContext context, LocalDate today, Cart cart) {
+            this.id = id;
+            this.context = context;
+            this.today = today;
+            this.cart = cart == null ? new Cart(null, null, List.of(), null) : cart;
+        }
+    }
 }

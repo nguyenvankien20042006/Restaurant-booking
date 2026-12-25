@@ -7,6 +7,7 @@
 # Local agent configuration
 /.agents/
 /skills-lock.json
+/frontend/.impeccable/
 
 # Backend build artifacts
 backend/.gradle/

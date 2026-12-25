@@ -50,6 +50,20 @@ public class ChatDraftService {
         return draft;
     }
 
+    @Transactional
+    public Draft current(long customerId, UUID draftId) {
+        if (draftId == null) return null;
+        var row = db.find(ChatDraft.class, draftId.toString(), LockModeType.PESSIMISTIC_WRITE);
+        if (row == null || row.customerId != customerId || row.proposal == null
+                || !row.expiresAt.isAfter(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))) return null;
+        return json.readValue(row.proposal, Draft.class);
+    }
+
+    @Transactional
+    public void supersede(long customerId, UUID draftId) {
+        if (current(customerId, draftId) != null) db.find(ChatDraft.class, draftId.toString()).proposal = null;
+    }
+
     public ReservationCreationService.Result confirm(long customerId, UUID draftId, String key) {
         return creation.confirmDraft(customerId, key, draftId, customer -> consume(draftId, customer));
     }

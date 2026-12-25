@@ -78,7 +78,7 @@ export function MenuDishCard({ item, categoryName, selected, onToggleSelect }: M
         {selectable ? (
           <button
             type="button"
-            className={`px-3 py-1.5 rounded-lg font-label text-label-md transition cursor-pointer inline-flex items-center gap-1 ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl font-label text-label-md transition cursor-pointer inline-flex items-center gap-1 ${
               selected
                 ? 'bg-success-container text-on-success-container border border-success'
                 : 'bg-light-primary text-light-on-primary hover:opacity-95'

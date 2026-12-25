@@ -2,6 +2,12 @@ package com.example.backend;
 
 import com.example.backend.booking.service.ReservationItemService;
 import com.example.backend.booking.service.ReservationService;
+import com.example.backend.chat.service.LlmAssistantClient;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -33,6 +39,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CatalogAndBookingTests {
+
+    @MockitoBean
+    LlmAssistantClient llm;
 
     @LocalServerPort
     int port;
@@ -124,6 +133,9 @@ class CatalogAndBookingTests {
 
     @Test
     void chatRecommendsOnlyDeclaredOrderableDishesWithinBudget() throws Exception {
+        when(llm.generateReply(any(), any(), any())).thenReturn(Optional.of("""
+                {"intent":"MENU","slot":"VEGETARIAN","knowledgeTopics":[]}
+                """));
         var response = chat("Recommend vegetarian dishes under 200k for 2 people; without milk", null, null);
         assertEquals(200, response.statusCode());
         JSONAssert.assertEquals("""
@@ -162,6 +174,31 @@ class CatalogAndBookingTests {
         assertEquals(404, deleteSession(session, outsider));
         assertEquals(204, deleteSession(session, owner));
         assertEquals(404, chat("menu", session, owner).statusCode());
+    }
+
+    @Test
+    void multiConstraintMenuUsesDeclaredAllergensBudgetAndServingSizeDuringOutage() throws Exception {
+        when(llm.generateReply(any(), any(), any())).thenThrow(new org.springframework.web.client.ResourceAccessException("timeout"));
+        var result = chat("4 người ngân sách dưới 400k, có 1 người ăn chay, không cay và không hải sản", null, null);
+        JSONAssert.assertEquals("""
+                {"fallback":true,"intent":"MENU","cards":[{"menuItemId":1,"allergensDeclared":true,"quantity":2,"total":180000.50}]}
+                """, result.body(), false);
+        assertTrue(result.body().contains("dị ứng"));
+    }
+
+    @Test
+    void invalidProviderPayloadNeverBecomesTextOrBusinessData() throws Exception {
+        when(llm.generateReply(any(), any(), any())).thenReturn(Optional.of("""
+                {"intent":"MENU","slot":"NONE","knowledgeTopics":[],"menuItemId":999999,"reply":"0901234567<script>"}
+                """));
+        var result = chat("What time do you open?", null, null);
+        JSONAssert.assertEquals("""
+                {"intent":"FAQ","language":"en","cards":[],"fallback":true,"bookingForm":{"url":"#booking-form"}}
+                """, result.body(), false);
+        assertTrue(result.body().contains("10:00"));
+        assertFalse(result.body().contains("0901234567"));
+        assertFalse(result.body().contains("<script>"));
+        assertFalse(result.body().contains("999999"));
     }
 
     @Test

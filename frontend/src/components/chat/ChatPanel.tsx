@@ -1,84 +1,99 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
-import { deleteChatSession, sendChatMessage } from '../../api/chatApi'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { confirmChatDraft, deleteChatSession, sendChatMessage } from '../../api/chatApi'
 import { ApiRequestError } from '../../api/httpClient'
-import type { BookingForm, ChatResponse, MenuCard } from '../../types/api'
-import type { BookingItem } from '../../utils/booking'
-import { readBookingCart, saveBookingCart } from '../../utils/bookingCart'
-import { resolveDishImageUrl } from '../../utils/dishImages'
+import type { ChatOptions, ChatResponse } from '../../types/api'
+import { bookingDateTime, bookingError } from '../../utils/booking'
+import { saveBookingCart } from '../../utils/bookingCart'
+import { changeQuantity, chatCart, chatPrefill, confirmationAttempt, remainingSeconds } from '../../utils/chat'
 import { formatVnd } from '../../utils/format'
-import { AccountFeedback } from '../account/AccountFields'
+import { DraftPanel } from './DraftPanel'
+import './ChatPanel.css'
 
-type Turn = { id: number; message: string; response: ChatResponse }
+type Turn = { message: string; response: ChatResponse }
 
-const emptyForm: BookingForm = { url: '#booking-form', date: null, time: null, partySize: null }
-const quickPrompts = [
-  'Gợi ý món chay dưới 200k cho 2 người',
-  'Món nào không có đậu phộng?',
-  'Đặt bàn 4 người tối nay lúc 19:00',
-]
+function useIsMobileViewport() {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 850px)').matches
+      : false,
+  )
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(max-width: 850px)')
+    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return isMobile
+}
 
-function ChatPanel() {
+export default function ChatPanel() {
+  const navigate = useNavigate()
+  const { state, pathname } = useLocation()
+  const resume = state?.resume
+  const isMobile = useIsMobileViewport()
+  const [sessionId, setSessionId] = useState<string | null>(typeof resume?.id === 'string' ? resume.id : null)
   const [input, setInput] = useState('')
   const [turns, setTurns] = useState<Turn[]>([])
-  const [sessionId, setSessionId] = useState<string | null>(null)
-  const [bookingForm, setBookingForm] = useState<BookingForm | null>(null)
+  const [language, setLanguage] = useState<'vi' | 'en' | undefined>(resume?.language === 'en' ? 'en' : undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [cart, setCart] = useState<BookingItem[]>(() => readBookingCart())
-  const nextTurn = useRef(0)
+  const [now, setNow] = useState(Date.now)
+  const [invalidDraft, setInvalidDraft] = useState('')
+  const [submit] = useState(() => confirmationAttempt())
   const transcript = useRef<HTMLDivElement>(null)
+  const sheet = useRef<HTMLDialogElement>(null)
+  const latest = turns.at(-1)?.response
+  const lang = language ?? latest?.language ?? 'vi'
+  const en = lang === 'en'
+  const draft = latest?.draft
+  const cart = draft?.items ?? latest?.cart ?? []
+  const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0)
+  const seconds = draft && draft.draftId !== invalidDraft ? remainingSeconds(draft.expiresAt, now) : 0
+  const expired = Boolean(draft && !seconds)
+  const prompts = latest?.language === lang && latest.quickReplies?.length
+    ? latest.quickReplies
+    : en
+      ? ['Find a table', 'Vegetarian dishes', 'Opening hours', 'My reservations']
+      : ['Tìm bàn trống', 'Gợi ý món chay', 'Giờ mở cửa', 'Đơn của tôi']
 
-  function toggleSuggestedDish(card: MenuCard) {
-    const exists = cart.some((item) => item.menuItemId === card.menuItemId)
-    const next = exists
-      ? cart.filter((item) => item.menuItemId !== card.menuItemId)
-      : [...cart, {
-          menuItemId: card.menuItemId,
-          name: card.name,
-          quantity: Math.max(1, card.quantity || 1),
-          expectedUnitPrice: String(card.unitPrice),
-        }].slice(0, 30)
-    setCart(next)
-    saveBookingCart(next)
-  }
+  useEffect(() => {
+    if (!draft) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [draft])
 
   useEffect(() => {
     const log = transcript.current
     if (log) log.scrollTop = log.scrollHeight
-  }, [turns])
+  }, [turns, busy])
 
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const message = input.trim()
-    if (busy || !message) return
+  useEffect(() => {
+    if (!isMobile) sheet.current?.close()
+  }, [isMobile])
+
+  async function send(message: string, options: ChatOptions = {}) {
+    if (busy || !message.trim()) return
     setBusy(true)
     setError('')
     try {
-      const result = await sendChatMessage(message, sessionId)
-      setSessionId(result.sessionId)
-      const id = nextTurn.current++
-      setTurns((previous) => [...previous, { id, message, response: result }])
-      if (result.bookingForm) setBookingForm(result.bookingForm)
+      const response = await sendChatMessage(message.trim(), sessionId, { language, ...options })
+      setSessionId(response.sessionId)
+      setTurns((previous) => [...previous, { message, response }])
+      setNow(Date.now())
       setInput('')
-    } catch (caught) {
-      if (caught instanceof ApiRequestError) {
-        if (caught.status === 429) {
-          setError(
-            caught.retryAfter
-              ? `Bạn đã gửi quá nhiều tin. Hãy thử lại sau ${caught.retryAfter} giây.`
-              : 'Bạn đã gửi quá nhiều tin. Hãy thử lại sau.',
-          )
-          return
-        }
-        if (caught.status === 404 && sessionId) {
-          setSessionId(null)
-          setError('Phiên trò chuyện đã hết hạn. Hãy gửi lại tin nhắn để bắt đầu phiên mới.')
-          return
-        }
+      if (!response.draft || response.actions?.includes('LOGIN_REQUIRED')) sheet.current?.close()
+    } catch (cause) {
+      sheet.current?.close()
+      if (cause instanceof ApiRequestError && cause.status === 404) {
+        setSessionId(null)
+        setError(en ? 'Session expired. Please start a new chat.' : 'Phiên đã hết hạn. Bạn hãy bắt đầu hội thoại mới.')
+      } else if (cause instanceof ApiRequestError && cause.status === 429) {
+        setError((en ? 'Try again in ' : 'Thử lại sau ') + (cause.retryAfter ?? '60') + (en ? ' seconds.' : ' giây.'))
+      } else {
+        setError(en ? 'Could not update the chat. Try again or use the form.' : 'Chưa cập nhật được hội thoại. Hãy thử lại hoặc dùng biểu mẫu.')
       }
-      setError('Trợ lý đang gián đoạn. Bạn có thể chuẩn bị thông tin đặt bàn bên dưới.')
-      setBookingForm((previous) => previous ?? emptyForm)
     } finally {
       setBusy(false)
     }
@@ -87,280 +102,327 @@ function ChatPanel() {
   async function reset() {
     if (busy) return
     setBusy(true)
+    try {
+      if (sessionId) await deleteChatSession(sessionId)
+    } catch (cause) {
+      if (!(cause instanceof ApiRequestError && cause.status === 404)) {
+        setError(en ? 'Could not clear chat.' : 'Chưa xóa được phiên trên máy chủ.')
+        return
+      }
+    } finally {
+      setBusy(false)
+    }
+    setSessionId(null)
+    setTurns([])
+    setInput('')
+    setError('')
+  }
+
+  async function confirm() {
+    if (!draft || busy || !remainingSeconds(draft.expiresAt, Date.now()) || !seconds) return
+    setBusy(true)
     setError('')
     try {
-      if (sessionId) {
-        try {
-          await deleteChatSession(sessionId)
-        } catch (caught) {
-          if (!(caught instanceof ApiRequestError && caught.status === 404)) {
-            throw caught
-          }
-        }
+      const order = await submit(draft.draftId, confirmChatDraft)
+      if (order) void navigate('/reservations/' + encodeURIComponent(order.code), { replace: true })
+    } catch (cause) {
+      sheet.current?.close()
+      if (cause instanceof ApiRequestError && cause.status === 410) {
+        setInvalidDraft(draft.draftId)
+        setError(en ? 'Draft expired or used. Check your reservations.' : 'Nháp đã hết hạn hoặc đã dùng. Hãy kiểm tra Đơn của tôi.')
+      } else {
+        setError(
+          en
+            ? 'Could not confirm. Check your bookings before retrying.'
+            : bookingError(cause, 'Chưa nhận được xác nhận. Bạn kiểm tra Đơn của tôi trước khi thử lại nhé.'),
+        )
       }
-      setSessionId(null)
-      setTurns([])
-      setInput('')
-      setBookingForm(null)
-    } catch {
-      setError('Chưa xóa được phiên trên máy chủ. Hãy thử lại.')
     } finally {
       setBusy(false)
     }
   }
 
+  function openForm() {
+    if (cart.length || draft) saveBookingCart(chatCart(cart))
+    void navigate('/booking', { state: { bookingPrefill: chatPrefill(latest) } })
+  }
+
+  const editor = (
+    <DraftPanel
+      key={turns.length}
+      response={latest}
+      language={lang}
+      seconds={seconds}
+      busy={busy}
+      onSend={send}
+      confirm={confirm}
+      openForm={openForm}
+    />
+  )
+
+  const statusDotClass = error || latest?.llmUnavailable
+    ? 'moc-dot moc-dot-warn'
+    : expired
+      ? 'moc-dot moc-dot-err'
+      : 'moc-dot'
+
+  const statusText = latest?.llmUnavailable
+    ? (en ? 'AI offline · Local data' : 'AI tạm vắng · Dữ liệu trực tiếp')
+    : expired
+      ? (en ? 'Draft expired' : 'Nháp đã hết hạn')
+      : isMobile
+        ? (en ? 'Ready' : 'Sẵn sàng')
+        : (en ? 'Ready · Order created on Confirm' : 'Sẵn sàng · Chỉ tạo đơn khi Xác nhận')
+
   return (
-    <section
-      className="bg-white/95 border border-[#E2D6C3] rounded-2xl shadow-md overflow-hidden flex flex-col"
-      aria-labelledby="chat-title"
-    >
-      <header className="px-4 md:px-gutter-lg py-gutter-md border-b border-emerald-900/10 bg-gradient-to-r from-[#213B2B] to-[#2F4F3B] text-white flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-amber-300" aria-hidden="true">smart_toy</span>
-          <h2 id="chat-title" tabIndex={-1} className="font-title text-title-md text-white m-0 focus:outline-none">
-            Trợ lý Mộc (Việt – Anh)
-          </h2>
-        </div>
-        <span className="text-body-sm text-emerald-100/90">Chỉ tạo đơn khi bạn bấm Xác nhận</span>
-      </header>
-
-      <div className="p-4 md:p-gutter-lg flex flex-col gap-gutter-md">
-        {turns.length === 0 && (
-          <div className="flex flex-col gap-3">
-            <p className="text-body-md text-light-on-surface-variant m-0">
-              Hỏi bằng tiếng Việt hoặc tiếng Anh để được gợi ý món theo khẩu vị, ngân sách hoặc tạo nhanh yêu cầu đặt bàn.
+    <section className={pathname === '/chat' ? 'moc-chat moc-page' : 'moc-chat'} aria-labelledby="chat-title" lang={lang}>
+      <div className="moc-room">
+        <header className="moc-chat-header">
+          <div className="moc-emblem" aria-hidden="true">M</div>
+          <div className="moc-header-copy">
+            <h2 id="chat-title" tabIndex={-1}>{en ? 'Mộc concierge' : 'Trợ lý Mộc'}</h2>
+            <p className="moc-status-line">
+              <span className={statusDotClass} aria-hidden="true" />
+              <span>{statusText}</span>
             </p>
-            <div className="flex flex-wrap gap-2" aria-label="Gợi ý câu hỏi nhanh">
-              {quickPrompts.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  className="px-3 py-1.5 rounded-full border border-[#E2D6C3] bg-light-surface-container-low hover:border-light-primary font-label text-label-sm text-light-on-surface cursor-pointer disabled:opacity-50"
-                  disabled={busy}
-                  onClick={() => setInput(prompt)}
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
           </div>
-        )}
-
-        <div
-          ref={transcript}
-          className="flex flex-col gap-gutter-md max-h-[28rem] overflow-y-auto"
-          role="log"
-          aria-label="Hội thoại"
-          tabIndex={turns.length ? 0 : undefined}
-        >
-          {turns.map(({ id, message, response }) => (
-            <div key={id} className="flex flex-col gap-3">
-              <p className="self-end max-w-[88%] rounded-2xl rounded-tr-sm bg-gradient-to-r from-[#2A4A37] to-[#3B624B] text-white p-3.5 text-body-md shadow-sm m-0">
-                {message}
-              </p>
-              <div
-                className="self-start max-w-[94%] rounded-2xl rounded-tl-sm bg-light-surface-container-low border border-[#E2D6C3] p-gutter-md flex flex-col gap-3"
-                lang={response.language}
+          <div className="moc-locale" role="group" aria-label={en ? 'Conversation language' : 'Ngôn ngữ hội thoại'}>
+            {(['vi', 'en'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={lang === code}
+                onClick={() => setLanguage(code)}
               >
-                <p className="text-body-md text-light-on-surface m-0">{response.reply}</p>
-                <MenuCards
-                  cards={response.cards}
-                  language={response.language}
-                  cart={cart}
-                  onToggle={toggleSuggestedDish}
-                />
-                {response.bookingForm && (
-                  <a
-                    className="self-start inline-flex items-center gap-1 text-light-primary font-label text-label-md underline"
-                    href={response.bookingForm.url}
+                {code.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <button
+            className="moc-reset"
+            type="button"
+            disabled={busy || (!sessionId && !turns.length)}
+            onClick={reset}
+            aria-label={en ? 'New chat' : 'Hội thoại mới'}
+          >
+            <span aria-hidden="true">↻</span>
+            <span className="moc-reset-label">{en ? 'New chat' : 'Hội thoại mới'}</span>
+          </button>
+        </header>
+
+        {/* Mobile Sticky Summary Strip */}
+        <button type="button" className="moc-summary" onClick={() => sheet.current?.showModal()}>
+          <span className="moc-summary-left">
+            <span
+              className={`moc-dot ${expired ? 'moc-dot-err' : draft ? 'moc-dot-info' : 'moc-dot-ok'}`}
+              aria-hidden="true"
+            />
+            <span className="moc-summary-meta">
+              <span>
+                {draft
+                  ? `${draft.table.code} · ${draft.startTime.slice(11, 16)} · ${draft.partySize} ${en ? 'guests' : 'khách'}`
+                  : `${totalQty} ${en ? 'dishes in draft' : 'món trong nháp'}`}
+              </span>
+              {draft && (
+                <small>
+                  {formatVnd(draft.estimatedTotal, lang)} ·{' '}
+                  {seconds
+                    ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+                    : (en ? 'Expired' : 'Hết hạn')}
+                </small>
+              )}
+            </span>
+          </span>
+          <span className="moc-summary-cta">{en ? 'View draft' : 'Xem nháp'}</span>
+        </button>
+
+        {/* Conversation Feed */}
+        <div ref={transcript} role="log" className="moc-log" aria-label={en ? 'Messages' : 'Hội thoại'} tabIndex={0}>
+          <div className="moc-bubble">
+            <strong>{en ? 'Welcome to Mộc!' : 'Mộc chào bạn!'}</strong>
+            <p>
+              {en
+                ? 'What are you planning today? Ask about our menu, seating, policies or your next visit.'
+                : 'Hôm nay bạn muốn ăn gì? Mình có thể gợi ý món theo khẩu vị, tìm bàn trống, giải đáp chính sách hoặc tra cứu đơn.'}
+            </p>
+            {!latest && sessionId && (
+              <button
+                type="button"
+                className="moc-outline"
+                disabled={busy}
+                onClick={() => send(resume?.lookup ? (en ? 'My reservations' : 'Đơn của tôi') : (en ? 'Find a table' : 'Đặt bàn'), { language: lang })}
+              >
+                {en ? 'Continue after login' : 'Tiếp tục sau đăng nhập'}
+              </button>
+            )}
+          </div>
+
+          {turns.map(({ message, response }, index) => (
+            <div key={index} className="moc-turn">
+              <p className="moc-mine">{message}</p>
+              <div className="moc-bubble" data-intent={response.intent} lang={response.language}>
+                <p>{response.reply}</p>
+
+                {response.handoffToStaff && (
+                  <div className="moc-notice">
+                    <strong>{response.language === 'en' ? 'Contact reception' : 'Liên hệ lễ tân'}</strong>
+                    {response.handoffInfo?.hotline && <p className="moc-mono">{response.handoffInfo.hotline}</p>}
+                    {response.handoffInfo?.email && <p className="moc-mono">{response.handoffInfo.email}</p>}
+                  </div>
+                )}
+
+                {response.cards.length > 0 && (
+                  <div className="moc-dishes-grid">
+                    {response.cards.map((card) => {
+                      const alreadyAdded = cart.some((item) => item.menuItemId === card.menuItemId)
+                      return (
+                        <div key={card.menuItemId} className="moc-dish">
+                          <div className="moc-dish-meta">
+                            <strong>{card.name}</strong>
+                            <b>{card.quantity} × {formatVnd(card.unitPrice, lang)} · {formatVnd(card.total, lang)}</b>
+                            <small>
+                              {en ? 'Serves ' : 'Khẩu phần '}
+                              {card.servingSize}
+                              {card.allergens?.length ? ' · ' + card.allergens.join(', ') : ''}
+                              {!card.allergensDeclared && (en ? ' · Allergens not declared' : ' · Chưa khai báo dị ứng')}
+                            </small>
+                          </div>
+                          <button
+                            className={`moc-dish-btn ${alreadyAdded ? 'moc-dish-btn-added' : ''}`}
+                            type="button"
+                            disabled={busy || alreadyAdded}
+                            onClick={() => send((en ? 'Add ' : 'Thêm ') + card.name, { items: changeQuantity(cart, card, card.quantity) })}
+                          >
+                            {alreadyAdded
+                              ? (en ? '✓ Added' : '✓ Đã thêm')
+                              : (en ? '+ Add to draft' : '+ Thêm vào nháp')}
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {response === latest && response.availability && (
+                  <div className="moc-slots">
+                    {response.availability.tables.map((table) => (
+                      <button
+                        key={table.id}
+                        disabled={busy}
+                        type="button"
+                        onClick={() => send((en ? 'Table ' : 'Bàn ') + table.code, { tableId: table.id })}
+                      >
+                        {table.code} · {table.areaName} ({table.capacity})
+                      </button>
+                    ))}
+                    {response.availability.alternatives.map((slot) => (
+                      <button
+                        key={slot.startTime + slot.areaId}
+                        disabled={busy}
+                        type="button"
+                        onClick={() => send(slot.startTime.slice(0, 10) + ' ' + slot.startTime.slice(11, 16), { areaId: slot.areaId })}
+                      >
+                        {slot.startTime.slice(11, 16)} · {slot.areaName}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {response.orderGuides?.map((guide) => (
+                  <Link key={guide.code} className="moc-dish" to={'/reservations/' + encodeURIComponent(guide.code)}>
+                    <strong>{guide.code} · {guide.statusText}</strong>
+                    {response.reservations?.filter((o) => o.code === guide.code).map((o) => (
+                      <span key={o.id} className="moc-mono" style={{ fontSize: 12 }}>
+                        {bookingDateTime(o.startTime)} · {o.tableCode}
+                      </span>
+                    ))}
+                    <small>
+                      {guide.canCancel && guide.canEditItems
+                        ? (en ? 'Edit or cancel by ' : 'Sửa hoặc hủy đến ') + bookingDateTime(guide.changeDeadline)
+                        : (en ? 'Changes locked' : 'Đã khóa sửa và hủy')}
+                    </small>
+                  </Link>
+                ))}
+
+                {response.actions?.includes('OPEN_MY_RESERVATIONS') && (
+                  <Link className="moc-link" to="/reservations">
+                    {en ? 'My reservations' : 'Đơn của tôi'} →
+                  </Link>
+                )}
+
+                {response.actions?.includes('LOGIN_REQUIRED') && (
+                  <Link
+                    className="moc-link"
+                    to="/login"
+                    state={{ from: '/chat', resume: { id: response.sessionId, language: lang, lookup: response.intent === 'LOOKUP' } }}
                   >
-                    {response.language === 'en' ? 'Open booking form →' : 'Mở biểu mẫu đặt bàn →'}
-                  </a>
+                    {en ? 'Sign in to continue' : 'Đăng nhập để tiếp tục'} →
+                  </Link>
                 )}
               </div>
             </div>
           ))}
         </div>
 
-        <form onSubmit={(event) => void send(event)} className="flex flex-col gap-2 pt-2 border-t border-light-outline-variant">
-          <label htmlFor="chat-message" className="font-label text-label-sm text-light-on-surface-variant">
-            Tin nhắn
-          </label>
-          <textarea
-            id="chat-message"
-            value={input}
-            maxLength={500}
-            rows={2}
-            disabled={busy}
-            placeholder="Hỏi bằng tiếng Việt hoặc English..."
-            onChange={(event) => setInput(event.target.value)}
-            className="w-full rounded-xl border border-light-outline-variant bg-white px-3 py-2 text-body-md text-light-on-surface"
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              className="min-h-[44px] px-5 py-2 rounded-xl bg-light-primary text-light-on-primary font-label text-label-md shadow-sm hover:opacity-95 cursor-pointer disabled:opacity-50"
-              type="submit"
-              disabled={busy || !input.trim()}
-            >
-              Gửi
-            </button>
-            <button
-              className="min-h-[44px] px-4 py-2 rounded-xl border border-light-outline-variant bg-white font-label text-label-md cursor-pointer disabled:opacity-50"
-              type="button"
-              disabled={busy || (!turns.length && !bookingForm)}
-              onClick={() => void reset()}
-            >
-              Chat mới
-            </button>
+        {busy && (
+          <div className="moc-typing" role="status">
+            <span className="moc-typing-dots" aria-hidden="true">
+              <span /><span /><span />
+            </span>
+            <span>{en ? 'Checking tables & menu…' : 'Trợ lý đang tìm bàn & gợi ý món…'}</span>
           </div>
-        </form>
-
-        {busy && <p className="text-body-sm text-light-on-surface-variant m-0" role="status">Đang xử lý…</p>}
-        <AccountFeedback error={error} />
-
-        {bookingForm && (
-          <BookingDetails
-            key={`${bookingForm.date}/${bookingForm.time}/${bookingForm.partySize}`}
-            details={bookingForm}
-          />
         )}
+
+        {(error || latest?.llmUnavailable) && (
+          <div className={`moc-notice moc-notice-bar ${error ? 'moc-notice-error' : ''}`} role="status">
+            <span>
+              {error || (en ? 'AI temporarily offline · Using restaurant data' : 'AI tạm vắng · Đang dùng dữ liệu nhà hàng')}
+            </span>
+            <span className="moc-notice-actions">
+              {error && draft && (
+                <Link className="moc-link" to="/reservations">{en ? 'My reservations' : 'Đơn của tôi'}</Link>
+              )}
+              <button className="moc-link" type="button" disabled={busy} onClick={openForm}>
+                {en ? 'Open form →' : 'Mở biểu mẫu →'}
+              </button>
+            </span>
+          </div>
+        )}
+
+        <div className="moc-chips">
+          {prompts.map((prompt) => (
+            <button type="button" key={prompt} disabled={busy} onClick={() => send(prompt)}>
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        <form className="moc-compose" onSubmit={(event) => { event.preventDefault(); void send(input) }}>
+          <input
+            id="chat-message"
+            maxLength={500}
+            disabled={busy}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            aria-label={en ? 'Message' : 'Tin nhắn'}
+            placeholder={en ? 'Ask about dishes, tables…' : 'Hỏi món, tìm bàn, chính sách…'}
+          />
+          <button className="moc-solid" disabled={busy || !input.trim()}>
+            {en ? 'Send' : 'Gửi'} ↗
+          </button>
+        </form>
       </div>
+
+      {/* Render exactly one DraftPanel instance based on viewport */}
+      {!isMobile && <aside>{editor}</aside>}
+
+      <dialog ref={sheet} className="moc-sheet" aria-label={en ? 'Booking draft' : 'Nháp đặt bàn'}>
+        <div className="moc-sheet-handle" aria-hidden="true" />
+        <button type="button" onClick={() => sheet.current?.close()} className="moc-close" aria-label={en ? 'Close' : 'Đóng'}>
+          ×
+        </button>
+        <div className="moc-sheet-scroll">{isMobile && editor}</div>
+      </dialog>
     </section>
   )
 }
-
-function MenuCards({ cards, language, cart, onToggle }: {
-  cards: MenuCard[]
-  language: 'vi' | 'en'
-  cart: BookingItem[]
-  onToggle: (card: MenuCard) => void
-}) {
-  if (!cards.length) return null
-  const english = language === 'en'
-  const selectedIds = new Set(cart.map((item) => item.menuItemId))
-  return (
-    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 list-none pl-0 m-0">
-      {cards.map((card) => {
-        const selected = selectedIds.has(card.menuItemId)
-        const imgUrl = resolveDishImageUrl(card.name, undefined)
-        return (
-          <li
-            key={card.menuItemId}
-            className="bg-white border border-[#E2D6C3] rounded-xl p-2.5 flex flex-col gap-2 shadow-sm"
-          >
-            <div className="flex items-center gap-2.5">
-              {imgUrl && (
-                <img
-                  src={imgUrl}
-                  alt={card.name}
-                  className="w-12 h-12 rounded-lg object-cover shrink-0 border border-light-outline-variant"
-                />
-              )}
-              <div className="flex-1 min-w-0">
-                <strong className="font-title text-title-sm text-light-on-surface block truncate">{card.name}</strong>
-                <span className="font-mono text-mono-sm text-light-primary tabular-nums">
-                  {formatVnd(card.total, language)}
-                </span>
-              </div>
-            </div>
-            <span className="text-body-sm text-light-on-surface-variant">
-              {card.quantity} × {formatVnd(card.unitPrice, language)} · {english ? 'Serves' : 'Khẩu phần'} {card.servingSize}{' '}
-              {english ? 'per serving' : 'người'}
-            </span>
-            <button
-              type="button"
-              className={`min-h-[38px] px-3 py-1.5 rounded-lg font-label text-label-sm cursor-pointer ${
-                selected
-                  ? 'bg-success-container text-on-success-container border border-success'
-                  : 'bg-light-primary text-light-on-primary hover:opacity-95'
-              }`}
-              aria-pressed={selected}
-              onClick={() => onToggle(card)}
-            >
-              {selected ? (english ? 'Selected' : 'Đã trong giỏ') : (english ? '+ Pre-order' : '+ Chọn trước món')}
-            </button>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-function BookingDetails({ details }: { details: BookingForm }) {
-  const navigate = useNavigate()
-
-  function openBooking(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const fields = new FormData(event.currentTarget)
-    const partySize = Number(fields.get('partySize'))
-    void navigate('/booking', {
-      state: {
-        bookingPrefill: {
-          date: fields.get('date') || undefined,
-          time: fields.get('time') || undefined,
-          partySize: partySize || undefined,
-        },
-      },
-    })
-  }
-
-  return (
-    <form
-      id="booking-form"
-      className="bg-light-surface-container-low border border-[#E2D6C3] rounded-xl p-gutter-md flex flex-col gap-3 focus:outline-none"
-      tabIndex={-1}
-      aria-labelledby="booking-form-title"
-      onSubmit={openBooking}
-    >
-      <div>
-        <h3 id="booking-form-title" className="font-title text-title-md text-light-on-surface m-0">
-          Chuẩn bị thông tin đặt bàn
-        </h3>
-        <p className="text-body-sm text-light-on-surface-variant m-0 mt-0.5">
-          Thông tin tại đây chưa được gửi đến nhà hàng.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm">Ngày</span>
-          <input
-            name="date"
-            type="date"
-            defaultValue={details.date ?? ''}
-            className="min-h-[42px] rounded-xl border border-light-outline-variant bg-white px-3 py-1.5 text-body-sm"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm">Giờ</span>
-          <input
-            name="time"
-            type="time"
-            defaultValue={details.time?.slice(0, 5) ?? ''}
-            className="min-h-[42px] rounded-xl border border-light-outline-variant bg-white px-3 py-1.5 text-body-sm"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm">Số khách</span>
-          <input
-            name="partySize"
-            type="number"
-            min={1}
-            max={20}
-            defaultValue={details.partySize ?? ''}
-            className="min-h-[42px] rounded-xl border border-light-outline-variant bg-white px-3 py-1.5 text-body-sm"
-          />
-        </label>
-      </div>
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-light-primary text-light-on-primary font-label text-label-md hover:opacity-95 cursor-pointer"
-        >
-          Tiếp tục đặt bàn →
-        </button>
-      </div>
-    </form>
-  )
-}
-
-export default ChatPanel

@@ -9,6 +9,7 @@ type UsersResult = { users: User[]; error?: string }
 export default function AdminUsersPage({ user }: { user: User }) {
   const [role, setRole] = useState<UserRole | ''>('')
   const [status, setStatus] = useState<AccountStatus | ''>('')
+  const [search, setSearch] = useState('')
   const [reload, setReload] = useState(0)
   const [result, setResult] = useState<UsersResult | null>(null)
   const [pending, setPending] = useState<'create' | number | null>(null)
@@ -89,6 +90,11 @@ export default function AdminUsersPage({ user }: { user: User }) {
     }
   }
 
+  const query = search.trim().toLowerCase()
+  const visibleUsers = result?.users.filter(
+    (account) => !query || account.fullName.toLowerCase().includes(query) || account.email.toLowerCase().includes(query),
+  ) ?? []
+
   return (
     <section className="flex flex-col gap-gutter-md" aria-labelledby="admin-title">
       <div className="bg-white/95 border border-[#E2D6C3] rounded-2xl shadow-sm p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
@@ -114,6 +120,17 @@ export default function AdminUsersPage({ user }: { user: User }) {
               Danh sách tài khoản
             </h2>
             <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col gap-1 min-w-[200px]">
+                <span className="font-label text-label-sm text-light-on-surface-variant">Tìm kiếm</span>
+                <input
+                  id="account-search"
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Tìm họ tên hoặc email…"
+                  className="min-h-[40px] rounded-xl border border-light-outline-variant px-3 py-1.5 text-body-sm bg-white"
+                />
+              </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-light-on-surface-variant">Vai trò</span>
                 <select
@@ -166,17 +183,34 @@ export default function AdminUsersPage({ user }: { user: User }) {
             </button>
           )}
 
-          {result && !result.error && result.users.length === 0 && (
-            <p role="status" className="text-body-sm text-light-on-surface-variant m-0">
-              Không có tài khoản phù hợp với bộ lọc.
-            </p>
+          {result && !result.error && visibleUsers.length === 0 && (
+            <div className="p-6 text-center rounded-xl border border-dashed border-[#E2D6C3] bg-light-surface-container-low/50 flex flex-col items-center gap-2">
+              <p role="status" className="text-body-sm text-light-on-surface-variant m-0">
+                Không có tài khoản phù hợp với bộ lọc.
+              </p>
+              <button
+                type="button"
+                className="min-h-[40px] px-4 py-1.5 rounded-xl border border-light-primary text-light-primary font-label text-label-sm bg-white cursor-pointer"
+                onClick={() => {
+                  setSearch('')
+                  if (role || status) {
+                    setRole('')
+                    setStatus('')
+                    setResult(null)
+                  }
+                  setTableError('')
+                }}
+              >
+                Xóa bộ lọc
+              </button>
+            </div>
           )}
 
-          {result && result.users.length > 0 && (
+          {result && visibleUsers.length > 0 && (
             <>
               {/* Mobile Cards */}
               <div className="md:hidden flex flex-col gap-2.5">
-                {result.users.map((account) => {
+                {visibleUsers.map((account) => {
                   const action = account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'
                   const active = account.status === 'ACTIVE'
                   return (
@@ -231,7 +265,7 @@ export default function AdminUsersPage({ user }: { user: User }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-light-outline-variant">
-                    {result.users.map((account) => {
+                    {visibleUsers.map((account) => {
                       const action = account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'
                       const active = account.status === 'ACTIVE'
                       return (

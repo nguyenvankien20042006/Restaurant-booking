@@ -192,6 +192,7 @@ export default function SiteNavigation({ pathname, role, hasSession, onSignOut }
           <NavLink to="/menu" className={customerNavLinkClass}>
             Thực đơn
           </NavLink>
+          <NavLink to="/chat" className={customerNavLinkClass}>Trợ lý</NavLink>
           <NavLink to="/booking" className={customerNavLinkClass}>
             Đặt bàn
           </NavLink>

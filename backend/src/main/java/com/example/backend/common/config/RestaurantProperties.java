@@ -43,7 +43,7 @@ public record RestaurantProperties(
             int maxTurns
     ) {
         public boolean hasRealApiKey() {
-            return apiKey != null && !apiKey.isBlank() && !"mock-gemini-key".equals(apiKey);
+            return apiKey != null && !apiKey.isBlank() && !apiKey.matches("(?i)(mock|fake|dummy|test|placeholder|your[-_]).*");
         }
     }
 }

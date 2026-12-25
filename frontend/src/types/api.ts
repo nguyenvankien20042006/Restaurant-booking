@@ -1,3 +1,5 @@
+import type { Availability, AvailableTable, ReservationSummary } from '../api/bookingApi.ts'
+
 export type ConnectionStatus = 'checking' | 'connected' | 'unavailable'
 
 export type ApiErrorResponse = {
@@ -24,6 +26,25 @@ export type MenuCard = {
   quantity: number
   total: number
   allergens: string[] | null
+  allergensDeclared?: boolean
+}
+
+export type ChatDraft = {
+  draftId: string
+  expiresAt: string
+  startTime: string
+  table: AvailableTable
+  partySize: number
+  items: MenuCard[]
+  estimatedTotal: number
+}
+
+export type ChatSelection = Pick<MenuCard, 'menuItemId' | 'quantity'>
+export type ChatOptions = {
+  language?: 'vi' | 'en'
+  items?: ChatSelection[]
+  tableId?: number
+  areaId?: number
 }
 
 export type ChatResponse = {
@@ -33,6 +54,17 @@ export type ChatResponse = {
   fallback: boolean
   cards: MenuCard[]
   bookingForm: BookingForm | null
+  availability?: Availability | null
+  draft?: ChatDraft | null
+  reservations?: ReservationSummary[]
+  cart?: MenuCard[]
+  intent?: 'MENU' | 'BOOKING' | 'LOOKUP' | 'FAQ' | 'CHITCHAT' | 'HANDOFF' | 'OUT_OF_SCOPE' | 'HELP'
+  quickReplies?: string[]
+  handoffToStaff?: boolean
+  handoffInfo?: { reason: string; hotline?: string | null; email?: string | null } | null
+  actions?: ('OPEN_BOOKING_FORM' | 'OPEN_MY_RESERVATIONS' | 'LOGIN_REQUIRED' | 'CONFIRM_DRAFT')[]
+  orderGuides?: { code: string; statusText: string; canEditItems: boolean; canCancel: boolean; changeDeadline: string; url: string }[]
+  llmUnavailable?: boolean
 }
 
 export type MenuItem = {

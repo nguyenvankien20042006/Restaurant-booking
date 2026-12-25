@@ -1,0 +1,50 @@
+{
+  "ADDRESS": {
+    "vi": "28 phố Nhà Chung, phường Hàng Trống, quận Hoàn Kiếm, Hà Nội (cách Nhà thờ Lớn khoảng 200 m).",
+    "en": "28 Nha Chung Street, Hang Trong Ward, Hoan Kiem District, Hanoi (about 200 m from St. Joseph's Cathedral)."
+  },
+  "HOTLINE": {
+    "vi": "024 3826 0000",
+    "en": "+84 24 3826 0000"
+  },
+  "EMAIL": {
+    "vi": "lienhe@nhahangmoc.example",
+    "en": "lienhe@nhahangmoc.example"
+  },
+  "PARKING": {
+    "vi": "Có chỗ gửi xe máy miễn phí trước quán. Ô tô gửi tại bãi đỗ trên phố Nhà Chung hoặc phố Quang Trung gần đó, nhân viên sẽ hỗ trợ hướng dẫn.",
+    "en": "Free motorbike parking is available right in front. Cars can park at nearby lots on Nha Chung or Quang Trung Street; our staff will gladly guide you."
+  },
+  "VIP": {
+    "vi": "Mộc có phòng riêng ấm cúng cho nhóm từ 8 đến 20 khách, có thể đặt trước qua lễ tân để sắp xếp không gian phù hợp.",
+    "en": "Moc offers cozy private rooms for groups of 8 to 20 guests. Please contact reception in advance to arrange the room."
+  },
+  "HIGH_CHAIR": {
+    "vi": "Nhà hàng có sẵn ghế ăn cho bé miễn phí. Bạn vui lòng ghi chú số lượng bé khi đặt bàn để Mộc chuẩn bị trước nhé.",
+    "en": "Complimentary high chairs are available. Please note the number of children when booking so we can prepare them for your table."
+  },
+  "BIRTHDAY": {
+    "vi": "Mộc hỗ trợ trang trí bàn sinh nhật nhẹ nhàng miễn phí và cho phép mang bánh kem từ ngoài vào (không phụ thu). Nếu cần set up riêng, bạn báo trước lễ tân nhé.",
+    "en": "We offer complimentary simple birthday table setup and allow outside cakes with no extra fee. For custom decorations, please notify reception in advance."
+  },
+  "PETS": {
+    "vi": "Khu vực sân vườn đón tiếp thú cưng nhỏ gọn, có dây dắt hoặc lồng mang theo. Khu trong nhà và phòng riêng xin phép không nhận thú cưng để đảm bảo không gian chung.",
+    "en": "Small leashed or carried pets are welcome in our garden area. Indoor dining rooms and private rooms are pet-free for all guests' comfort."
+  },
+  "PAYMENT": {
+    "vi": "Mộc nhận thanh toán bằng tiền mặt, chuyển khoản VietQR và thẻ Visa, Mastercard, JCB, NAPAS nội địa.",
+    "en": "We accept cash, VietQR bank transfer, and cards including Visa, Mastercard, JCB, and domestic NAPAS cards."
+  },
+  "VAT": {
+    "vi": "Giá niêm yết trên thực đơn chưa bao gồm thuế VAT theo quy định hiện hành. Nếu bạn cần xác nhận mức thuế áp dụng cho đoàn đông, lễ tân sẽ báo chi tiết.",
+    "en": "Listed menu prices do not include applicable VAT. Reception can confirm the exact tax rate for group bookings and set menus."
+  },
+  "INVOICE": {
+    "vi": "Mộc có xuất hóa đơn đỏ VAT điện tử. Bạn vui lòng cung cấp thông tin công ty (tên, mã số thuế, địa chỉ, email nhận hóa đơn) khi thanh toán tại quầy.",
+    "en": "Electronic VAT invoices are available. Please share your company name, tax code, address, and email at the counter when settling your bill."
+  },
+  "DEPOSIT": {
+    "vi": "Bàn lẻ dưới 8 khách không cần đặt cọc. Với nhóm từ 8 khách trở lên, phòng riêng hoặc đặt trước thực đơn giá trị cao, lễ tân sẽ liên hệ xác nhận mức cọc cụ thể.",
+    "en": "Bookings under 8 guests require no deposit. For groups of 8 or more, private rooms, or large pre-orders, reception will confirm deposit details directly."
+  }
+}

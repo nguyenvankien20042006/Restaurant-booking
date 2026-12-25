@@ -77,15 +77,15 @@ export default function HomePage() {
               <span className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-amber-200 font-label text-label-sm">
                 Mở cửa 10:00 – 22:00
               </span>
-              <a
-                href="#chat-title"
+              <Link
+                to="/chat"
                 className="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white font-label text-label-lg transition"
               >
                 <span className="material-symbols-outlined text-title-md text-amber-300" aria-hidden="true">
                   smart_toy
                 </span>
-                <span>Trợ lý đặt bàn</span>
-              </a>
+                <span>Trợ lý Mộc</span>
+              </Link>
               {user ? (
                 <>
                   <Link
@@ -279,7 +279,7 @@ export default function HomePage() {
           </details>
         </section>
 
-        <ChatPanel />
+        <ChatPanel key={user?.id ?? 'guest'} />
       </div>
     </div>
   )

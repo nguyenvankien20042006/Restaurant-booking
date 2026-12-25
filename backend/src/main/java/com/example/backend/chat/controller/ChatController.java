@@ -64,7 +64,8 @@ public class ChatController {
         }
 
         var visitor = owner == null ? UUID.randomUUID() : owner;
-        var result = chat.reply(input, ownerKey(authentication, visitor), customerId);
+        var result = chat.reply(input, ownerKey(authentication, visitor), customerId,
+                customerId != null && owner != null ? "guest:" + owner : null);
         var cookie = ResponseCookie.from(CHAT_COOKIE, visitor.toString())
                 .httpOnly(true).secure(request.isSecure()).sameSite("Strict").path("/api/v1/chat")
                 .maxAge(Duration.ofMinutes(30)).build();

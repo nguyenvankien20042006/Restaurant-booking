@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { listMenuCategories, listMenuItems, type MenuFilters } from '../api/menuApi'
 import { AccountFeedback } from '../components/account/AccountFields'
 import { MenuDishCard } from '../components/menu/MenuDishCard'
@@ -11,6 +12,7 @@ import type { MenuCategory, MenuItem } from '../types/api'
 import { readBookingCart, saveBookingCart } from '../utils/bookingCart'
 import type { BookingItem } from '../utils/booking'
 import { countCartDishes, menuError, toggleMenuCartItem } from '../utils/menu'
+import { formatVnd } from '../utils/format'
 
 export default function MenuPage() {
   const [categories, setCategories] = useState<MenuCategory[]>([])
@@ -103,6 +105,7 @@ export default function MenuPage() {
   const categoryNames = new Map(categories.map(({ id, name }) => [id, name]))
   const selectedIds = new Set(cart.map((entry) => entry.menuItemId))
   const cartCount = countCartDishes(cart)
+  const cartSubtotal = cart.reduce((sum, entry) => sum + Number(entry.expectedUnitPrice) * entry.quantity, 0)
 
   return (
     <section className="flex flex-col gap-gutter-lg" aria-labelledby="menu-title">
@@ -155,6 +158,27 @@ export default function MenuPage() {
               onToggleSelect={handleToggleDish}
             />
           ))}
+        </div>
+      )}
+
+      {cartCount > 0 && (
+        <div
+          id="sticky-cart-bar"
+          className="sticky bottom-3 z-20 bg-[#1B2E22]/95 backdrop-blur-md text-white border border-white/15 rounded-2xl px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 text-body-md">
+            <span className="material-symbols-outlined text-amber-300" aria-hidden="true">shopping_bag</span>
+            <span>
+              Đã chọn <strong className="font-mono tabular-nums">{cartCount}</strong> món · Tạm tính{' '}
+              <strong className="font-mono text-amber-300 tabular-nums">{formatVnd(cartSubtotal)}</strong>
+            </span>
+          </div>
+          <Link
+            to="/booking"
+            className="min-h-[44px] inline-flex items-center px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-[#1E140B] font-label text-label-lg no-underline shadow-md"
+          >
+            Đặt bàn ngay →
+          </Link>
         </div>
       )}
     </section>
