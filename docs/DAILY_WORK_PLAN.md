@@ -50,7 +50,7 @@ Trình tự thực hiện chuẩn:
 | `T15` | 4 | 2027-01-03 | QA & Integration Testing | `F04–F05` | 3h | `Đã xong` | https://trello.com/c/uUGaH09b |
 | `T16` | 5 | 2027-01-07 | Operations - Lễ tân (BE & FE) | `F06` | 4h | `Đã xong` | https://trello.com/c/kGe1klcq |
 | `T17` | 5 | 2027-01-09 | Operations & Job - Check-in/Sơ đồ | `F07` | 4h | `Đã xong` | https://trello.com/c/aeWiz3sy |
-| `T18` | 5 | 2027-01-10 | Chatbot AI (Backend) | `F10` | 4h | `Cần làm` | https://trello.com/c/6wE6EbaG |
+| `T18` | 5 | 2027-01-10 | Chatbot AI (Backend) | `F10` | 4h | `Đã xong` | https://trello.com/c/6wE6EbaG |
 | `T19` | 6 | 2027-01-13 | Chatbot AI (Frontend) | `F10` | 2h | `Cần làm` | https://trello.com/c/IgFLni5f |
 | `T20` | 6 | 2027-01-14 | Nghiệm thu, Load Test & Security | Toàn hệ thống | 4h | `Cần làm` | https://trello.com/c/SIrrjmcA |
 | `T21` | 6 | 2027-01-16 | DevOps VPS, OpenAPI & Backup | Hạ tầng | 3h | `Cần làm` | https://trello.com/c/WV6C9GLC |
@@ -431,15 +431,18 @@ Trình tự thực hiện chuẩn:
   ```
 
 #### Ngày 10/01/2027 — `T18`: Nâng cấp chatbot Gemini, tạo nháp và xác nhận đơn an toàn (`F10`)
-- **Trạng thái:** `Cần làm` | **Ước tính:** 4h | **Ưu tiên:** Trung bình (Nên có) | **Trello:** https://trello.com/c/6wE6EbaG
+- **Trạng thái:** `Đã xong` ngày 25/12/2026 | **Ước tính:** 4h | **Ưu tiên:** Trung bình (Nên có) | **Trello:** https://trello.com/c/6wE6EbaG
 - **Phạm vi kỹ thuật (`chat/`):**
   - Lưu trữ `chat_sessions` & `chat_drafts` (ngữ cảnh 30p, nháp hết hạn 10p, tối đa 10 lượt LLM theo `DR-04`).
   - Kết hợp `GeminiLlmAssistantClient` + `PiiSanitizer` với kiểm chứng dữ liệu thật từ `MenuItemService`, `FloorService` & `AvailabilityService`: chatbot hỏi bổ sung ngày/giờ/số người, tra đơn sắp tới cho khách đã đăng nhập, tạo nháp đặt bàn (không sinh đơn thật cho tới khi khách xác nhận).
   - `POST /api/v1/chat/drafts/{draftId}/confirm` kèm `Idempotency-Key` (kiểm tra chủ nháp, còn hạn 10p, kiểm tra lại bàn/giá, tạo đơn nguồn `CHATBOT`, trả `410 DRAFT_EXPIRED` nếu đã hết hạn/đã dùng với key khác).
 - **Checklist & Kiểm chứng:**
-  - [ ] Bảng/Store `chat_sessions` & `chat_drafts` + xác nhận nháp `Idempotency-Key`.
-  - [ ] Chặn LLM tự tạo đơn trái quyền (`NFR-S04`), xác thực mọi thẻ đề xuất từ DB.
-  - [ ] Kiểm thử 20 câu Việt–Anh (`AC-10.1..10.5`, `AC-IF.4`, `AC-S.2..S.4`).
+  - [x] Bảng/Store `chat_sessions` & `chat_drafts` + xác nhận nháp `Idempotency-Key`.
+  - [x] Chặn LLM tự tạo đơn trái quyền (`NFR-S04`), xác thực mọi thẻ đề xuất từ DB.
+  - [x] Kiểm thử 20 câu Việt–Anh (`AC-10.1..10.5`, `AC-IF.4`, `AC-S.2..S.4`).
+- **Kiểm chứng ngày 25/12/2026** — Backend `gradlew.bat --no-daemon --rerun-tasks test build jacocoTestReport` đạt 66/66 bài, không bỏ qua bài nào. Migration V8 và kiểm thử giao dịch chạy trên MySQL 8.0.46 riêng. Frontend đạt 30/30 bài, lint và build.
+- **Kết quả T18** — 10 câu Việt và 10 câu Anh qua HTTP cục bộ, 0 lỗi, p95 38 ms với bộ phân tích nội bộ. Kiểm thử Gemini riêng bằng máy chủ mô phỏng, gồm lọc dữ liệu, giới hạn 10 tin, từ chối lệnh trái quyền và trả liên kết biểu mẫu khi mất kết nối. Chưa đo thời gian gọi Gemini thật hoặc hiển thị widget (T19).
+- **Xác nhận nháp** — Kiểm tra quyền, hết hạn, mất bàn, đổi giá, hai yêu cầu đồng thời cùng khóa (201/200) và khác khóa (201/410). Mỗi nháp chỉ tạo một đơn. Xem hợp đồng trong [README](../README.md#api-chat-t18).
 - **Mẫu commit tiếng Việt:**
   ```text
   feat(chat): hoàn thành chatbot Gemini, quản lý nháp đặt bàn và xác nhận đơn an toàn ngày 10/01/2027
