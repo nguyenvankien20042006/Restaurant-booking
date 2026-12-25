@@ -2,6 +2,7 @@ package com.example.backend.booking;
 
 import com.example.backend.booking.entity.ReservationLog;
 import com.example.backend.booking.repository.ReservationLogRepository;
+import com.example.backend.chat.service.ChatSessions;
 import com.example.backend.iam.security.JwtService;
 import com.example.backend.job.ReservationExpirationJob;
 import jakarta.persistence.EntityManager;
@@ -73,6 +74,9 @@ class ReservationCreationIntegrationTests {
 
     @Autowired
     TestClock clock;
+
+    @Autowired
+    ChatSessions sessions;
 
     @Autowired
     EntityManager entityManager;
@@ -171,6 +175,9 @@ class ReservationCreationIntegrationTests {
     void removeOwnFixtures() {
         String users = "select id from users where email like " + SESSION_EMAILS;
         String reservations = "select id from reservations where customer_id in (" + users + ")";
+        jdbc.update("delete from chat_drafts where customer_id in (" + users + ")");
+        jdbc.update("delete from chat_sessions where owner_key in (select concat('user:', id) from users where email like "
+                + SESSION_EMAILS + ")");
         jdbc.update("delete from reservation_logs where reservation_id in (" + reservations + ")");
         jdbc.update("delete from idempotency_keys where caller_id in (" + users + ")");
         jdbc.update("delete from reservation_items where reservation_id in (" + reservations + ")");
@@ -1122,6 +1129,189 @@ class ReservationCreationIntegrationTests {
             if (row.getLong("id") == tableId) return row;
         }
         throw new AssertionError("Missing floor map table " + tableId);
+    }
+
+    @Test
+    void twentyBilingualPromptsReturnVerifiedCardsAndRespectAccountRateLimit() throws Exception {
+        long table = table();
+        long dish = dish("75000");
+        jdbc.update("update menu_items set vegetarian = true, allergens_declared = true where id = ?", dish);
+        var questions = List.of(
+                List.of("Xem thực đơn", "Gợi ý món chay", "Món không cay", "Món dưới 999", "Món không có cần tây",
+                        "Đặt bàn", "Đặt bàn ngày mai cho 4 người", "Đơn của tôi", "Bàn trống ngày mai 18h cho 2 khách",
+                        "Đặt bàn ngày mai lúc 19:30 cho 4 người"),
+                List.of("Show menu", "Recommend vegetarian dishes", "Not spicy food", "Dishes under 999",
+                        "Recommend dishes without celery", "Reserve a table", "Table for 4 tomorrow",
+                        "My upcoming bookings", "Table for 2 tomorrow at 6 pm", "Book tomorrow 19:30 for 4 people"));
+        var timings = new java.util.ArrayList<Long>();
+        for (int language = 0; language < questions.size(); language++) {
+            Actor customer = actor("CUSTOMER");
+            var prompts = questions.get(language);
+            for (int i = 0; i < prompts.size(); i++) {
+                var input = new JSONObject().put("message", prompts.get(i));
+                if (i >= 8) input.put("tableId", table);
+                long start = System.nanoTime();
+                var response = chat(customer, input);
+                timings.add(Duration.ofNanos(System.nanoTime() - start).toMillis());
+                var result = object(200, response);
+                assertEquals(language == 0 ? "vi" : "en", result.getString("language"), prompts.get(i));
+                var cards = result.getJSONArray("cards");
+                if (i <= 2) {
+                    assertTrue(cards.length() > 0, prompts.get(i));
+                    for (int j = 0; j < cards.length(); j++) {
+                        var card = cards.getJSONObject(j);
+                        var dbPrice = jdbc.queryForObject("select price from menu_items where id = ? and visible = true "
+                                + "and availability = 'AVAILABLE'", BigDecimal.class, card.getLong("menuItemId"));
+                        assertEquals(0, dbPrice.compareTo(new BigDecimal(card.getString("unitPrice"))));
+                    }
+                } else if (i <= 4) {
+                    assertTrue(result.getBoolean("fallback"), prompts.get(i));
+                    assertEquals(0, cards.length());
+                } else if (i <= 6) {
+                    assertTrue(result.getJSONObject("bookingForm").isNull("time"));
+                    assertTrue(result.isNull("draft"));
+                } else if (i == 7) {
+                    assertEquals(0, result.getJSONArray("reservations").length());
+                } else {
+                    var draft = result.getJSONObject("draft");
+                    assertEquals(table, draft.getJSONObject("table").getLong("id"));
+                    assertTrue(draft.getString("startTime").contains(i == 8 ? "T18:00" : "T19:30"));
+                }
+            }
+            assertEquals(0, orders(customer));
+            var limit = chat(customer, new JSONObject().put("message", "menu"));
+            assertError(429, "RATE_LIMITED", limit);
+            assertTrue(limit.headers().firstValue("Retry-After").isPresent());
+        }
+        timings.sort(Long::compare);
+        System.out.println("Chat HTTP 20 prompts, 0 errors, p95_ms=" + timings.get(18));
+        assertTrue(timings.get(18) <= 5000);
+    }
+
+    @Test
+    void guestGetsAvailabilityButNoDraftAndAccountSessionRefreshesOnlyForItsOwner() throws Exception {
+        long table = table();
+        var input = new JSONObject().put("message", "Table for 3 tomorrow at 7pm").put("tableId", table);
+        var guest = object(200, chat(null, input));
+        assertTrue(guest.getString("reply").contains("sign in"));
+        assertTrue(guest.isNull("draft"));
+        assertTrue(guest.getJSONObject("availability").getJSONArray("tables").length() > 0);
+        var customer = actor("CUSTOMER");
+        assertError(400, "VALIDATION_ERROR", chat(customer, new JSONObject().put("message", "   ")));
+        var initial = object(200, chat(customer, new JSONObject().put("message", "Đặt bàn ngày mai")));
+        var followUp = new JSONObject().put("sessionId", initial.getString("sessionId"));
+        clock.advance(Duration.ofMinutes(29));
+        object(200, chat(customer, followUp.put("message", "19h")));
+        clock.advance(Duration.ofMinutes(29));
+        var result = object(200, chat(customer, followUp.put("message", "3 guests").put("tableId", table)));
+        assertEquals("en", result.getString("language"));
+        assertEquals(3, result.getJSONObject("draft").getInt("partySize"));
+        assertError(400, "VALIDATION_ERROR", chat(customer, input.put("items",
+                new JSONArray().put(line(999999999, 2, "1")))));
+        assertEquals(0, orders(customer));
+    }
+
+    @Test
+    void chatDraftNeedsItsOwnerAndExplicitConfirmationAndReplaysAfterExpiry() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        Actor other = actor("CUSTOMER");
+        long table = table();
+        long dish = dish("75000.125");
+        var first = object(200, chat(owner, new JSONObject().put("message", "Đặt bàn " + DATE + " lúc 19h")));
+        assertTrue(first.getString("reply").contains("số khách"));
+        var selection = new JSONObject().put("message", "4 người").put("sessionId", first.getString("sessionId"))
+                .put("tableId", table).put("items", new JSONArray().put(line(dish, 2, "1")));
+        assertError(404, "CHAT_SESSION_NOT_FOUND", chat(other, selection));
+        var draft = object(200, chat(owner, selection)).getJSONObject("draft");
+        assertEquals(table, draft.getJSONObject("table").getLong("id"));
+        assertTrue(draft.getString("startTime").endsWith("+07:00"));
+        assertEquals(150000.25, draft.getDouble("estimatedTotal"));
+        assertEquals(0, orders(owner));
+        String id = draft.getString("draftId");
+        String key = key();
+        assertEquals(401, confirmDraft(null, id, key).statusCode());
+        assertEquals(403, confirmDraft(actor("ADMIN"), id, key).statusCode());
+        assertError(404, "DRAFT_NOT_FOUND", confirmDraft(other, id, key));
+        assertError(400, "VALIDATION_ERROR", confirmDraft(owner, id, null));
+        assertError(400, "VALIDATION_ERROR", confirmDraft(owner, id, "bad"));
+
+        var request = confirmRequest(owner, id, key);
+        var results = race(request, request);
+        assertEquals(List.of(200, 201), statuses(results), results.toString());
+        var created = object(201, byStatus(results, 201));
+        assertEquals("CHATBOT", created.getString("source"));
+        assertEquals("Booking Test", created.getString("contactName"));
+        assertEquals("0901234567", created.getString("contactPhone"));
+        assertEquals(150000.25, created.getDouble("estimatedTotal"));
+        assertEquals(created.getString("code"), object(200, byStatus(results, 200)).getString("code"));
+        assertEquals(1, orders(owner));
+        assertError(410, "DRAFT_EXPIRED", confirmDraft(owner, id, key()));
+        clock.advance(Duration.ofMinutes(10));
+        assertEquals(created.getString("code"), object(200, confirmDraft(owner, id, key)).getString("code"));
+
+        historicOrder(owner, table, "CONFIRMED");
+        var lookup = new JSONObject().put("message", "My reservations");
+        assertEquals(0, object(200, chat(other, lookup)).getJSONArray("reservations").length());
+        var own = object(200, chat(owner, lookup)).getJSONArray("reservations");
+        assertEquals(1, own.length());
+        assertEquals(created.getString("code"), own.getJSONObject(0).getString("code"));
+    }
+
+    @Test
+    void chatRechecksPriceTableAndExpiryAndRollsBackFailedConsumption() throws Exception {
+        Actor owner = actor("CUSTOMER");
+        long table = table();
+        long dish = dish("50000");
+        var input = new JSONObject().put("message", "Table for 4 people on " + DATE + " at 18:00")
+                .put("tableId", table).put("items", new JSONArray().put(line(dish, 1, "50000")));
+        var result = object(200, chat(owner, input));
+        String id = result.getJSONObject("draft").getString("draftId");
+        String second = object(200, chat(owner, input)).getJSONObject("draft").getString("draftId");
+        String key = key();
+        jdbc.update("update menu_items set price = 55000 where id = ?", dish);
+        assertError(409, "PRICE_CHANGED", confirmDraft(owner, id, key));
+        jdbc.update("update menu_items set price = 50000 where id = ?", dish);
+        object(201, post(actor("CUSTOMER"), key, body(table, "18:00")));
+        assertError(409, "TABLE_ALREADY_BOOKED", confirmDraft(owner, id, key));
+        assertTrue(object(200, chat(owner, input)).isNull("draft"));
+        clock.advance(Duration.ofMinutes(10));
+        assertError(410, "DRAFT_EXPIRED", confirmDraft(owner, id, key));
+        sessions.clearExpired();
+        assertError(410, "DRAFT_EXPIRED", confirmDraft(owner, second, key));
+        assertEquals(0, orders(owner));
+        clock.advance(Duration.ofMinutes(20));
+        assertError(404, "CHAT_SESSION_NOT_FOUND", chat(owner, input.put("sessionId", result.getString("sessionId"))));
+        sessions.clearExpired();
+        assertEquals(0, count("select count(*) from chat_sessions where id = ?", result.getString("sessionId")));
+    }
+
+    @Test
+    void twoDifferentKeysCannotConsumeOneDraftAndOneKeyCannotConfirmTwoDrafts() throws Exception {
+        Actor customer = actor("CUSTOMER");
+        var input = new JSONObject().put("message", "Đặt bàn ngày mai 18:00 cho 3 người").put("tableId", table());
+        String id = object(200, chat(customer, input)).getJSONObject("draft").getString("draftId");
+        String other = object(200, chat(customer, input)).getJSONObject("draft").getString("draftId");
+        String a = key();
+        String b = key();
+        var results = race(confirmRequest(customer, id, a), confirmRequest(customer, id, b));
+        assertEquals(List.of(201, 410), statuses(results));
+        assertEquals(1, orders(customer));
+        String used = results.get(0).statusCode() == 201 ? a : b;
+        assertError(409, "IDEMPOTENCY_KEY_REUSED", confirmDraft(customer, other, used));
+    }
+
+    private HttpResponse<String> chat(Actor actor, JSONObject input) throws Exception {
+        return http.send(jsonPost(actor, "/api/v1/chat/messages", input), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpRequest confirmRequest(Actor actor, String id, String key) {
+        var request = requestAt(actor, "/api/v1/chat/drafts/" + id + "/confirm");
+        if (key != null) request.header("Idempotency-Key", key);
+        return request.POST(HttpRequest.BodyPublishers.noBody()).build();
+    }
+
+    private HttpResponse<String> confirmDraft(Actor actor, String id, String key) throws Exception {
+        return http.send(confirmRequest(actor, id, key), HttpResponse.BodyHandlers.ofString());
     }
 
     private Actor actor(String role) {

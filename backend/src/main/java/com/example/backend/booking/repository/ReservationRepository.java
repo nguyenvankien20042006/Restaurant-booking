@@ -62,6 +62,9 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long>,
             """)
     Page<Reservation> findCustomerOrders(long customerId, ReservationStatus status, Pageable page);
 
+    List<Reservation> findByCustomerIdAndStatusInAndStartTimeGreaterThanOrderByStartTimeAsc(
+            long customerId, Collection<ReservationStatus> statuses, LocalDateTime now);
+
     long countByCustomerIdAndStatusInAndStartTimeGreaterThan(long customerId,
                                                               Collection<ReservationStatus> statuses,
                                                               LocalDateTime now);

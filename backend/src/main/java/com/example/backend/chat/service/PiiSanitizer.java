@@ -8,8 +8,11 @@ import java.util.regex.Pattern;
 public final class PiiSanitizer {
 
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
-    private static final Pattern PHONE = Pattern.compile("(?<!\\w)(?:\\+?84|0)(?:[\\s.-]?\\d){8,10}(?!\\d)");
-    private static final Pattern SECRET_TOKEN = Pattern.compile("(?i)\\b(?:bearer\\s+[A-Za-z0-9._-]+|AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,})");
+    private static final Pattern PHONE = Pattern.compile("(?<!\\d)(?:\\+?84|0|\\+\\d{1,3})(?:[\\s.()-]*\\d){8,12}(?!\\d)");
+    private static final Pattern SECRET_TOKEN = Pattern.compile(
+            "(?iu)\\b(?:bearer\\s+\\S+|AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,}"
+                    + "|eyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+"
+                    + "|(?:password|mật khẩu|api[_ -]?key|secret|token)\\s*[:=]\\s*\\S+)");
 
     private PiiSanitizer() {}
 

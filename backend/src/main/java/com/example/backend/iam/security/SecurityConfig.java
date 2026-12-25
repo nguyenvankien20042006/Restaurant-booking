@@ -55,6 +55,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/reservations/*/cancel").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/reservations/*/items").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/reservations/me").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/chat/drafts/*/confirm").hasRole("CUSTOMER")
                         .requestMatchers("/api/v1/chat/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/staff/**").hasAnyRole("RECEPTIONIST", "ADMIN")

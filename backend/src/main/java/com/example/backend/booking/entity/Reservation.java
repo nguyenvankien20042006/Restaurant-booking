@@ -87,7 +87,7 @@ public class Reservation {
 
     public Reservation(String code, long customerId, long tableId, LocalDateTime startTime, LocalDateTime endTime,
                        int partySize, String contactName, String contactPhone, String note, BigDecimal estimatedTotal,
-                       LocalDateTime now) {
+                       LocalDateTime now, String source) {
         this.code = code;
         this.customerId = customerId;
         this.tableId = tableId;
@@ -97,7 +97,7 @@ public class Reservation {
         this.contactName = contactName;
         this.contactPhone = contactPhone;
         this.note = note;
-        this.source = "WEB";
+        this.source = source;
         this.estimatedTotal = estimatedTotal;
         this.status = ReservationStatus.PENDING;
         this.createdAt = now;

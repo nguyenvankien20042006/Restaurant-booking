@@ -16,6 +16,7 @@ import com.example.backend.common.exception.ConflictException;
 import com.example.backend.common.exception.ValidationException;
 import com.example.backend.common.validation.VietnamesePhoneNumber;
 import com.example.backend.floor.service.FloorService;
+import com.example.backend.iam.dto.UserResponse;
 import com.example.backend.iam.service.AccountService;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.context.annotation.Profile;
@@ -40,12 +41,23 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 
 @Service
 @Profile("!health")
 public class ReservationCreationService {
 
-    private static final String ENDPOINT = "POST /api/v1/reservations";
+    private enum Operation {
+        WEB("POST /api/v1/reservations"),
+        CHATBOT("POST /api/v1/chat/drafts/{draftId}/confirm");
+
+        final String endpoint;
+
+        Operation(String endpoint) {
+            this.endpoint = endpoint;
+        }
+    }
+
     private static final String CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final DateTimeFormatter CODE_DATE = DateTimeFormatter.ofPattern("yyMMdd", Locale.ROOT);
     private static final int CODE_ATTEMPTS = 3;
@@ -86,11 +98,20 @@ public class ReservationCreationService {
     }
 
     public Result create(long customerId, String rawKey, ReservationCreateRequest request) {
-        String key = normalizeKey(rawKey);
-        String payloadHash = hash(request);
+        return execute(customerId, normalizeKey(rawKey), Operation.WEB, hash(request), ignored -> request);
+    }
+
+    // Resolve and consume the draft only on a new request, inside the same transaction as the order.
+    public Result confirmDraft(long customerId, String rawKey, UUID draftId,
+                               Function<UserResponse, ReservationCreateRequest> consumeDraft) {
+        return execute(customerId, normalizeKey(rawKey), Operation.CHATBOT, hash(draftId), consumeDraft);
+    }
+
+    private Result execute(long customerId, String key, Operation operation, String payloadHash,
+                           Function<UserResponse, ReservationCreateRequest> resolve) {
         for (int attempt = 1; ; attempt++) {
             try {
-                return transactions.execute(status -> createOrReplay(customerId, key, payloadHash, request));
+                return transactions.execute(status -> createOrReplay(customerId, key, operation, payloadHash, resolve));
             } catch (DataIntegrityViolationException ex) {
                 if (attempt >= CODE_ATTEMPTS || !isCodeCollision(ex)) {
                     throw ex;
@@ -101,10 +122,11 @@ public class ReservationCreationService {
         }
     }
 
-    private Result createOrReplay(long customerId, String key, String payloadHash, ReservationCreateRequest request) {
+    private Result createOrReplay(long customerId, String key, Operation operation, String payloadHash,
+                                  Function<UserResponse, ReservationCreateRequest> resolve) {
         // Serialize this customer's requests first, then acquire the table lock.
-        accounts.lockCustomerForBooking(customerId);
-        var existing = requests.findByCallerIdAndEndpointAndRequestKey(customerId, ENDPOINT, key);
+        var customer = accounts.lockCustomerForBooking(customerId);
+        var existing = requests.findByCallerIdAndEndpointAndRequestKey(customerId, operation.endpoint, key);
         if (existing.isPresent()) {
             IdempotencyRecord record = existing.get();
             if (!record.getPayloadHash().equals(payloadHash)) {
@@ -113,6 +135,7 @@ public class ReservationCreationService {
             return new Result(json.readValue(record.getResponseBody(), ReservationResponse.class), true);
         }
 
+        var request = resolve.apply(customer);
         LocalDateTime start = parseStart(request.startTime());
         String contactPhone = VietnamesePhoneNumber.normalize(request.contactPhone(), "contactPhone");
         long tableId = request.tableId().longValueExact();
@@ -127,7 +150,7 @@ public class ReservationCreationService {
         var quote = pricing.quote(request.items(), request.expectedTotal());
         LocalDateTime savedAt = now.truncatedTo(ChronoUnit.MICROS);
         Reservation order = orders.saveAndFlush(new Reservation(generateCode(start), customerId, tableId, start, end,
-                partySize, request.contactName(), contactPhone, request.note(), quote.total(), savedAt));
+                partySize, request.contactName(), contactPhone, request.note(), quote.total(), savedAt, operation.name()));
         List<ReservationItem> savedItems = items.saveAll(quote.items().stream()
                 .map(item -> new ReservationItem(order, item.id(), item.name(), item.unitPrice(), item.quantity(),
                         item.note()))
@@ -135,7 +158,7 @@ public class ReservationCreationService {
         logs.save(ReservationLog.creation(order));
 
         ReservationResponse response = ReservationResponse.from(order, table, savedItems);
-        requests.save(new IdempotencyRecord(customerId, ENDPOINT, key, payloadHash, json.writeValueAsString(response), savedAt));
+        requests.save(new IdempotencyRecord(customerId, operation.endpoint, key, payloadHash, json.writeValueAsString(response), savedAt));
         return new Result(response, false);
     }
 
@@ -165,7 +188,7 @@ public class ReservationCreationService {
                 && violation.getConstraintName().toLowerCase(Locale.ROOT).contains("uk_reservation_code");
     }
 
-    private String hash(ReservationCreateRequest request) {
+    private String hash(Object request) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(request));
             return HexFormat.of().formatHex(digest);

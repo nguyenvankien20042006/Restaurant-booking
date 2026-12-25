@@ -90,11 +90,12 @@ public class AccountService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void lockCustomerForBooking(long userId) {
+    public UserResponse lockCustomerForBooking(long userId) {
         UserAccount user = requireActive(users.findForUpdate(userId).orElse(null));
         if (user.getRole() != UserRole.CUSTOMER) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Only customers can create reservations");
         }
+        return UserResponse.from(user);
     }
 
     @Transactional

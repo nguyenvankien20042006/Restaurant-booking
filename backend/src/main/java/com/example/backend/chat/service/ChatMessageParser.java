@@ -19,14 +19,15 @@ import static com.example.backend.chat.service.ChatContext.Spice.*;
 final class ChatMessageParser {
 
     private static final Pattern VIETNAMESE = Pattern.compile(
-            "\\b(toi|minh|cho|mon|chay|duoi|muon|dat ban|nguoi|hom nay|ngay mai|xin chao|di ung|khong)\\b");
+            "\\b(toi|minh|cho|mon|chay|duoi|muon|dat ban|ban trong|nguoi|khach|hom nay|ngay mai|xin chao|di ung|khong|thuc don|tra cuu|don sap toi)\\b");
     private static final Pattern ENGLISH = Pattern.compile(
-            "\\b(i|hi|hello|please|show|recommend|under|table|reservation|people|guests|vegetarian|vegan|spicy|allergic|without|tomorrow|today)\\b");
+            "\\b(i|hi|hello|please|show|recommend|under|tables?|book|bookings?|reserve|reservations?|people|guests?|vegetarian|vegan|spicy|allergic|without|tomorrow|today|dishes|food|available)\\b");
     private static final Pattern BUDGET = Pattern.compile(
             "\\b(?:duoi|toi da|ngan sach|under|max|budget|up to)\\s+(\\d{1,12}(?:[.,]\\d{3})*)(?:\\s*(k)\\b)?");
     private static final Pattern PARTY = Pattern.compile("\\b(\\d{1,3})\\s*(?:nguoi|khach|people|guests?)\\b");
+    private static final Pattern TABLE_FOR = Pattern.compile("\\b(?:table for|party of) (\\d{1,3})\\b");
     private static final Pattern DATE = Pattern.compile("\\b\\d{4}-\\d{2}-\\d{2}\\b");
-    private static final Pattern TIME = Pattern.compile("\\b(\\d{1,2})(?::(\\d{2})|h(\\d{2})?)\\b");
+    private static final Pattern TIME = Pattern.compile("\\b(\\d{1,2})(?::(\\d{2})|h(\\d{2})?|(?=\\s*(?:am|pm)\\b))(?:\\s*(am|pm))?\\b");
     private static final Pattern EXCLUSION = Pattern.compile(
             "\\b(?:di ung(?: voi)?|allergic to|without|exclude|avoid|can't eat|cannot eat|tranh|khong co|khong an|no|khong)\\s+([^.!?;]+)");
     private static final Pattern ALLERGY_PREFIX = Pattern.compile("\\b(?:di ung(?: voi)?|allergic to)\\s+(?=[a-z])");
@@ -79,15 +80,17 @@ final class ChatMessageParser {
         unknown |= ALLERGY.matcher(ALLERGY_PREFIX.matcher(text).replaceAll("")).find();
 
         var intent = previous.intent();
-        if (text.matches(".*\\b(don cua toi|tra cuu don|my reservations?|my bookings?)\\b.*")) intent = LOOKUP;
-        else if (text.matches(".*\\b(dat ban|ban trong|table|booking|reserve|reservation)\\b.*")) intent = BOOKING;
-        else if (hasBudget || vegetarianRequest || spice != previous.spice() || hasExclusion || unknown
-                || text.matches(".*\\b(menu|thuc don|mon|goi y|recommend|dish|food)\\b.*")) intent = MENU;
+        if (text.matches(".*\\b(don cua toi|don sap toi|tra cuu don|my (upcoming )?(reservations?|bookings?))\\b.*")) intent = LOOKUP;
+        else if (text.matches(".*\\b(dat ban|ban trong|tables?|book|booking|reserve|reservation)\\b.*")) intent = BOOKING;
+        else if (hasBudget || vegetarianRequest || spice != previous.spice() || hasExclusion
+                || text.matches(".*\\b(menu|thuc don|mon|goi y|recommend|dishes|dish|food|vegan|allergy)\\b.*")) intent = MENU;
 
         var party = PARTY.matcher(text);
+        var tableFor = TABLE_FOR.matcher(text);
         Integer people = previous.partySize();
-        if (party.find()) {
-            int number = Integer.parseInt(party.group(1));
+        String size = party.find() ? party.group(1) : tableFor.find() ? tableFor.group(1) : null;
+        if (size != null) {
+            int number = Integer.parseInt(size);
             people = number >= 1 && number <= 20 ? number : null;
         }
         return new ChatContext(english, intent, amount, vegetarianRequest ? Boolean.TRUE : previous.vegetarian(),
@@ -111,6 +114,10 @@ final class ChatMessageParser {
         var match = TIME.matcher(text);
         if (!match.find()) return previous;
         int hour = Integer.parseInt(match.group(1));
+        if (match.group(4) != null) {
+            if (hour < 1 || hour > 12) return null;
+            hour = hour % 12 + ("pm".equals(match.group(4)) ? 12 : 0);
+        }
         String minutes = match.group(2) == null ? match.group(3) : match.group(2);
         int minute = minutes == null ? 0 : Integer.parseInt(minutes);
         return hour < 24 && minute < 60 ? LocalTime.of(hour, minute) : null;

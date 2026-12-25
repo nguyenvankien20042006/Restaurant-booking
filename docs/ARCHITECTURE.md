@@ -47,7 +47,7 @@ flowchart TD
 | `floor` | Khu vực, bàn ăn, trạng thái sơ đồ — F03 | T08 đã hoàn thành migration V4, API đọc và lọc bàn công khai, CRUD khu vực và bàn cho quản trị, cùng kiểm tra đơn liên quan và trả danh sách đơn cần đổi bàn khi ngừng sử dụng bàn. |
 | `booking` | Tìm bàn, đơn đặt, món đặt trước, kiểm tra chồng lấn — F04, F05 | T10 hoàn thành API tìm bàn và gợi ý thay thế. Khi tạo đơn PENDING ở T11, giao dịch khóa bản ghi khách trước bản ghi bàn, kiểm tra xung đột và lưu món, nhật ký cùng kết quả `Idempotency-Key`. API tra cứu kiểm tra quyền chủ đơn hoặc nhân viên. |
 | `operations` | Duyệt/từ chối/đổi bàn/hủy/check-in, sơ đồ vận hành — F06, F07 | T16 cung cấp API quầy lễ tân. T17 thêm tra cứu, check-in, hoàn thành và sơ đồ bàn. Module `booking` sở hữu trạng thái và khóa đơn, còn module `floor` khóa bàn khi cần kiểm tra chỗ trống hoặc đổi bàn. Cập nhật đơn và ghi nhật ký trong cùng giao dịch. |
-| `chat` | Hội thoại, session cookie 30p, rate limit, `LlmAssistantClient` port — F10 | Đã có parser + port LLM |
+| `chat` | Hội thoại Việt–Anh, Gemini, tra cứu và nháp đặt bàn — F10 | T18 lưu phiên 30 phút theo cookie hoặc tài khoản và nháp 10 phút theo khách hàng (V8). Gemini chỉ phân loại ý định. Dữ liệu thẻ lấy từ `menu` và `booking` thông qua các dịch vụ nghiệp vụ. Khi khách xác nhận, `booking` khóa khách, kiểm tra khóa gửi lại, gọi `chat` để khóa và dùng nháp rồi kiểm tra bàn, giá và lưu đơn trong cùng giao dịch. |
 | `job` | Tác vụ định kỳ xử lý quá hạn duyệt / `NO_SHOW` (`FR-07.04`, `NFR-R03.1`) | T17 quét đơn đến hạn mỗi 30 giây. Module `booking` khóa và kiểm tra lại từng đơn trước khi chuyển trạng thái và ghi nhật ký hệ thống trong cùng giao dịch. |
 
 ## 4. Phân tầng Frontend (`frontend/src`)

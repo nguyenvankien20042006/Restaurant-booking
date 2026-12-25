@@ -17,6 +17,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -46,12 +47,21 @@ public class ReservationReadService {
             throw new ValidationException("Invalid page", Map.of("page", "Invalid page number"));
         }
         var result = orders.findCustomerOrders(customerId, status, PageRequest.of(page, PAGE_SIZE, NEWEST_FIRST));
-        var tableIds = result.getContent().stream().map(Reservation::getTableId).distinct().toList();
+        return new CustomerPage(summaries(result.getContent()), page, PAGE_SIZE,
+                result.getTotalElements(), result.getTotalPages());
+    }
+
+    public List<Summary> upcoming(long customerId, LocalDateTime now) {
+        return summaries(orders.findByCustomerIdAndStatusInAndStartTimeGreaterThanOrderByStartTimeAsc(
+                customerId, List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED), now));
+    }
+
+    private List<Summary> summaries(List<Reservation> reservations) {
+        var tableIds = reservations.stream().map(Reservation::getTableId).distinct().toList();
         var tables = floor.findTableReferences(tableIds).stream()
                 .collect(Collectors.toMap(TableReference::id, Function.identity()));
-        var summaries = result.getContent().stream()
+        return reservations.stream()
                 .map(order -> Summary.from(order, tables.get(order.getTableId()))).toList();
-        return new CustomerPage(summaries, page, PAGE_SIZE, result.getTotalElements(), result.getTotalPages());
     }
 
     public ReservationResponse detail(long viewerId, boolean staff, String rawCode) {

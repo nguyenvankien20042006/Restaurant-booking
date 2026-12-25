@@ -1,74 +1,81 @@
 package com.example.backend.chat.service;
 
-import org.springframework.stereotype.Component;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import com.example.backend.chat.service.LlmAssistantClient.TurnMessage;
+import com.example.backend.common.exception.ResourceNotFoundException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.HashMap;
-import java.util.Map;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
-import java.util.function.UnaryOperator;
 
-@Component
+@Service
+@Profile("!health")
+@RequiredArgsConstructor
+@Transactional
 public class ChatSessions {
 
-    private static final Duration SESSION_TTL = Duration.ofMinutes(30);
-    private static final Duration MINUTE = Duration.ofMinutes(1);
-    private static final Duration DAY = Duration.ofDays(1);
-    private static final int MAX_SESSIONS = 2_048;
-    private static final int MAX_TRACKED_IPS = 4_096;
+    private final EntityManager db;
+    private final ObjectMapper json;
+    private final Clock clock;
 
-    private final Map<UUID, Session> sessions = new HashMap<>();
-    private final Map<String, ArrayDeque<Instant>> traffic = new HashMap<>();
-
-    synchronized Session update(UUID id, UUID owner, Instant now, UnaryOperator<ChatContext> change) {
-        sessions.values().removeIf(session -> !session.expiresAt().isAfter(now));
-        Session previous = sessions.get(id);
-        if (id != null && (previous == null || !previous.owner().equals(owner))) return null;
-        if (previous == null && sessions.size() >= MAX_SESSIONS) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Chat is temporarily busy");
+    public Session update(UUID id, String owner, String message) {
+        var row = id == null ? null : owned(id, owner);
+        var previous = row == null ? new State(ChatContext.empty(), List.of()) : json.readValue(row.stateJson, State.class);
+        var now = clock.instant();
+        var today = now.atZone(ChatService.RESTAURANT_ZONE).toLocalDate();
+        var context = ChatMessageParser.parse(message, previous.context(), today);
+        var turns = new ArrayList<>(previous.history());
+        turns.add(new TurnMessage("user", PiiSanitizer.sanitize(message)));
+        // Leave one slot for the current message on the next Gemini request.
+        if (turns.size() > 9) turns.remove(0);
+        var state = json.writeValueAsString(new State(context, turns));
+        var expiresAt = LocalDateTime.ofInstant(now, ZoneOffset.UTC).plusMinutes(30);
+        if (row == null) {
+            id = UUID.randomUUID();
+            db.persist(new ChatSession(id.toString(), owner, state, expiresAt));
+        } else {
+            row.stateJson = state;
+            row.expiresAt = expiresAt;
         }
-        UUID sessionId = previous == null ? UUID.randomUUID() : id;
-        var context = change.apply(previous == null ? ChatContext.empty() : previous.context());
-        var session = new Session(sessionId, owner, context, now.plus(SESSION_TTL));
-        sessions.put(sessionId, session);
-        return session;
+        return new Session(id, context, previous.history(), today);
     }
 
-    public synchronized boolean delete(UUID id, UUID owner, Instant now) {
-        sessions.values().removeIf(session -> !session.expiresAt().isAfter(now));
-        Session session = sessions.get(id);
-        if (session == null || !session.owner().equals(owner)) return false;
-        sessions.remove(id);
-        return true;
+    public void delete(UUID id, String owner) {
+        db.remove(owned(id, owner));
     }
 
-    public synchronized long retryAfterSeconds(String ip, Instant now) {
-        Instant yesterday = now.minus(DAY);
-        traffic.values().removeIf(history -> !history.getLast().isAfter(yesterday));
-        var history = traffic.get(ip);
-        if (history == null) {
-            if (traffic.size() >= MAX_TRACKED_IPS) return 60;
-            history = new ArrayDeque<>();
-            traffic.put(ip, history);
+    private ChatSession owned(UUID id, String owner) {
+        var row = db.find(ChatSession.class, id.toString(), LockModeType.PESSIMISTIC_WRITE);
+        if (row == null || !row.ownerKey.equals(owner) || !row.expiresAt.isAfter(utcNow())) {
+            throw new ResourceNotFoundException("CHAT_SESSION_NOT_FOUND", "Chat session unavailable");
         }
-        while (!history.isEmpty() && !history.getFirst().isAfter(yesterday)) history.removeFirst();
-
-        var minuteAgo = now.minus(MINUTE);
-        var recent = history.stream().filter(event -> event.isAfter(minuteAgo)).toList();
-        long minuteWait = recent.size() >= 10 ? secondsUntil(now, recent.get(0).plus(MINUTE)) : 0;
-        long dayWait = history.size() >= 100 ? secondsUntil(now, history.getFirst().plus(DAY)) : 0;
-        long wait = Math.max(minuteWait, dayWait);
-        if (wait == 0) history.addLast(now);
-        return wait;
+        return row;
     }
 
-    private static long secondsUntil(Instant now, Instant ends) {
-        return Duration.between(now, ends).plusNanos(999_999_999).toSeconds();
+    @Scheduled(fixedDelay = 60_000)
+    public void clearExpired() {
+        var now = utcNow();
+        db.createQuery("delete from ChatSession where expiresAt <= :now").setParameter("now", now).executeUpdate();
+        // Keep only ID and ownership for 404/410. Successful replay lives in idempotency_keys.
+        db.createQuery("update ChatDraft set proposal = null where expiresAt <= :now and proposal is not null")
+                .setParameter("now", now).executeUpdate();
     }
 
-    record Session(UUID id, UUID owner, ChatContext context, Instant expiresAt) {}
+    private LocalDateTime utcNow() {
+        return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    }
+
+    record State(ChatContext context, List<TurnMessage> history) {}
+    record Session(UUID id, ChatContext context, List<TurnMessage> history, LocalDate today) {}
 }
