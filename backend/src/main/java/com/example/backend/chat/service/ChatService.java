@@ -11,7 +11,6 @@ import com.example.backend.chat.dto.ChatMessageResponse.*;
 import com.example.backend.chat.service.ChatSessions.Cart;
 import com.example.backend.chat.service.ChatSessions.Session;
 import com.example.backend.chat.service.RestaurantKnowledge.Topic;
-import com.example.backend.common.config.RestaurantProperties;
 import com.example.backend.common.exception.BusinessRuleException;
 import com.example.backend.common.exception.ValidationException;
 import com.example.backend.floor.service.FloorService;
@@ -22,7 +21,6 @@ import org.springframework.stereotype.Service;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.regex.Pattern;
 
 import static com.example.backend.chat.dto.ChatMessageResponse.Action.*;
@@ -43,41 +41,68 @@ public class ChatService {
     private final ChatDraftService drafts;
     private final RestaurantKnowledge knowledge;
     private final FloorService floor;
-    private final RestaurantProperties properties;
 
     public ChatMessageResponse reply(ChatMessageRequest input, String owner, Long customerId, String guest) {
         var state = sessions.read(input.sessionId(), owner, guest);
         String text = normalize(input.message());
         boolean en = ChatMessageParser.english(text, input.language(), state.context().english());
-        boolean localOnly = ChatMessageParser.sensitive(text);
+        boolean blocked = ChatMessageParser.sensitive(text);
+        boolean localOnly = blocked || ChatMessageParser.classify(text) == LOOKUP || ChatMessageParser.allergy(text)
+                || PiiSanitizer.requiresLocalProcessing(input.message());
         var hint = localOnly ? null : classify(input.message(), state, en);
         return sessions.update(input, owner, guest, hint, session -> {
             var reply = new Reply(session, hint == null && !localOnly);
             if (customerId != null) reply.draft = drafts.current(customerId, session.cart.draftId());
-            if (reply.draft != null) reply.cart = reply.draft.items();
-            else if (!session.cart.items().isEmpty()) {
+            boolean cleared = false;
+            if (!session.cart.items().isEmpty()) {
                 try {
-                    reply.cart = menu.selected(session.cart.items(), session.context);
+                    reply.cart = menu.selected(session.cart.items(), session.context, false);
+                    if (reply.draft != null && !ChatMenu.sameSelection(reply.draft.items(), reply.cart)) {
+                        throw new ValidationException("Draft menu changed");
+                    }
                 } catch (ValidationException stale) {
+                    replace(reply, customerId, new Cart(session.cart.areaId(), session.cart.tableId(), List.of(), null), null);
+                    reply.cart = List.of();
                     reply.fallback = true;
+                    cleared = true;
                 }
             }
-            if (!localOnly && reply.intent != LOOKUP && (input.items() != null || input.tableId() != null || input.areaId() != null
-                    || ChatMenu.isEdit(text))) reply.intent = BOOKING;
+            var originalDraft = reply.draft;
             switch (reply.intent) {
                 case FAQ -> faq(reply, text, hint);
                 case CHITCHAT, HELP -> greet(reply, text, hint);
-                case MENU -> recommend(reply);
-                case BOOKING -> booking(reply, input, text, customerId);
+                case MENU -> recommend(reply, text, state.context());
+                case BOOKING -> {
+                    if (cleared) {
+                        reply.say("Bạn kiểm tra lại món trước khi tạo nháp mới nhé.", "Please review the menu before making a new draft.");
+                    } else {
+                        booking(reply, input, text, customerId);
+                    }
+                    // A failed revision must not leave an older proposal confirmable in another tab.
+                    if (originalDraft != null && originalDraft.equals(reply.draft)) {
+                        replace(reply, customerId, new Cart(session.cart.areaId(), null, session.cart.items(), null), null);
+                    }
+                }
                 case LOOKUP -> lookup(reply, customerId);
-                case HANDOFF, OUT_OF_SCOPE -> handoff(reply, text);
+                case HANDOFF, OUT_OF_SCOPE -> {
+                    if (ChatMessageParser.large(text) || ChatMessageParser.foodRisk(text)) {
+                        replace(reply, customerId, new Cart(session.cart.areaId(), null, session.cart.items(), null), null);
+                    }
+                    handoff(reply, text);
+                }
             }
-            if (ChatMessageParser.allergy(text) || (reply.intent == MENU || reply.intent == BOOKING) &&
-                    (session.context.unknownExclusion() || !session.context.excluded().isEmpty()
-                            || session.context.spice() != ChatContext.Spice.ANY)) {
-                reply.message = reply.message + (en
+            if (cleared) {
+                reply.message = (en ? "The previous selection was cleared because it could not be verified. "
+                        : "Mình đã bỏ lựa chọn cũ vì không xác minh được món còn phù hợp. ") + reply.message;
+            }
+            boolean foodSelection = (reply.intent == MENU || reply.intent == BOOKING)
+                    && (!session.context.excluded().isEmpty() || session.context.unknownExclusion()
+                    || session.context.spice() != ChatContext.Spice.ANY);
+            if (reply.intent != HANDOFF && (ChatMessageParser.foodRisk(text) || foodSelection)) {
+                String warning = en
                         ? " Please confirm ingredients and allergy risks directly with staff before ordering."
-                        : " Hãy xác nhận trực tiếp thành phần và nguy cơ dị ứng với nhân viên trước khi gọi món.");
+                        : " Hãy xác nhận trực tiếp thành phần và nguy cơ dị ứng với nhân viên trước khi gọi món.";
+                reply.message = reply.message.substring(0, Math.min(reply.message.length(), 900 - warning.length())) + warning;
             }
             return reply.build();
         });
@@ -85,7 +110,7 @@ public class ChatService {
 
     private ModelHint classify(String message, ChatSessions.State state, boolean english) {
         try {
-            return llmClient.generateReply(PiiSanitizer.sanitize(message), state.history(), english ? "en" : "vi")
+            return llmClient.generateReply(PiiSanitizer.sanitize(message), state.safeHistory(), english ? "en" : "vi")
                     .flatMap(ModelHint::parse).orElse(null);
         } catch (RuntimeException providerFailure) {
             // Provider errors may contain credentials or customer text. Use local rules without logging the payload.
@@ -140,7 +165,7 @@ public class ChatService {
         r.handoff = knowledge.contact(r.message, r.en);
     }
 
-    private void recommend(Reply r) {
+    private void recommend(Reply r, String text, ChatContext previous) {
         var context = r.session.context;
         r.cards = menu.recommend(context);
         if (r.cards.isEmpty()) {
@@ -156,6 +181,16 @@ public class ChatService {
             r.say("Mình gợi ý các món đang phục vụ. Mỗi lựa chọn đã tính theo khẩu phần",
                     "Here are available dishes. Each option is sized by serving");
             r.message += criteria.isEmpty() ? "." : " (" + String.join(", ", criteria) + ").";
+        }
+        if (ChatMessageParser.resetsAllFilters(text)) {
+            boolean clearedAllergy = !previous.excluded().isEmpty() || previous.unknownExclusion();
+            r.message += clearedAllergy
+                    ? (r.en
+                            ? " Menu filters have been reset (including allergy/dietary exclusions). Please tell us again or confirm with staff if you have allergies."
+                            : " Đã đặt lại bộ lọc món (bao gồm cả bộ lọc dị ứng/kiêng khem). Nếu bạn có dị ứng, vui lòng báo lại hoặc xác nhận với nhân viên.")
+                    : (r.en ? " Menu filters have been reset." : " Đã đặt lại bộ lọc món.");
+        } else if (ChatMessageParser.isFilterReset(text)) {
+            r.message += r.en ? " Updated your menu filters." : " Đã cập nhật lại bộ lọc món.";
         }
         r.chips = r.en ? List.of("Vegetarian dishes", "Not spicy food", "Find a table")
                 : List.of("Món chay", "Món không cay", "Tìm bàn trống");
@@ -196,7 +231,7 @@ public class ChatService {
             return;
         }
         try {
-            r.cart = menu.selected(selected, s.context);
+            r.cart = menu.selected(selected, s.context, input.items() == null);
         } catch (ValidationException invalid) {
             if (input.items() != null) throw invalid;
             r.say("Món đã chọn không còn phù hợp. Bạn kiểm tra lại thực đơn nhé.",
@@ -254,15 +289,6 @@ public class ChatService {
             return;
         }
         var start = form.date().atTime(form.time());
-        if (text.contains("tieng nua") || text.contains("gio nua") || text.matches(".*in \\d+ hours?.*")) {
-            var rules = properties.booking();
-            var earliest = times.now().plusMinutes(rules.minLeadTimeMinutes());
-            if (start.isBefore(earliest)) start = earliest;
-            var slot = start.toLocalDate().atTime(rules.openingTime());
-            while (slot.isBefore(start)) slot = slot.plusMinutes(rules.slotStepMinutes());
-            start = slot;
-            r.form = new BookingForm(form.url(), slot.toLocalDate(), slot.toLocalTime(), form.partySize());
-        }
         try {
             r.availability = availability.search(start, form.partySize(), area);
         } catch (BusinessRuleException invalid) {
@@ -277,8 +303,7 @@ public class ChatService {
                     "No matching table is available. Would another time or table work?");
             r.fallback = true;
             if (customerId == null) r.actions.add(LOGIN_REQUIRED);
-            if (r.draft == null) s.cart = new Cart(area, null, selected, null);
-            else r.cart = r.draft.items();
+            replace(r, customerId, new Cart(area, null, selected, null), null);
             return;
         }
         if (customerId == null) {
@@ -337,7 +362,7 @@ public class ChatService {
         }
 
         ChatMessageResponse build() {
-            if (draft != null) actions.add(CONFIRM_DRAFT);
+            if (draft != null && handoff == null) actions.add(CONFIRM_DRAFT);
             if (fallback || unavailable || intent == BOOKING) actions.add(OPEN_BOOKING_FORM);
             return new ChatMessageResponse(session.id, en ? "en" : "vi", message, fallback || unavailable, cards,
                     form, availability, draft, orders, intent, chips, handoff != null, handoff, actions, cart, guides, unavailable);

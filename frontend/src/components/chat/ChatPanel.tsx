@@ -5,7 +5,7 @@ import { ApiRequestError } from '../../api/httpClient'
 import type { ChatOptions, ChatResponse } from '../../types/api'
 import { bookingDateTime, bookingError } from '../../utils/booking'
 import { saveBookingCart } from '../../utils/bookingCart'
-import { changeQuantity, chatCart, chatPrefill, confirmationAttempt, remainingSeconds } from '../../utils/chat'
+import { canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../../utils/chat'
 import { formatVnd } from '../../utils/format'
 import { DraftPanel } from './DraftPanel'
 import './ChatPanel.css'
@@ -86,8 +86,15 @@ export default function ChatPanel() {
       if (!response.draft || response.actions?.includes('LOGIN_REQUIRED')) sheet.current?.close()
     } catch (cause) {
       sheet.current?.close()
+      // A lost edit response leaves us unsure which proposal the server accepted.
+      if (draft) {
+        setTurns(previous => previous.map(turn => turn.response === latest
+          ? { ...turn, response: { ...turn.response, actions: turn.response.actions?.filter(action => action !== 'CONFIRM_DRAFT') } }
+          : turn))
+      }
       if (cause instanceof ApiRequestError && cause.status === 404) {
         setSessionId(null)
+        setTurns([])
         setError(en ? 'Session expired. Please start a new chat.' : 'Phiên đã hết hạn. Bạn hãy bắt đầu hội thoại mới.')
       } else if (cause instanceof ApiRequestError && cause.status === 429) {
         setError((en ? 'Try again in ' : 'Thử lại sau ') + (cause.retryAfter ?? '60') + (en ? ' seconds.' : ' giây.'))
@@ -119,7 +126,7 @@ export default function ChatPanel() {
   }
 
   async function confirm() {
-    if (!draft || busy || !remainingSeconds(draft.expiresAt, Date.now()) || !seconds) return
+    if (!draft || !canConfirmDraft(latest) || busy || !remainingSeconds(draft.expiresAt, Date.now()) || !seconds) return
     setBusy(true)
     setError('')
     try {
@@ -127,7 +134,12 @@ export default function ChatPanel() {
       if (order) void navigate('/reservations/' + encodeURIComponent(order.code), { replace: true })
     } catch (cause) {
       sheet.current?.close()
-      if (cause instanceof ApiRequestError && cause.status === 410) {
+      if (cause instanceof ApiRequestError && cause.code === 'ALLERGENS_CHANGED') {
+        setTurns(previous => previous.map(turn => ({ ...turn, response: invalidateSelection(turn.response) })))
+        setError(en
+          ? 'Allergen information changed. Check with staff and select your dishes again.'
+          : 'Thông tin dị ứng đã thay đổi. Hãy xác nhận với nhân viên và chọn lại món.')
+      } else if (cause instanceof ApiRequestError && cause.status === 410) {
         setInvalidDraft(draft.draftId)
         setError(en ? 'Draft expired or used. Check your reservations.' : 'Nháp đã hết hạn hoặc đã dùng. Hãy kiểm tra Đơn của tôi.')
       } else {
@@ -143,8 +155,8 @@ export default function ChatPanel() {
   }
 
   function openForm() {
-    if (cart.length || draft) saveBookingCart(chatCart(cart))
-    void navigate('/booking', { state: { bookingPrefill: chatPrefill(latest) } })
+    if (cart.length) saveBookingCart(chatCart(cart))
+    void navigate('/booking', { state: { bookingPrefill: chatPrefill(latest), emptyChatCart: !cart.length } })
   }
 
   const editor = (
@@ -290,7 +302,7 @@ export default function ChatPanel() {
                           <button
                             className={`moc-dish-btn ${alreadyAdded ? 'moc-dish-btn-added' : ''}`}
                             type="button"
-                            disabled={busy || alreadyAdded}
+                            disabled={busy || alreadyAdded || response !== latest && Boolean(latest?.handoffToStaff || error)}
                             onClick={() => send((en ? 'Add ' : 'Thêm ') + card.name, { items: changeQuantity(cart, card, card.quantity) })}
                           >
                             {alreadyAdded

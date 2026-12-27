@@ -98,17 +98,19 @@ public class ReservationCreationService {
     }
 
     public Result create(long customerId, String rawKey, ReservationCreateRequest request) {
-        return execute(customerId, normalizeKey(rawKey), Operation.WEB, hash(request), ignored -> request);
+        return execute(customerId, normalizeKey(rawKey), Operation.WEB, hash(request), ignored -> new CheckedRequest(request, () -> {}));
     }
+
+    public record CheckedRequest(ReservationCreateRequest request, Runnable afterMenuLock) {}
 
     // Resolve and consume the draft only on a new request, inside the same transaction as the order.
     public Result confirmDraft(long customerId, String rawKey, UUID draftId,
-                               Function<UserResponse, ReservationCreateRequest> consumeDraft) {
+                               Function<UserResponse, CheckedRequest> consumeDraft) {
         return execute(customerId, normalizeKey(rawKey), Operation.CHATBOT, hash(draftId), consumeDraft);
     }
 
     private Result execute(long customerId, String key, Operation operation, String payloadHash,
-                           Function<UserResponse, ReservationCreateRequest> resolve) {
+                           Function<UserResponse, CheckedRequest> resolve) {
         for (int attempt = 1; ; attempt++) {
             try {
                 return transactions.execute(status -> createOrReplay(customerId, key, operation, payloadHash, resolve));
@@ -123,7 +125,7 @@ public class ReservationCreationService {
     }
 
     private Result createOrReplay(long customerId, String key, Operation operation, String payloadHash,
-                                  Function<UserResponse, ReservationCreateRequest> resolve) {
+                                  Function<UserResponse, CheckedRequest> resolve) {
         // Serialize this customer's requests first, then acquire the table lock.
         var customer = accounts.lockCustomerForBooking(customerId);
         var existing = requests.findByCallerIdAndEndpointAndRequestKey(customerId, operation.endpoint, key);
@@ -135,7 +137,8 @@ public class ReservationCreationService {
             return new Result(json.readValue(record.getResponseBody(), ReservationResponse.class), true);
         }
 
-        var request = resolve.apply(customer);
+        var checked = resolve.apply(customer);
+        var request = checked.request();
         LocalDateTime start = parseStart(request.startTime());
         String contactPhone = VietnamesePhoneNumber.normalize(request.contactPhone(), "contactPhone");
         long tableId = request.tableId().longValueExact();
@@ -148,6 +151,7 @@ public class ReservationCreationService {
         requireAvailable(customerId, tableId, start, end, now);
 
         var quote = pricing.quote(request.items(), request.expectedTotal());
+        checked.afterMenuLock().run();
         LocalDateTime savedAt = now.truncatedTo(ChronoUnit.MICROS);
         Reservation order = orders.saveAndFlush(new Reservation(generateCode(start), customerId, tableId, start, end,
                 partySize, request.contactName(), contactPhone, request.note(), quote.total(), savedAt, operation.name()));

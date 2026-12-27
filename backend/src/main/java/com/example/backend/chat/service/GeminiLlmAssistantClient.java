@@ -3,6 +3,7 @@ package com.example.backend.chat.service;
 import com.example.backend.common.config.RestaurantProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -13,6 +14,7 @@ import org.springframework.web.client.RestClientException;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,8 +39,23 @@ public class GeminiLlmAssistantClient implements LlmAssistantClient {
     private final RestaurantProperties.LlmProperties properties;
     private final RestClient restClient;
 
+    private final String endpoint;
+
+    @Autowired
     public GeminiLlmAssistantClient(RestaurantProperties properties) {
-        this.properties = properties.llm();
+        this(properties.llm(), trustedEndpoint(properties.llm()));
+    }
+
+    private static String trustedEndpoint(RestaurantProperties.LlmProperties config) {
+        if (config.apiUrl() == null || config.model() == null
+                || !config.apiUrl().matches("https://generativelanguage[.]googleapis[.]com/v1(beta)?/models/?")
+                || !config.model().matches("gemini-[a-zA-Z0-9._-]{1,100}")) return null;
+        return config.apiUrl().replaceFirst("/$", "") + "/" + config.model() + ":generateContent";
+    }
+
+    GeminiLlmAssistantClient(RestaurantProperties.LlmProperties properties, String endpoint) {
+        this.properties = properties;
+        this.endpoint = endpoint;
         Duration timeout = Duration.ofMillis(Math.min(5000, Math.max(100, this.properties.timeoutMs())));
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(timeout).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
@@ -48,7 +65,7 @@ public class GeminiLlmAssistantClient implements LlmAssistantClient {
 
     @Override
     public Optional<String> generateReply(String userMessage, List<TurnMessage> recentTurns, String language) {
-        if (!"gemini".equalsIgnoreCase(properties.provider()) || !properties.hasRealApiKey()) {
+        if (endpoint == null || !"gemini".equalsIgnoreCase(properties.provider()) || !properties.hasRealApiKey()) {
             return Optional.empty();
         }
         String sanitizedMessage = PiiSanitizer.sanitize(userMessage);
@@ -70,8 +87,14 @@ public class GeminiLlmAssistantClient implements LlmAssistantClient {
         }
         contents.add(new Content("user", List.of(new Part("[lang=" + language + "] " + sanitizedMessage))));
 
-        String endpoint = properties.apiUrl().replaceAll("/+$", "")
-                + "/" + properties.model() + ":generateContent";
+        Map<String, Object> generationConfig = new LinkedHashMap<>();
+        generationConfig.put("responseMimeType", "application/json");
+        generationConfig.put("responseJsonSchema", ModelHint.schema());
+        generationConfig.put("temperature", 0);
+        generationConfig.put("maxOutputTokens", 256);
+        if (properties.model() != null && properties.model().startsWith("gemini-2.5-flash")) {
+            generationConfig.put("thinkingConfig", Map.of("thinkingBudget", 0));
+        }
 
         try {
             GeminiResponse body = restClient.post()
@@ -80,8 +103,7 @@ public class GeminiLlmAssistantClient implements LlmAssistantClient {
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(new GeminiRequest(
                             new Content("system", List.of(new Part(SYSTEM_INSTRUCTION))),
-                            contents, Map.of("responseMimeType", "application/json",
-                                    "responseJsonSchema", ModelHint.schema(), "temperature", 0)))
+                            contents, generationConfig))
                     .retrieve()
                     .body(GeminiResponse.class);
 

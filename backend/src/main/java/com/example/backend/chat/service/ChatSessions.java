@@ -1,6 +1,8 @@
 package com.example.backend.chat.service;
 
 import com.example.backend.chat.dto.ChatMessageRequest;
+import com.example.backend.common.config.RestaurantProperties;
+import com.example.backend.chat.dto.ChatMessageResponse.Intent;
 import com.example.backend.chat.dto.ChatMessageRequest.Selection;
 import com.example.backend.chat.dto.ChatMessageResponse;
 import com.example.backend.chat.service.LlmAssistantClient.TurnMessage;
@@ -32,6 +34,8 @@ public class ChatSessions {
     private final EntityManager db;
     private final ObjectMapper json;
     private final Clock clock;
+    private final ChatDraftService drafts;
+    private final RestaurantProperties properties;
 
     @Transactional(readOnly = true)
     public State read(UUID id, String owner, String guest) {
@@ -51,10 +55,32 @@ public class ChatSessions {
         var now = clock.instant();
         var local = LocalDateTime.ofInstant(now, ChatService.RESTAURANT_ZONE);
         var text = ChatMessageParser.normalize(input.message());
-        var context = ChatMessageParser.parse(text, previous.context(), local, input.language(), hint);
-        var turns = new ArrayList<>(previous.history());
-        if (!ChatMessageParser.sensitive(text)) {
-            turns.add(new TurnMessage("user", PiiSanitizer.sanitize(input.message())));
+        var parsed = ChatMessageParser.parse(text, previous.context(), local, input.language(), hint);
+        boolean edit = parsed.intent() != Intent.HANDOFF && parsed.intent() != Intent.LOOKUP
+                && (input.items() != null || input.tableId() != null || input.areaId() != null || ChatMenu.isEdit(text));
+        boolean dishNameEdit = edit && !text.contains(",") && !ChatMessageParser.allergy(text)
+                && (ChatMenu.isEdit(text) || (input.items() != null && text.matches("^(?:them|add|cap nhat|update)\\b.*")));
+        var context = !edit ? parsed
+                : dishNameEdit
+                ? new ChatContext(parsed.english(), Intent.BOOKING,
+                        previous.context().budget(), previous.context().vegetarian(), previous.context().spice(),
+                        previous.context().excluded(), previous.context().unknownExclusion(),
+                        parsed.partySize(), parsed.date(), parsed.time(), parsed.evening())
+                : parsed.withIntent(Intent.BOOKING);
+        if (context.intent() == Intent.BOOKING && ChatMessageParser.relative(text)) {
+            var rules = properties.booking();
+            var earliest = local.plusMinutes(rules.minLeadTimeMinutes());
+            var start = context.date().atTime(context.time());
+            if (start.isBefore(earliest)) start = earliest;
+            var slot = start.toLocalDate().atTime(rules.openingTime());
+            if (rules.slotStepMinutes() <= 0) throw new IllegalStateException("Invalid booking slot interval");
+            while (slot.isBefore(start)) slot = slot.plusMinutes(rules.slotStepMinutes());
+            context = context.withSlot(slot);
+        }
+        // Discard legacy free text. Only server-generated intent labels may cross turns.
+        var turns = new ArrayList<>(previous.safeHistory());
+        if (context.intent() != Intent.HANDOFF && context.intent() != Intent.LOOKUP) {
+            turns.add(new TurnMessage("user", "intent=" + context.intent().name()));
             if (turns.size() > 9) turns.remove(0);
         }
 
@@ -76,6 +102,10 @@ public class ChatSessions {
     public void delete(UUID id, String owner) {
         var row = db.find(ChatSession.class, id.toString(), LockModeType.PESSIMISTIC_WRITE);
         requireOwner(row, owner, null);
+        var cart = json.readValue(row.stateJson, State.class).cart();
+        if (cart != null && cart.draftId() != null && owner.startsWith("user:")) {
+            drafts.supersede(Long.parseLong(owner.substring(5)), cart.draftId());
+        }
         db.remove(row);
     }
 
@@ -100,6 +130,12 @@ public class ChatSessions {
     }
 
     record State(ChatContext context, List<TurnMessage> history, Cart cart) {
+        List<TurnMessage> safeHistory() {
+            return history.stream().filter(turn -> "user".equals(turn.role()) &&
+                    java.util.Arrays.stream(Intent.values()).anyMatch(intent -> ("intent=" + intent).equals(turn.content())))
+                    .limit(9).toList();
+        }
+
         static State empty() {
             return new State(ChatContext.empty(), List.of(), null);
         }

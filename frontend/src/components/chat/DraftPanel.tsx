@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { ChatOptions, ChatResponse } from '../../types/api'
 import { bookingDateTime, bookingTotal, restaurantDate } from '../../utils/booking'
-import { changeQuantity, chatCart, chatPrefill } from '../../utils/chat'
+import { canConfirmDraft, changeQuantity, chatCart, chatPrefill } from '../../utils/chat'
 import { formatVnd } from '../../utils/format'
 
 type Props = {
@@ -148,6 +148,9 @@ export function DraftPanel({ language, response, seconds, busy, onSend, confirm,
               <div key={dish.menuItemId} className="moc-line">
                 <div className="moc-line-info">
                   <strong>{dish.name}</strong>
+                  {!dish.allergensDeclared
+                    ? <small>{en ? 'Allergens not declared' : 'Chưa khai báo dị ứng'}</small>
+                    : dish.allergens?.length ? <small>{dish.allergens.join(', ')}</small> : null}
                   <b>{formatVnd(dish.total, language)}</b>
                 </div>
                 <div className="moc-qty-controls">
@@ -185,7 +188,7 @@ export function DraftPanel({ language, response, seconds, busy, onSend, confirm,
           <button
             type="button"
             className="moc-solid"
-            disabled={busy || expired || dirty}
+            disabled={busy || expired || dirty || !canConfirmDraft(response)}
             onClick={confirm}
           >
             {en ? 'Confirm & create booking' : 'Xác nhận đặt bàn'}

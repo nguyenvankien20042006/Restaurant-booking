@@ -32,7 +32,8 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
   const [search, setSearch] = useState<BookingSearch | null>(initial?.search ?? null)
   const [result, setResult] = useState<Availability | null>(null)
   const [choice, setChoice] = useState<BookingChoice | null>(initial?.choice ?? null)
-  const [items, setItems] = useState<BookingItem[]>(() => initial?.items ?? readBookingCart())
+  const [items, setItems] = useState<BookingItem[]>(() => initial?.items
+    ?? (location.state?.emptyChatCart === true ? [] : readBookingCart()))
   const [confirmed, setConfirmed] = useState<Reservation | null>(null)
 
   function changeItems(selected: BookingItem[]) {

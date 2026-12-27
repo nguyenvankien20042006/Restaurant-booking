@@ -6,6 +6,17 @@ export function remainingSeconds(expiresAt: string, now: number) {
   return Number.isFinite(expiry) ? Math.max(0, Math.ceil((expiry - now) / 1000)) : 0
 }
 
+export function canConfirmDraft(response?: ChatResponse) {
+  return Boolean(response?.draft && !response.handoffToStaff && response.actions?.includes('CONFIRM_DRAFT'))
+}
+
+export function invalidateSelection(response: ChatResponse): ChatResponse {
+  return {
+    ...response, draft: null, cart: [], cards: [], availability: null,
+    actions: response.actions?.filter(action => action !== 'CONFIRM_DRAFT'),
+  }
+}
+
 export function chatCart(items: MenuCard[]): BookingItem[] {
   return items.map(({ menuItemId, name, quantity, unitPrice }) => ({
     menuItemId, name, quantity, expectedUnitPrice: String(unitPrice),

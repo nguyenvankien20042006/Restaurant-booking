@@ -32,7 +32,9 @@ public record RestaurantProperties(
             int jwtExpirationHours,
             String bootstrapAdminEmail,
             String bootstrapAdminPassword
-    ) {}
+    ) {
+        @Override public String toString() { return "SecurityProperties[redacted]"; }
+    }
 
     public record LlmProperties(
             String provider,
@@ -42,6 +44,8 @@ public record RestaurantProperties(
             int timeoutMs,
             int maxTurns
     ) {
+        @Override public String toString() { return "LlmProperties[redacted]"; }
+
         public boolean hasRealApiKey() {
             return apiKey != null && !apiKey.isBlank() && !apiKey.matches("(?i)(mock|fake|dummy|test|placeholder|your[-_]).*");
         }

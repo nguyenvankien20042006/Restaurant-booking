@@ -10,6 +10,8 @@ import com.example.backend.common.exception.ApiException;
 import com.example.backend.common.exception.ResourceNotFoundException;
 import com.example.backend.common.exception.ValidationException;
 import com.example.backend.iam.dto.UserResponse;
+import com.example.backend.menu.service.MenuItemService;
+import com.example.backend.common.exception.ConflictException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +40,7 @@ public class ChatDraftService {
     private final ReservationCreationService creation;
     private final RestaurantProperties properties;
     private final Clock clock;
+    private final MenuItemService menu;
 
     @Transactional
     public Draft propose(long customerId, AvailabilityResponse slot, AvailabilityResponse.Table table,
@@ -68,7 +71,7 @@ public class ChatDraftService {
         return creation.confirmDraft(customerId, key, draftId, customer -> consume(draftId, customer));
     }
 
-    private ReservationCreateRequest consume(UUID draftId, UserResponse customer) {
+    private ReservationCreationService.CheckedRequest consume(UUID draftId, UserResponse customer) {
         var row = db.find(ChatDraft.class, draftId.toString(), LockModeType.PESSIMISTIC_WRITE);
         if (row == null || row.customerId != customer.id()) {
             throw new ResourceNotFoundException("DRAFT_NOT_FOUND", "Draft not found");
@@ -87,8 +90,20 @@ public class ChatDraftService {
         row.proposal = null; // Rolled back together with the booking if any recheck fails.
         var items = draft.items().stream().map(item -> new ReservationCreateRequest.Item(
                 BigDecimal.valueOf(item.menuItemId()), BigDecimal.valueOf(item.quantity()), item.unitPrice(), null)).toList();
-        return new ReservationCreateRequest(BigDecimal.valueOf(draft.table().id()),
+        var request = new ReservationCreateRequest(BigDecimal.valueOf(draft.table().id()),
                 draft.startTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME), BigDecimal.valueOf(draft.partySize()),
                 customer.fullName(), customer.phone(), null, items, draft.estimatedTotal());
+        return new ReservationCreationService.CheckedRequest(request, () -> {
+            // Pricing holds the item locks until commit. Compare against what the guest actually saw.
+            for (var item : draft.items()) {
+                var current = menu.getPublicItem(item.menuItemId());
+                if (!ChatMenu.sameAllergens(item, current.allergensDeclared(), current.allergens())) {
+                    throw new ConflictException("ALLERGENS_CHANGED", "Allergen information changed. Review the menu with staff.");
+                }
+            }
+            if (!row.expiresAt.isAfter(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))) {
+                throw new ApiException(HttpStatus.GONE, "DRAFT_EXPIRED", "Draft expired");
+            }
+        });
     }
 }

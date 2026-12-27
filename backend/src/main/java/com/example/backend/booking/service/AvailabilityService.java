@@ -4,6 +4,7 @@ import com.example.backend.booking.dto.AvailabilityResponse;
 import com.example.backend.booking.dto.AvailabilityResponse.Alternative;
 import com.example.backend.booking.dto.AvailabilityResponse.Table;
 import com.example.backend.booking.repository.ReservationRepository.TableInterval;
+import com.example.backend.common.exception.BusinessRuleException;
 import com.example.backend.common.exception.ValidationException;
 import com.example.backend.floor.dto.FloorResponses.AreaResponse;
 import com.example.backend.floor.dto.FloorResponses.TableResponse;
@@ -40,6 +41,7 @@ public class AvailabilityService {
         this.reservations = reservations;
     }
 
+    @Transactional(readOnly = true, noRollbackFor = BusinessRuleException.class)
     public AvailabilityResponse search(LocalDateTime start, int partySize, Long areaId) {
         if (partySize < 1 || partySize > 20) {
             throw new ValidationException("Invalid partySize", Map.of("partySize", "Must be between 1 and 20"));

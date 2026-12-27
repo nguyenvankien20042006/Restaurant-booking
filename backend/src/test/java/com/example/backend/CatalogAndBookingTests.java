@@ -132,6 +132,18 @@ class CatalogAndBookingTests {
     }
 
     @Test
+    void privateMessageIsNeitherSentToTheModelNorStoredInHistory() throws Exception {
+        var response = chat("Email của tôi là private@example.test, SĐT ０９１２３４５６７８", null, null);
+        assertEquals(200, response.statusCode());
+        org.mockito.Mockito.verifyNoInteractions(llm);
+        var session = new org.json.JSONObject(response.body()).getString("sessionId");
+        var state = jdbc.queryForObject("select state_json from chat_sessions where id = ?", String.class, session);
+        assertFalse(state.contains("private"));
+        assertFalse(state.contains("０９１２"));
+        assertFalse(state.contains("0912"));
+    }
+
+    @Test
     void chatRecommendsOnlyDeclaredOrderableDishesWithinBudget() throws Exception {
         when(llm.generateReply(any(), any(), any())).thenReturn(Optional.of("""
                 {"intent":"MENU","slot":"VEGETARIAN","knowledgeTopics":[]}

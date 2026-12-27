@@ -20,6 +20,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -55,8 +57,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/reservations/*/cancel").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/reservations/*/items").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/reservations/me").hasRole("CUSTOMER")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/chat/drafts/*/confirm").hasRole("CUSTOMER")
-                        .requestMatchers("/api/v1/chat/**").permitAll()
+                        .requestMatchers("/api/v1/chat/drafts/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/v1/chat/**")
+                        .access((authn, context) -> new AuthorizationDecision(
+                                context.getRequest().getHeader(HttpHeaders.AUTHORIZATION) == null
+                                        || authn.get() instanceof UsernamePasswordAuthenticationToken
+                                        && authn.get().isAuthenticated()))
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/staff/**").hasAnyRole("RECEPTIONIST", "ADMIN")
                         .requestMatchers("/api/v1/**").authenticated()

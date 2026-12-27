@@ -5,6 +5,7 @@ import com.example.backend.chat.dto.ChatMessageRequest.Selection;
 import com.example.backend.chat.dto.ChatMessageResponse.MenuCard;
 import com.example.backend.common.exception.ValidationException;
 import com.example.backend.menu.dto.MenuItemResponse;
+import com.example.backend.menu.entity.MenuAllergen;
 import com.example.backend.menu.service.MenuItemService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
@@ -25,7 +26,7 @@ import static com.example.backend.chat.service.ChatMessageParser.normalize;
 @RequiredArgsConstructor
 class ChatMenu {
     private static final Pattern EDIT = Pattern.compile(
-            "^(?:please |cho (?:toi|minh) )?(them|add|remove|bo|bot|xoa|doi|set|change)\\s+(?:(\\d{1,3})\\s+)?(?:phan |suat )?(.+?)(?: (?:thanh|to|x) (\\d{1,3}))?[.!?]*$");
+            "^(?:please |cho (?:toi|minh) )?(them|add|remove|bo|bot|xoa|doi|set|change)\\s+(?:(\\d{1,3})\\s+)?(?:phan |suat |mon |dish )?(.+?)(?: (?:thanh|to) (\\d{1,3})| x\\s*(\\d{1,3}))?[.!?]*$");
     private final MenuItemService menu;
 
     List<MenuCard> recommend(ChatContext context) {
@@ -55,8 +56,30 @@ class ChatMenu {
                 item.price().multiply(BigDecimal.valueOf(quantity)), item.allergens(), item.allergensDeclared());
     }
 
+    static boolean sameSelection(List<MenuCard> saved, List<MenuCard> current) {
+        if (saved.size() != current.size()) return false;
+        for (int i = 0; i < saved.size(); i++) {
+            var old = saved.get(i);
+            var item = current.get(i);
+            if (old.menuItemId() != item.menuItemId() || old.quantity() != item.quantity()
+                    || old.unitPrice().compareTo(item.unitPrice()) != 0
+                    || !sameAllergens(old, item.allergensDeclared(), item.allergens())) return false;
+        }
+        return true;
+    }
+
+    static boolean sameAllergens(MenuCard saved, boolean declared,
+                                 List<MenuAllergen> allergens) {
+        if (saved.allergensDeclared() == null || saved.allergensDeclared() != declared) return false;
+        if (!declared) return saved.allergens() == null && allergens == null;
+        return saved.allergens() != null && allergens != null
+                && Set.copyOf(saved.allergens()).equals(Set.copyOf(allergens));
+    }
+
     static boolean isEdit(String text) {
-        return EDIT.matcher(text).matches() && !text.matches(".*\\b(ban|table|guests?|people|nguoi|khach|gio|ngay|time|date|\\d+h\\d*)\\b.*")
+        return EDIT.matcher(text).matches()
+                && !ChatMessageParser.isFilterReset(text)
+                && !text.matches(".*\\b(ban|table|guests?|people|nguoi|khach|gio|ngay|time|date|\\d+h\\d*)\\b.*")
                 && !text.contains(":");
     }
 
@@ -79,7 +102,7 @@ class ChatMenu {
         long id = matches.get(0).id();
         var result = new ArrayList<>(session.cart.items());
         int previous = result.stream().filter(item -> item.menuItemId() == id).mapToInt(Selection::quantity).sum();
-        String count = edit.group(4) != null ? edit.group(4) : edit.group(2);
+        String count = edit.group(4) != null ? edit.group(4) : edit.group(5) != null ? edit.group(5) : edit.group(2);
         int quantity = count == null ? 1 : Integer.parseInt(count);
         int next = switch (edit.group(1)) {
             case "add", "them" -> previous + quantity;
@@ -93,6 +116,10 @@ class ChatMenu {
     }
 
     List<MenuCard> selected(List<Selection> selections, ChatContext context) {
+        return selected(selections, context, true);
+    }
+
+    List<MenuCard> selected(List<Selection> selections, ChatContext context, boolean enforceBudget) {
         if (selections.isEmpty()) return List.of();
         var catalog = eligible(context);
         var seen = new HashSet<Long>();
@@ -106,7 +133,7 @@ class ChatMenu {
             cards.add(card);
             total = total.add(card.total());
         }
-        if (context.budget() != null && total.compareTo(context.budget()) > 0) {
+        if (enforceBudget && context.budget() != null && total.compareTo(context.budget()) > 0) {
             throw new ValidationException("Selected dishes exceed budget");
         }
         return cards;

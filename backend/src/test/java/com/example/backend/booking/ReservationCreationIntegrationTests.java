@@ -46,6 +46,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -55,7 +56,8 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "app.chat.allow-sample-knowledge=true")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ReservationCreationIntegrationTests {
 
@@ -183,6 +185,8 @@ class ReservationCreationIntegrationTests {
         jdbc.update("delete from idempotency_keys where caller_id in (" + users + ")");
         jdbc.update("delete from reservation_items where reservation_id in (" + reservations + ")");
         jdbc.update("delete from reservations where customer_id in (" + users + ")");
+        jdbc.update("delete from menu_item_allergens where menu_item_id in (select id from menu_items where category_id = ?)",
+                categoryId);
         jdbc.update("delete from menu_items where category_id = ?", categoryId);
         jdbc.update("delete from menu_categories where id = ?", categoryId);
         jdbc.update("delete from dining_tables where area_id in (?, ?)", areaId, secondAreaId);
@@ -1387,6 +1391,60 @@ class ReservationCreationIntegrationTests {
         assertEquals(1, orders(customer));
         String used = results.get(0).statusCode() == 201 ? a : b;
         assertError(409, "IDEMPOTENCY_KEY_REUSED", confirmDraft(customer, other, used));
+    }
+
+    @Test
+    void roundedRelativeTimePersistsAcrossTurns() throws Exception {
+        var user = actor("CUSTOMER");
+        var first = object(200, chat(user, new JSONObject().put("message", "in 2 hours")));
+        var form = first.getJSONObject("bookingForm");
+        assertTrue(form.getString("time").matches("[0-9]{2}:(00|30)(:00)?"));
+        var next = object(200, chat(user, new JSONObject().put("message", "4 guests")
+                .put("sessionId", first.getString("sessionId"))));
+        assertEquals(form.getString("time"), next.getJSONObject("bookingForm").getString("time"));
+        assertEquals(form.getString("date"), next.getJSONObject("bookingForm").getString("date"));
+    }
+
+    @Test
+    void invalidCredentialsDoNotFallBackToGuestChat() throws Exception {
+        var invalid = new Actor(0L, "invalid");
+        assertError(401, "AUTH_TOKEN_INVALID", chat(invalid, new JSONObject().put("message", "My bookings")));
+    }
+
+    @Test
+    void allergyDisclosureAndInvalidTimeRevokeOldDraftEvenInAnotherTab() throws Exception {
+        var user = actor("CUSTOMER");
+        long dish = dish("85000");
+        long table = table();
+        for (var message : List.of("dị ứng đậu phộng nặng", "without milk", "23:30", "25 guests")) {
+            var response = object(200, chat(user, new JSONObject().put("message", "Table for 4 " + DATE + " 19:00")
+                    .put("tableId", table).put("items", new JSONArray().put(line(dish, 1, "85000")))));
+            String id = response.getJSONObject("draft").getString("draftId");
+            var change = new JSONObject().put("sessionId", response.getString("sessionId")).put("message", message);
+            var revised = object(200, chat(user, change));
+            assertTrue(revised.isNull("draft"));
+            assertFalse(revised.getJSONArray("actions").toString().contains("CONFIRM_DRAFT"));
+            if (message.contains("nặng") || message.equals("25 guests")) assertTrue(revised.getBoolean("handoffToStaff"));
+            if (message.equals("25 guests")) assertTrue(revised.getJSONObject("bookingForm").isNull("partySize"));
+            assertError(410, "DRAFT_EXPIRED", confirmDraft(user, id, key()));
+        }
+        assertEquals(0, orders(user));
+    }
+
+    @Test
+    void rechecksAllergensUnderLockAndRevokesDraftOnSessionDeletion() throws Exception {
+        var user = actor("CUSTOMER");
+        long dish = dish("85000");
+        jdbc.update("update menu_items set allergens_declared = true where id = ?", dish);
+        var response = object(200, chat(user, new JSONObject().put("message", "Table for 4 " + DATE + " 19:00")
+                .put("tableId", table()).put("items", new JSONArray().put(line(dish, 1, "85000")))));
+        String id = response.getJSONObject("draft").getString("draftId");
+        jdbc.update("insert into menu_item_allergens (menu_item_id, allergen) values (?, 'MILK')", dish);
+        assertError(409, "ALLERGENS_CHANGED", confirmDraft(user, id, key()));
+        var delete = requestAt(user, "/api/v1/chat/sessions/" + response.getString("sessionId")).DELETE().build();
+        assertEquals(204, http.send(delete, HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertError(410, "DRAFT_EXPIRED", confirmDraft(user, id, key()));
+        assertEquals(0, orders(user));
     }
 
     private HttpResponse<String> chat(Actor actor, JSONObject input) throws Exception {

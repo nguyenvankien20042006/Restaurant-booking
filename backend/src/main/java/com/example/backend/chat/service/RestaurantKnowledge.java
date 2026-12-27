@@ -5,6 +5,7 @@ import com.example.backend.chat.dto.ChatMessageResponse.HandoffInfo;
 import com.example.backend.common.config.RestaurantProperties;
 import com.example.backend.common.config.RestaurantProperties.BookingProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
@@ -20,7 +21,7 @@ import java.util.regex.Pattern;
 @Profile("!health")
 public class RestaurantKnowledge {
     enum Topic {
-        HOURS("mo cua|dong cua|gio hoat dong|mo luc|nghi luc|phuc vu den|gio phuc vu|may gio mo|may gio dong|open|opens|opening|hours of operation|business hours|close|closing"),
+        HOURS("mo cua|dong cua|gio hoat dong|mo luc|mo den|hoat dong den|lam viec den|may gio nghi|nghi luc|phuc vu den|gio phuc vu|may gio mo|may gio dong|gio mo|gio dong|nha hang mo|quan mo|open|opens|opening|hours of operation|business hours|close|closing"),
         LAST("gio cuoi|nhan ban cuoi|gio chot|muon nhat|last (booking|seating|reservation)|latest"),
         DURATION("bao lau duoc ngoi|ngoi.*bao lau|moi luot|thoi luong|dung ban|su dung ban|an trong bao lau|duoc an bao lau|how long.*(stay|dine|sit|seating|reservation lasts?)|duration"),
         LEAD("dat truoc (bao|toi|it|som|may|duoc|trong)|dat ban toi thieu|dat ban toi da|dat ban truoc|truoc bao lau de dat|som nhat|advance|lead time|how early|minimum notice|how far ahead"),
@@ -56,15 +57,25 @@ public class RestaurantKnowledge {
     private record Translation(String vi, String en) {}
 
     @Autowired
-    public RestaurantKnowledge(RestaurantProperties properties, ObjectMapper json) throws IOException {
-        this(properties, json, new ClassPathResource("restaurant-knowledge.json"));
+    public RestaurantKnowledge(RestaurantProperties properties, ObjectMapper json,
+            @Value("${app.chat.allow-sample-knowledge:false}") boolean samples)
+            throws IOException {
+        this(properties, json, new ClassPathResource("restaurant-knowledge.json"), samples);
     }
 
     RestaurantKnowledge(RestaurantProperties properties, ObjectMapper json, Resource resource) throws IOException {
+        this(properties, json, resource, false);
+    }
+
+    private RestaurantKnowledge(RestaurantProperties properties, ObjectMapper json, Resource resource, boolean samples)
+            throws IOException {
         rules = properties.booking();
         var root = json.readTree(resource.getContentAsByteArray());
         if (!root.isObject()) throw new IllegalStateException("Invalid restaurant knowledge");
+        boolean sample = root.has("_sample");
+        if (sample && !root.get("_sample").isBoolean()) throw new IllegalStateException("Invalid sample marker");
         for (String key : root.propertyNames()) {
+            if ("_sample".equals(key)) continue;
             var topic = Topic.valueOf(key);
             var entry = root.get(key);
             if (policy(topic, false) != null || !entry.isObject() || entry.size() != 2) {
@@ -76,6 +87,7 @@ public class RestaurantKnowledge {
             entries.put(topic, new Translation(validate(entry.path("vi").stringValue(), topic),
                     validate(entry.path("en").stringValue(), topic)));
         }
+        if (sample && root.get("_sample").booleanValue() && !samples) entries.clear();
     }
 
     private static String validate(String value, Topic topic) {

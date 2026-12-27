@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { changeQuantity, chatCart, chatPrefill, confirmationAttempt, remainingSeconds } from '../src/utils/chat.ts'
+import { canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../src/utils/chat.ts'
 import { confirmChatDraft, sendChatMessage } from '../src/api/chatApi.ts'
 import { formatVnd } from '../src/utils/format.ts'
 
@@ -23,6 +23,18 @@ test('expiry and handoff use the actual draft time in the restaurant zone', () =
   assert.deepEqual(chatPrefill({ draft: { startTime: '2026-12-26T19:30:00+07:00', table: { areaId: 2 }, partySize: 4 } }),
     { date: '2026-12-26', time: '19:30', areaId: 2, partySize: 4 })
   assert.equal(chatPrefill({ bookingForm: { time: '18:00:00' } }).time, '18:00')
+})
+
+test('only actionable drafts can be confirmed and changed allergens cannot be copied to the form', () => {
+  const response = { draft: { items: [dish] }, cart: [dish], cards: [dish], actions: ['CONFIRM_DRAFT'],
+    bookingForm: { time: '18:30:00' } }
+  assert.equal(canConfirmDraft(response), true)
+  assert.equal(canConfirmDraft({ ...response, handoffToStaff: true }), false)
+  assert.equal(canConfirmDraft({ ...response, actions: [] }), false)
+  const changed = invalidateSelection(response)
+  assert.equal(canConfirmDraft(changed), false)
+  assert.deepEqual(changed.cart, [])
+  assert.equal(chatPrefill(changed).time, '18:30')
 })
 
 test('confirmation blocks concurrent clicks and reuses the UUID after timeout only for the same draft', async () => {

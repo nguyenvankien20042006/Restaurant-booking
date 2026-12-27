@@ -1,5 +1,6 @@
 package com.example.backend.chat.service;
 
+import java.text.Normalizer;
 import java.util.regex.Pattern;
 
 /**
@@ -15,19 +16,32 @@ public final class PiiSanitizer {
                     + "|(?:password|mật khẩu|api[_ -]?key|secret|token)\\s*[:=]\\s*\\S+)");
 
     private static final Pattern ORDER = Pattern.compile("(?i)\\bRB(?:\\d{6}-[A-Z0-9]{5}|-\\d{3,})\\b");
-    private static final Pattern CONTACT = Pattern.compile("(?iu)\\b(?:password|mật khẩu|api[_ -]?key|secret|token)\\s+(?!bearer\\b)\\S+");
+    private static final Pattern CONTACT = Pattern.compile(
+            "(?iu)\\b(?:password|mật khẩu|api[_ -]?key|secret|token)\\s+(?!bearer\\b|\\[secret\\]|[:=])\\S+");
+
+    // Keep personal data on the restaurant server even when a partial regex replacement is possible.
+    private static final Pattern PRIVATE = Pattern.compile(
+            "@|\\b(?:mat khau|password|token|secret|bearer|api[ _-]?key|otp|cccd|passport|ho ten|toi ten|ten toi"
+                    + "|my name|my address|dia chi cua toi|ma don|order number|reservation code|rb[- ]?\\d+\\w*)\\b"
+                    + "|(?:\\d[\\s.()_+-]*){8,}|\\b[0-9a-f]{8}-[0-9a-f-]{27,}\\b");
 
     private PiiSanitizer() {}
+
+    static boolean requiresLocalProcessing(String message) {
+        String normalized = ChatMessageParser.normalize(message);
+        return PRIVATE.matcher(normalized).find() || !sanitize(message).equals(message.strip());
+    }
 
     public static String sanitize(String input) {
         if (input == null || input.isBlank()) {
             return "";
         }
-        String sanitized = ORDER.matcher(input).replaceAll("[order]");
+        String sanitized = ORDER.matcher(Normalizer.normalize(input, Normalizer.Form.NFKC)
+                .replaceAll("\\p{Cf}", "")).replaceAll("[order]");
         sanitized = EMAIL.matcher(sanitized).replaceAll("[email]");
         sanitized = PHONE.matcher(sanitized).replaceAll("[phone]");
-        sanitized = CONTACT.matcher(sanitized).replaceAll("[secret]");
         sanitized = SECRET_TOKEN.matcher(sanitized).replaceAll("[secret]");
+        sanitized = CONTACT.matcher(sanitized).replaceAll("[secret]");
         return sanitized.trim();
     }
 }
