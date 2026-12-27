@@ -103,6 +103,13 @@ public class RestaurantKnowledge {
         return value;
     }
 
+    Object info(boolean en) {
+        var topics = new EnumMap<Topic,String>(Topic.class);
+        for (var topic : Topic.values()) topics.put(topic, answer(topic, en));
+        return java.util.Map.of("booking", rules, "customerChangeMinutes", BookingTimePolicy.CUSTOMER_CHANGE_MINUTES,
+                "knowledge", topics);
+    }
+
     HandoffInfo contact(String reason, boolean en) {
         return new HandoffInfo(reason, answer(Topic.HOTLINE, en), answer(Topic.EMAIL, en));
     }

@@ -131,7 +131,9 @@ final class ChatMessageParser {
         return resetsAllFilters(text) || resetsBudget(text) || resetsVegetarian(text) || resetsSpice(text);
     }
 
-    static ChatContext parse(String text, ChatContext previous, LocalDateTime now, String language, ModelHint hint) {
+    static ChatContext parse(String message, ChatContext previous, LocalDateTime now, String language, ModelHint hint) {
+        String original = Normalizer.normalize(message.toLowerCase(Locale.ROOT), Normalizer.Form.NFC);
+        String text = normalize(original);
         boolean english = english(text, language, previous.english());
         var direct = classify(text);
         var intent = direct != HELP ? direct : hint == null ? OUT_OF_SCOPE : hint.intent();
@@ -162,7 +164,7 @@ final class ChatMessageParser {
         else if (text.contains("it cay") || text.contains("mild")) spice = MILD;
         else if (text.matches(".*\\b(cay|spicy)\\b.*") && !clearSpice) spice = SPICY;
 
-        boolean vegetarianRequest = !clearVegetarian && text.matches(".*\\b(chay|vegetarian)\\b.*");
+        boolean vegetarianRequest = !clearVegetarian && original.replaceAll("\\bban\\s+chay\\b", "").matches("(?s).*\\b(chay|vegetarian)\\b.*");
         if (direct == HELP && hint != null) {
             if (hint.slot() == ModelHint.Slot.VEGETARIAN) vegetarianRequest = true;
             if (hint.slot() == ModelHint.Slot.NOT_SPICY) spice = NONE;
@@ -170,7 +172,7 @@ final class ChatMessageParser {
         }
         var exclusions = clearAll ? new HashSet<MenuAllergen>() : new HashSet<>(previous.excluded());
         boolean unknown = (!clearAll && previous.unknownExclusion()) || text.matches(".*\\b(vegan|thuan chay)\\b.*");
-        var exclusionText = text.replace("khong cay", "").replace("no spice", "").replace("no spicy", "");
+        var exclusionText = normalize(original.replaceAll("\\b(cả|đầu|đâu|mẹ|của|cửa)\\b", "noningredient")).replace("khong cay", "").replace("no spice", "").replace("no spicy", "");
         var exclusion = EXCLUSION.matcher(exclusionText);
         while (exclusion.find()) {
             String trigger = exclusion.group(1);
@@ -189,6 +191,7 @@ final class ChatMessageParser {
                     exclusions.add(MenuAllergen.FISH);
                     continue;
                 }
+                if (term.startsWith("noningredient") && (bareNegation || bareCo)) continue;
                 var allergen = ALLERGENS.get(term);
                 if (allergen == null) unknown = true;
                 else exclusions.add(allergen);
@@ -233,6 +236,10 @@ final class ChatMessageParser {
                 spice, Set.copyOf(exclusions), unknown, people, date, time, evening);
     }
 
+    static boolean bestSeller(String text) {
+        return text.matches(".*\\b(ban chay|best[ -]?sellers?|most popular|top selling)\\b.*");
+    }
+
     static Intent classify(String text) {
         if (sensitive(text)) return HANDOFF;
         if (text.matches(".*\\b(don (dat ban )?cua toi|don sap toi|tra cuu don|my (upcoming )?(reservations?|bookings?)|my orders?)\\b.*")) return LOOKUP;
@@ -242,7 +249,7 @@ final class ChatMessageParser {
         if (text.matches(".*\\b(thoi tiet|weather|politics|chinh tri|bitcoin|write code|viet code|bong da|stock market)\\b.*")) return OUT_OF_SCOPE;
         if (isFilterReset(text)) return MENU;
         if (text.matches(".*\\b(dat ban|ban trong|tables?|book|booking|reserve|reservation|nhap|draft|khu |them |bot |add |remove |doi so luong|set quantity|tim ban|chon ban|con ban|seating for|ban cho|san vuon|garden seating)\\b.*")) return BOOKING;
-        if (BUDGET.matcher(text).find() || allergy(text) || hasFoodExclusion(text)
+        if (bestSeller(text) || BUDGET.matcher(text).find() || allergy(text) || hasFoodExclusion(text)
                 || text.matches(".*\\b(menu|thuc don|mon|goi y|recommend|dishes|dish|food|vegan|vegetarian|chay|mild|spicy|cay)\\b.*")) return MENU;
         if (PARTY.matcher(text).find() || TIME.matcher(text).find() || CLOCK.matcher(text).find()
                 || DATE.matcher(text).find() || RELATIVE.matcher(text).find()

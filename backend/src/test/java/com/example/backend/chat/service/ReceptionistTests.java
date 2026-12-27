@@ -21,6 +21,15 @@ class ReceptionistTests {
     private final LocalDateTime now = LocalDateTime.parse("2026-12-25T12:00:00");
 
     @Test
+    void accentedWordsKeepTheirMeaning() {
+        for (var message : List.of("bán chạy", "ban chay", "bò cháy tỏi", "phô mai chảy", "không cả", "không mẹ", "không đầu", "không đâu")) {
+            var ctx = ChatMessageParser.parse(message, ChatContext.empty(), java.time.LocalDateTime.now(), null, null);
+            assertFalse(Boolean.TRUE.equals(ctx.vegetarian()), message);
+            assertTrue(ctx.excluded().isEmpty(), message);
+        }
+    }
+
+    @Test
     void rejectsModelOnlyPrivateOperationsAndDetectsSensitiveData() {
         for (Intent intent : List.of(Intent.LOOKUP, Intent.BOOKING)) {
             var hint = new ModelHint(intent, ModelHint.Slot.NONE, List.of());

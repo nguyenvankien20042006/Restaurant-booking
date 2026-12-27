@@ -3,6 +3,8 @@ package com.example.backend.booking;
 import com.example.backend.booking.entity.ReservationLog;
 import com.example.backend.booking.repository.ReservationLogRepository;
 import com.example.backend.chat.service.ChatSessions;
+import com.example.backend.chat.service.GeminiStub;
+import com.example.backend.chat.service.LlmAssistantClient;
 import com.example.backend.iam.security.JwtService;
 import com.example.backend.job.ReservationExpirationJob;
 import jakarta.persistence.EntityManager;
@@ -85,6 +87,9 @@ class ReservationCreationIntegrationTests {
 
     @Autowired
     ReservationExpirationJob expirationJob;
+
+    @MockitoSpyBean
+    LlmAssistantClient assistant;
 
     @MockitoSpyBean
     ReservationLogRepository logs;
@@ -1445,6 +1450,132 @@ class ReservationCreationIntegrationTests {
         assertEquals(204, http.send(delete, HttpResponse.BodyHandlers.ofString()).statusCode());
         assertError(410, "DRAFT_EXPIRED", confirmDraft(user, id, key()));
         assertEquals(0, orders(user));
+    }
+
+    @Test
+    void geminiAllowsOfficialContactsAndDatesButEscalatesPrivateOrUnsafeReplies() throws Exception {
+        var user = actor("CUSTOMER");
+        var question = new JSONObject().put("message", "Cho mình thông tin liên hệ");
+        try (var gemini = new GeminiStub(assistant)) {
+            for (String phone : List.of("024 3826 0000", "02438260000", "(024) 3826-0000", "+842438260000")) {
+                String answer = "Ngày 2026-12-28, gọi " + phone + " hoặc gửi email đến lienhe@nhahangmoc.example.";
+                gemini.call("get_restaurant_info", new JSONObject());
+                gemini.answer(answer);
+                var result = object(200, chat(user, question));
+                assertFalse(result.getBoolean("handoffToStaff"), phone);
+                assertFalse(result.getBoolean("llmUnavailable"));
+                assertEquals(answer, result.getString("reply"));
+            }
+            for (String unsafe : List.of("0901234567", "024382600001", "other@example.org",
+                    "other.lienhe@nhahangmoc.example", "<script>alert(1)</script>", "AQ." + "x".repeat(24))) {
+                gemini.answer("Ngày 2026-12-28, 024 3826 0000, " + unsafe);
+                var result = object(200, chat(user, question));
+                assertTrue(result.getBoolean("handoffToStaff"));
+                assertFalse(result.getBoolean("llmUnavailable"));
+                assertFalse(result.getString("reply").contains(unsafe));
+            }
+        }
+    }
+
+    @Test
+    void geminiMentioningPopularityDoesNotChangeTheGuestRequest() throws Exception {
+        var user = actor("CUSTOMER");
+        try (var gemini = new GeminiStub(assistant)) {
+            gemini.call("get_menu", new JSONObject().put("query", "MissingFixture-" + UUID.randomUUID()));
+            String answer = "Bạn muốn xem thực đơn hay hỏi về món bán chạy?";
+            gemini.answer(answer);
+            var result = object(200, chat(user, new JSONObject().put("message", "Trời lạnh ăn gì?")));
+            assertFalse(gemini.result().getBoolean("hasSalesData"));
+            assertFalse(result.getBoolean("llmUnavailable"));
+            assertEquals(answer, result.getString("reply"));
+        }
+    }
+
+    @Test
+    void geminiMenuUsesActualSalesAndRejectsUnknownOrAllergenicIds() throws Exception {
+        var user = actor("CUSTOMER");
+        long first = dish("52000");
+        long second = dish("81000");
+        jdbc.update("update menu_items set allergens_declared = true, name_vi = concat('SalesFixture ', id) where id in (?,?)",
+                first, second);
+        jdbc.update("insert into menu_item_allergens (menu_item_id, allergen) values (?, 'MILK')", first);
+        var question = new JSONObject().put("message", "bạn tư vấn cho mình các món bán chạy nhất");
+        var args = new JSONObject().put("sortBy", "BEST_SELLER").put("categoryId", categoryId).put("query", "SalesFixture");
+        try (var gemini = new GeminiStub(assistant)) {
+            gemini.call("get_menu", args);
+            gemini.answer("Bán chạy nhất", second, 999999999);
+            var result = object(200, chat(user, question));
+            assertFalse(result.getBoolean("llmUnavailable"));
+            assertFalse(gemini.result().getBoolean("hasSalesData"));
+            assertTrue(result.getString("reply").contains("chưa"));
+            assertEquals(1, result.getJSONArray("cards").length());
+            assertEquals(81000, result.getJSONArray("cards").getJSONObject(0).getDouble("unitPrice"));
+            assertEquals(6, gemini.last.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations").length());
+            assertFalse(gemini.last.getJSONObject("generationConfig").has("thinkingConfig"));
+            assertTrue(gemini.last.toString().contains("opaque"));
+            for (String status : List.of("CONFIRMED", "COMPLETED", "CANCELLED")) {
+                String code = historicOrder(user, table(), status);
+                boolean cancelled = status.equals("CANCELLED");
+                jdbc.update("""
+                        insert into reservation_items (reservation_id, menu_item_id, item_name, unit_price, quantity, line_total)
+                        select id, ?, 'Fixture', 1, ?, ? from reservations where code = ?
+                        """, cancelled ? first : second, cancelled ? 50 : 20, cancelled ? 50 : 20, code);
+            }
+            gemini.call("get_menu", args);
+            gemini.answer("Mời bạn tham khảo.", first, second, 999999999);
+            var cards = object(200, chat(user, new JSONObject().put("message", "Món bán chạy không sữa"))).getJSONArray("cards");
+            assertEquals(1, cards.length());
+            assertEquals(second, cards.getJSONObject(0).getLong("menuItemId"));
+            assertTrue(gemini.result().getBoolean("hasSalesData"));
+            assertEquals(40, gemini.result().getJSONArray("items").getJSONObject(0).getLong("orderCount"));
+            gemini.call("get_menu", args);
+            gemini.answer("Gợi ý món", second);
+            object(200, chat(user, question));
+            var ranked = gemini.result().getJSONArray("items");
+            assertEquals(second, ranked.getJSONObject(0).getLong("id"));
+            assertEquals(0, ranked.getJSONObject(1).getLong("orderCount"));
+            var fallback = object(200, chat(user, question));
+            assertTrue(fallback.getBoolean("llmUnavailable"));
+            assertEquals(second, fallback.getJSONArray("cards").getJSONObject(0).getLong("menuItemId"));
+        }
+    }
+
+    @Test
+    void geminiDraftRequiresExplicitConfirmationAndLookupIsSessionScoped() throws Exception {
+        var user = actor("CUSTOMER");
+        long table = table();
+        long dish = dish("51000");
+        try (var gemini = new GeminiStub(assistant)) {
+            gemini.call("get_my_reservations", new JSONObject());
+            gemini.answer("Please sign in.");
+            var guest = object(200, chat(null, new JSONObject().put("message", "Do I have anything coming up?")));
+            assertFalse(gemini.result().getBoolean("authenticated"));
+            assertTrue(guest.getJSONArray("actions").toString().contains("LOGIN_REQUIRED"));
+            var slot = new JSONObject().put("date", DATE).put("time", "19:00").put("partySize", 4);
+            gemini.call("get_restaurant_info", new JSONObject());
+            gemini.call("search_tables", slot);
+            gemini.call("set_draft", slot.put("tableId", table).put("items", new JSONArray().put(line(dish, 2, "1"))));
+            gemini.answer("Kiểm tra nháp nhé.");
+            var result = object(200, chat(user, new JSONObject().put("message", "Chuẩn bị chỗ ngồi cho nhóm mình")));
+            assertFalse(result.getBoolean("llmUnavailable"));
+            assertTrue(gemini.last.toString().contains("customerChangeMinutes"));
+            assertTrue(gemini.last.toString().contains("alternatives"));
+            var draft = result.getJSONObject("draft");
+            assertEquals(102000, draft.getDouble("estimatedTotal"));
+            assertEquals(0, orders(user));
+            var retry = object(200, chat(user, new JSONObject().put("sessionId", result.getString("sessionId"))
+                    .put("message", "bò cháy tỏi")));
+            assertTrue(retry.getBoolean("llmUnavailable"));
+            assertEquals(draft.getString("draftId"), retry.getJSONObject("draft").getString("draftId"));
+            int status = confirmDraft(user, draft.getString("draftId"), key()).statusCode();
+            assertTrue(status == 200 || status == 201);
+            assertEquals(1, orders(user));
+            gemini.call("handoff_to_staff", new JSONObject().put("reason", "help"));
+            gemini.answer("<script>unsafe</script>");
+            var safe = object(200, chat(user, new JSONObject().put("message", "Cần hỗ trợ đặc biệt")));
+            assertTrue(safe.getBoolean("handoffToStaff"));
+            assertFalse(safe.getString("reply").contains("<"));
+        }
     }
 
     private HttpResponse<String> chat(Actor actor, JSONObject input) throws Exception {

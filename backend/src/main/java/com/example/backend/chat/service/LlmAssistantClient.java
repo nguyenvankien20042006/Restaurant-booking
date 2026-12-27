@@ -12,5 +12,13 @@ public interface LlmAssistantClient {
 
     record TurnMessage(String role, String content) {}
 
-    Optional<String> generateReply(String sanitizedUserMessage, List<TurnMessage> recentTurns, String language);
+    interface Tools {
+        Object call(String name, tools.jackson.databind.JsonNode arguments);
+    }
+
+    default Optional<String> generateReply(String message, List<TurnMessage> history, String language) {
+        return generateReply(message, history, language, (name, args) -> java.util.Map.of("error", "Unavailable"));
+    }
+
+    Optional<String> generateReply(String message, List<TurnMessage> history, String language, Tools tools);
 }

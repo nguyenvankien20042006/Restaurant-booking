@@ -7,6 +7,10 @@ import com.example.backend.common.exception.ValidationException;
 import com.example.backend.menu.dto.MenuItemResponse;
 import com.example.backend.menu.entity.MenuAllergen;
 import com.example.backend.menu.service.MenuItemService;
+import com.example.backend.menu.service.MenuCategoryService;
+import com.example.backend.booking.repository.ReservationItemRepository;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -29,19 +33,52 @@ class ChatMenu {
             "^(?:please |cho (?:toi|minh) )?(them|add|remove|bo|bot|xoa|doi|set|change)\\s+(?:(\\d{1,3})\\s+)?(?:phan |suat |mon |dish )?(.+?)(?: (?:thanh|to) (\\d{1,3})| x\\s*(\\d{1,3}))?[.!?]*$");
     private final MenuItemService menu;
 
-    List<MenuCard> recommend(ChatContext context) {
-        return eligible(context).stream()
-                .map(item -> card(item, context.english(), context.partySize() == null ? 1
-                        : (context.partySize() + item.servingSize() - 1) / item.servingSize()))
-                .filter(card -> context.budget() == null || card.total().compareTo(context.budget()) <= 0)
-                .sorted(Comparator.comparing(MenuCard::total).thenComparing(MenuCard::menuItemId))
-                .limit(3).toList();
+    private final ReservationItemRepository orders;
+    private final MenuCategoryService categories;
+
+    Map<Long, Long> sales() {
+        return orders.sales().stream().collect(Collectors.toMap(
+                ReservationItemRepository.Sales::getDishId, ReservationItemRepository.Sales::getUnits));
     }
 
-    private List<MenuItemResponse> eligible(ChatContext context) {
+    Map<Long,String> categories() {
+        return categories.listPublicCategories().stream().collect(Collectors.toMap(i -> i.id(), i -> i.name()));
+    }
+
+    List<MenuCard> recommend(ChatContext context, Map<Long,Long> sales) {
+        var names = categories();
+        var ranked = eligible(context).stream()
+                .filter(i -> context.budget() == null || sized(i, context).total().compareTo(context.budget()) <= 0)
+                .sorted(Comparator.<MenuItemResponse>comparingLong(i -> sales.getOrDefault(i.id(), 0L)).reversed()
+                        .thenComparing(i -> !normalize(names.getOrDefault(i.categoryId(), ""))
+                                .matches(".*(mon chinh|main|com|lau|bun|pho).*"))
+                        .thenComparingLong(MenuItemResponse::id)).toList();
+        var choices = new java.util.LinkedHashSet<MenuItemResponse>();
+        if (sales.isEmpty()) {
+            var seen = new HashSet<Long>();
+            for (var item : ranked) if (seen.add(item.categoryId())) choices.add(item);
+        }
+        choices.addAll(ranked);
+        return choices.stream().limit(3).map(i -> sized(i, context)).toList();
+    }
+
+    List<MenuCard> verified(ChatContext context, List<Long> ids) {
+        var catalog = eligible(context);
+        return ids.stream().distinct().flatMap(id -> catalog.stream().filter(i -> i.id() == id))
+                .map(i -> sized(i, context))
+                .filter(i -> context.budget() == null || i.total().compareTo(context.budget()) <= 0)
+                .limit(12).toList();
+    }
+
+    private MenuCard sized(MenuItemResponse item, ChatContext context) {
+        return card(item, context.english(), context.partySize() == null ? 1
+                : (context.partySize() + item.servingSize() - 1) / item.servingSize());
+    }
+
+    List<MenuItemResponse> eligible(ChatContext context) {
         if (context.unknownExclusion()) return List.of();
         return menu.listPublicItems(null, null, null, context.budget(), context.vegetarian(), context.excluded())
-                .stream().filter(MenuItemResponse::orderable)
+                .stream().filter(MenuItemResponse::visible).filter(MenuItemResponse::orderable)
                 .filter(item -> switch (context.spice()) {
                     case NONE -> item.spicyLevel() == 0;
                     case MILD -> item.spicyLevel() <= 1;
@@ -76,8 +113,10 @@ class ChatMenu {
                 && Set.copyOf(saved.allergens()).equals(Set.copyOf(allergens));
     }
 
-    static boolean isEdit(String text) {
-        return EDIT.matcher(text).matches()
+    static boolean isEdit(String message) {
+        var text = normalize(message);
+        var original = java.text.Normalizer.normalize(message.strip(), java.text.Normalizer.Form.NFC);
+        return !original.matches("(?ius)^(?:(?:cho (?:tôi|mình)|please) )?bò\\s+.*") && EDIT.matcher(text).matches()
                 && !ChatMessageParser.isFilterReset(text)
                 && !text.matches(".*\\b(ban|table|guests?|people|nguoi|khach|gio|ngay|time|date|\\d+h\\d*)\\b.*")
                 && !text.contains(":");
@@ -87,7 +126,7 @@ class ChatMenu {
     List<Selection> edit(ChatMessageRequest input, String text, ChatSessions.Session session) {
         if (input.items() != null) return input.items();
         var edit = EDIT.matcher(text);
-        if (!isEdit(text) || !edit.matches()) return session.cart.items();
+        if (!isEdit(input.message()) || !edit.matches()) return session.cart.items();
         String name = edit.group(3).strip().replaceFirst("^(so luong |quantity of )", "");
         var catalog = menu.listPublicItems(null, null, null, null, null, Set.of());
         var matches = catalog.stream().filter(i -> normalize(i.nameVi()).equals(name)

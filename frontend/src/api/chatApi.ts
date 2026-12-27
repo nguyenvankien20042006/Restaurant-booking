@@ -2,7 +2,7 @@ import type { ChatOptions, ChatResponse } from '../types/api.ts'
 import type { Reservation } from './bookingApi.ts'
 import { requestJson } from './httpClient.ts'
 
-const CHAT_TIMEOUT_MS = 7000
+const CHAT_TIMEOUT_MS = 15000
 
 export function sendChatMessage(message: string, sessionId: string | null, options: ChatOptions = {}): Promise<ChatResponse> {
   return requestJson<ChatResponse>('/api/v1/chat/messages', {

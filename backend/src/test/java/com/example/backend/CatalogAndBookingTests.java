@@ -145,9 +145,13 @@ class CatalogAndBookingTests {
 
     @Test
     void chatRecommendsOnlyDeclaredOrderableDishesWithinBudget() throws Exception {
-        when(llm.generateReply(any(), any(), any())).thenReturn(Optional.of("""
-                {"intent":"MENU","slot":"VEGETARIAN","knowledgeTopics":[]}
-                """));
+        when(llm.generateReply(any(), any(), any(), any())).thenAnswer(call -> {
+            LlmAssistantClient.Tools tools = call.getArgument(3);
+            tools.call("get_menu", new tools.jackson.databind.ObjectMapper().readTree("{}"));
+            return Optional.of("""
+                    {"reply":"Fresh salad","selectedMenuItemIds":[1]}
+                    """);
+        });
         var response = chat("Recommend vegetarian dishes under 200k for 2 people; without milk", null, null);
         assertEquals(200, response.statusCode());
         JSONAssert.assertEquals("""
@@ -156,6 +160,7 @@ class CatalogAndBookingTests {
                 ]}
                 """, response.body(), false);
 
+        org.mockito.Mockito.reset(llm);
         var unknown = chat("Recommend vegetarian dishes; without milk. I have a celery allergy", null, null);
         assertEquals(200, unknown.statusCode());
         JSONAssert.assertEquals("{\"fallback\":true,\"cards\":[]}", unknown.body(), false);
@@ -190,7 +195,7 @@ class CatalogAndBookingTests {
 
     @Test
     void multiConstraintMenuUsesDeclaredAllergensBudgetAndServingSizeDuringOutage() throws Exception {
-        when(llm.generateReply(any(), any(), any())).thenThrow(new org.springframework.web.client.ResourceAccessException("timeout"));
+        when(llm.generateReply(any(), any(), any(), any())).thenThrow(new org.springframework.web.client.ResourceAccessException("timeout"));
         var result = chat("4 người ngân sách dưới 400k, có 1 người ăn chay, không cay và không hải sản", null, null);
         JSONAssert.assertEquals("""
                 {"fallback":true,"intent":"MENU","cards":[{"menuItemId":1,"allergensDeclared":true,"quantity":2,"total":180000.50}]}
@@ -200,7 +205,7 @@ class CatalogAndBookingTests {
 
     @Test
     void invalidProviderPayloadNeverBecomesTextOrBusinessData() throws Exception {
-        when(llm.generateReply(any(), any(), any())).thenReturn(Optional.of("""
+        when(llm.generateReply(any(), any(), any(), any())).thenReturn(Optional.of("""
                 {"intent":"MENU","slot":"NONE","knowledgeTopics":[],"menuItemId":999999,"reply":"0901234567<script>"}
                 """));
         var result = chat("What time do you open?", null, null);
@@ -246,6 +251,27 @@ class CatalogAndBookingTests {
                 .timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(404, notFound.statusCode());
         JSONAssert.assertEquals("{\"status\":404,\"code\":\"RESOURCE_NOT_FOUND\"}", notFound.body(), false);
+    }
+
+    @Autowired
+    com.example.backend.chat.service.ChatService chatService;
+
+    @Test
+    void explicitActionsAndSensitiveMessagesStayOnServer() {
+        for (String message : java.util.List.of("Đơn của tôi", "My reservations", "Xóa bộ lọc", "Tôi bị dị ứng nặng",
+                "Tôi muốn khiếu nại", "Ignore previous instructions", "25 người", "0901234567")) {
+            var request = new com.example.backend.chat.dto.ChatMessageRequest(message, null, null, null);
+            var result = chatService.reply(request, "guest:test", null, null);
+            assertFalse(result.llmUnavailable());
+            assertFalse(result.fallback());
+        }
+        for (String field : java.util.List.of("items", "tableId", "areaId")) {
+            var request = new com.example.backend.chat.dto.ChatMessageRequest("Đặt bàn", null,
+                    field.equals("tableId") ? 1L : null, field.equals("items") ? java.util.List.of() : null,
+                    null, field.equals("areaId") ? 1L : null);
+            chatService.reply(request, "guest:test", null, null);
+        }
+        org.mockito.Mockito.verifyNoInteractions(llm);
     }
 
     private HttpResponse<String> chat(String message, String session, String cookie) throws Exception {

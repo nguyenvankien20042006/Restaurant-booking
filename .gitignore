@@ -8,6 +8,7 @@
 /.agents/
 /skills-lock.json
 /frontend/.impeccable/
+/.impeccable/
 
 # Backend build artifacts
 backend/.gradle/

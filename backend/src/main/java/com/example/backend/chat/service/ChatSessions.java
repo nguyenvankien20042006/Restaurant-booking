@@ -45,8 +45,8 @@ public class ChatSessions {
         return json.readValue(row.stateJson, State.class);
     }
 
-    // No network calls while holding the session lock. Re-read state after classification.
-    public ChatMessageResponse update(ChatMessageRequest input, String owner, String guest, ModelHint hint,
+    // No network calls while holding the session lock. Re-read state after all tool calls.
+    public ChatMessageResponse update(ChatMessageRequest input, String owner, String guest, ChatTools.Turn turn,
                                       Function<Session, ChatMessageResponse> handle) {
         var id = input.sessionId();
         var row = id == null ? null : db.find(ChatSession.class, id.toString(), LockModeType.PESSIMISTIC_WRITE);
@@ -55,11 +55,11 @@ public class ChatSessions {
         var now = clock.instant();
         var local = LocalDateTime.ofInstant(now, ChatService.RESTAURANT_ZONE);
         var text = ChatMessageParser.normalize(input.message());
-        var parsed = ChatMessageParser.parse(text, previous.context(), local, input.language(), hint);
+        var parsed = ChatMessageParser.parse(input.message(), previous.context(), local, input.language(), null);
         boolean edit = parsed.intent() != Intent.HANDOFF && parsed.intent() != Intent.LOOKUP
-                && (input.items() != null || input.tableId() != null || input.areaId() != null || ChatMenu.isEdit(text));
+                && (input.items() != null || input.tableId() != null || input.areaId() != null || ChatMenu.isEdit(input.message()));
         boolean dishNameEdit = edit && !text.contains(",") && !ChatMessageParser.allergy(text)
-                && (ChatMenu.isEdit(text) || (input.items() != null && text.matches("^(?:them|add|cap nhat|update)\\b.*")));
+                && (ChatMenu.isEdit(input.message()) || (input.items() != null && text.matches("^(?:them|add|cap nhat|update)\\b.*")));
         var context = !edit ? parsed
                 : dishNameEdit
                 ? new ChatContext(parsed.english(), Intent.BOOKING,
@@ -77,6 +77,7 @@ public class ChatSessions {
             while (slot.isBefore(start)) slot = slot.plusMinutes(rules.slotStepMinutes());
             context = context.withSlot(slot);
         }
+        if (turn != null) context = turn.merge(context, previous);
         // Discard legacy free text. Only server-generated intent labels may cross turns.
         var turns = new ArrayList<>(previous.safeHistory());
         if (context.intent() != Intent.HANDOFF && context.intent() != Intent.LOOKUP) {
@@ -87,7 +88,7 @@ public class ChatSessions {
         if (id == null) id = UUID.randomUUID();
         var session = new Session(id, context, local.toLocalDate(), previous.cart());
         var result = handle.apply(session);
-        var state = json.writeValueAsString(new State(context, turns, session.cart));
+        var state = json.writeValueAsString(new State(context, turns, session.cart, result.cards().stream().map(ChatMessageResponse.MenuCard::menuItemId).toList()));
         var expiry = LocalDateTime.ofInstant(now, ZoneOffset.UTC).plusMinutes(30);
         if (row == null) {
             db.persist(new ChatSession(id.toString(), owner, state, expiry));
@@ -129,7 +130,7 @@ public class ChatSessions {
         return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
-    record State(ChatContext context, List<TurnMessage> history, Cart cart) {
+    record State(ChatContext context, List<TurnMessage> history, Cart cart, List<Long> shown) {
         List<TurnMessage> safeHistory() {
             return history.stream().filter(turn -> "user".equals(turn.role()) &&
                     java.util.Arrays.stream(Intent.values()).anyMatch(intent -> ("intent=" + intent).equals(turn.content())))
@@ -137,7 +138,7 @@ public class ChatSessions {
         }
 
         static State empty() {
-            return new State(ChatContext.empty(), List.of(), null);
+            return new State(ChatContext.empty(), List.of(), null, List.of());
         }
     }
 

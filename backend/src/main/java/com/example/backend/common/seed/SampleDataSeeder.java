@@ -64,6 +64,7 @@ public class SampleDataSeeder implements ApplicationRunner {
         seedMenuIfEmpty();
         seedFloorIfEmpty();
         seedReservationsIfEmpty(now, adminId, staffId, minhAnhId, hoangNamId, lanHuongId);
+        seedHistoricalSalesIfMissing(now, adminId, staffId, minhAnhId, hoangNamId, lanHuongId);
     }
 
     private long ensureUser(String email, String fullName, String phone, String role, LocalDateTime now) {
@@ -88,31 +89,77 @@ public class SampleDataSeeder implements ApplicationRunner {
     }
 
     private void seedMenuIfEmpty() {
-        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM menu_categories", Integer.class);
-        if (count != null && count > 0) {
+        long mainCat = ensureCategory("Món chính", "Các món cơm, phở và món mặn", 1);
+        long appetizerCat = ensureCategory("Khai vị", "Gỏi cuốn và món nhẹ", 2);
+        long drinkCat = ensureCategory("Đồ uống", "Trà, nước ép và cà phê", 3);
+        long dessertCat = ensureCategory("Tráng miệng", "Bánh flan và chè", 4);
+
+        // Original 8 Stitch demo items (kept intact for UI/audit consistency).
+        ensureItem(mainCat, "Cơm gà Hội An", "Hoi An Chicken Rice", new BigDecimal("85000.0000"),
+                0, 1, false, true, "AVAILABLE", true, List.of());
+        ensureItem(drinkCat, "Trà đào cam sả", "Peach Lemongrass Tea", new BigDecimal("35000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of());
+        ensureItem(mainCat, "Phở bò tái nạm", "Rare & Flank Beef Pho", new BigDecimal("95000.0000"),
+                0, 1, false, true, "AVAILABLE", true, List.of());
+        ensureItem(appetizerCat, "Gỏi cuốn tôm thịt", "Shrimp & Pork Spring Rolls", new BigDecimal("65000.0000"),
+                0, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH", "PEANUT"));
+        ensureItem(mainCat, "Cá kho tộ", "Caramelized Claypot Fish", new BigDecimal("135000.0000"),
+                1, 1, false, true, "SOLD_OUT", true, List.of("FISH"));
+        ensureItem(mainCat, "Đậu hũ sốt nấm chay", "Braised Tofu & Mushrooms", new BigDecimal("75000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of());
+        ensureItem(dessertCat, "Bánh flan cà phê", "Vietnamese Coffee Flan", new BigDecimal("42000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of("MILK"));
+        ensureItem(mainCat, "Lẩu gà lá é", "Chicken & Basil Hotpot", new BigDecimal("260000.0000"),
+                1, 3, false, true, "AVAILABLE", false, List.of());
+
+        // Extended Vietnamese menu (12 items) for rich AI concierge recommendations.
+        ensureItem(mainCat, "Bò lúc lắc tiêu đen", "Shaking Beef Black Pepper", new BigDecimal("145000.0000"),
+                1, 2, false, true, "AVAILABLE", true, List.of("SOY"));
+        ensureItem(mainCat, "Gà xào sả ớt", "Lemongrass Chili Chicken", new BigDecimal("115000.0000"),
+                2, 2, false, true, "AVAILABLE", true, List.of());
+        ensureItem(mainCat, "Bún bò Huế đặc biệt", "Special Hue Spicy Beef Noodle Soup", new BigDecimal("98000.0000"),
+                2, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH"));
+        ensureItem(mainCat, "Lẩu riêu cua bắp bò", "Crab Paste & Beef Shank Hotpot", new BigDecimal("295000.0000"),
+                0, 4, false, true, "AVAILABLE", true, List.of("SHELLFISH"));
+        ensureItem(appetizerCat, "Nem rán Hà Nội", "Hanoi Crispy Spring Rolls", new BigDecimal("75000.0000"),
+                0, 2, false, true, "AVAILABLE", true, List.of("GLUTEN", "EGG", "FISH"));
+        ensureItem(appetizerCat, "Salad bơ rau củ chay", "Avocado Garden Salad", new BigDecimal("68000.0000"),
+                0, 2, true, true, "AVAILABLE", true, List.of("SESAME"));
+        ensureItem(appetizerCat, "Canh chua cá lóc", "Sweet & Sour Snakehead Fish Soup", new BigDecimal("89000.0000"),
+                1, 2, false, true, "AVAILABLE", true, List.of("FISH"));
+        ensureItem(drinkCat, "Trà gừng mật ong nóng", "Hot Ginger Honey Tea", new BigDecimal("38000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of());
+        ensureItem(drinkCat, "Nước chanh leo tươi", "Fresh Passion Fruit Juice", new BigDecimal("35000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of());
+        ensureItem(drinkCat, "Cà phê sữa đá", "Vietnamese Iced Milk Coffee", new BigDecimal("35000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of("MILK"));
+        ensureItem(dessertCat, "Chè khúc bạch", "Almond Panna Cotta Sweet Soup", new BigDecimal("45000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of("MILK", "TREE_NUT"));
+        ensureItem(dessertCat, "Xôi xoài cốt dừa", "Mango Sticky Rice with Coconut Cream", new BigDecimal("52000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of());
+    }
+
+    private long ensureCategory(String name, String description, int sortOrder) {
+        List<Long> existing = jdbc.query(
+                "SELECT id FROM menu_categories WHERE name = ? AND deleted_at IS NULL",
+                (rs, i) -> rs.getLong(1), name);
+        if (!existing.isEmpty()) {
+            return existing.get(0);
+        }
+        return insertCategory(name, description, sortOrder);
+    }
+
+    private void ensureItem(long categoryId, String nameVi, String nameEn, BigDecimal price,
+                            int spicyLevel, int servingSize, boolean vegetarian, boolean allergensDeclared,
+                            String availability, boolean visible, List<String> allergens) {
+        List<Long> existing = jdbc.query(
+                "SELECT id FROM menu_items WHERE category_id = ? AND name_vi = ?",
+                (rs, i) -> rs.getLong(1), categoryId, nameVi);
+        if (!existing.isEmpty()) {
             return;
         }
-        long mainCat = insertCategory("Món chính", "Các món cơm, phở và món mặn", 1);
-        long appetizerCat = insertCategory("Khai vị", "Gỏi cuốn và món nhẹ", 2);
-        long drinkCat = insertCategory("Đồ uống", "Trà, nước ép và cà phê", 3);
-        long dessertCat = insertCategory("Tráng miệng", "Bánh flan và chè", 4);
-
-        insertItem(mainCat, "Cơm gà Hội An", "Hoi An Chicken Rice", new BigDecimal("85000.0000"),
-                0, 1, false, true, "AVAILABLE", true, List.of());
-        insertItem(drinkCat, "Trà đào cam sả", "Peach Lemongrass Tea", new BigDecimal("35000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of());
-        insertItem(mainCat, "Phở bò tái nạm", "Rare & Flank Beef Pho", new BigDecimal("95000.0000"),
-                0, 1, false, true, "AVAILABLE", true, List.of());
-        insertItem(appetizerCat, "Gỏi cuốn tôm thịt", "Shrimp & Pork Spring Rolls", new BigDecimal("65000.0000"),
-                0, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH", "PEANUT"));
-        insertItem(mainCat, "Cá kho tộ", "Caramelized Claypot Fish", new BigDecimal("135000.0000"),
-                1, 1, false, true, "SOLD_OUT", true, List.of("FISH"));
-        insertItem(mainCat, "Đậu hũ sốt nấm chay", "Braised Tofu & Mushrooms", new BigDecimal("75000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of());
-        insertItem(dessertCat, "Bánh flan cà phê", "Vietnamese Coffee Flan", new BigDecimal("42000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of("MILK"));
-        insertItem(mainCat, "Lẩu gà lá é", "Chicken & Basil Hotpot", new BigDecimal("260000.0000"),
-                1, 3, false, true, "AVAILABLE", false, List.of());
+        insertItem(categoryId, nameVi, nameEn, price, spicyLevel, servingSize, vegetarian,
+                allergensDeclared, availability, visible, allergens);
     }
 
     private long insertCategory(String name, String description, int sortOrder) {
@@ -225,6 +272,85 @@ public class SampleDataSeeder implements ApplicationRunner {
         insertLog(rb4, lanHuongId, "CUSTOMER", "CREATE", null, "PENDING", tables.get("VIP-01"), now.minusHours(1));
         insertLog(rb4, adminId, "ADMIN", "CONFIRM", "PENDING", "CONFIRMED", tables.get("VIP-01"), now.minusMinutes(20));
         insertLog(rb4, staffId, "RECEPTIONIST", "CHECK_IN", "CONFIRMED", "CHECKED_IN", tables.get("VIP-01"), now);
+    }
+
+    private void seedHistoricalSalesIfMissing(LocalDateTime now, long adminId, long staffId,
+                                              long minhAnhId, long hoangNamId, long lanHuongId) {
+        LocalDate today = now.toLocalDate();
+        seedCompletedOrder("RB-101", minhAnhId, "SV-04", today.minusDays(5).atTime(19, 0), 4,
+                "Nguyễn Minh Anh", "0912345678", "Bữa tối gia đình", new BigDecimal("585000.0000"),
+                adminId, staffId, List.of(
+                        new SeedLine("Lẩu riêu cua bắp bò", "295000.0000", 1),
+                        new SeedLine("Nem rán Hà Nội", "75000.0000", 2),
+                        new SeedLine("Trà đào cam sả", "35000.0000", 4)));
+        seedCompletedOrder("RB-102", hoangNamId, "TN-03", today.minusDays(3).atTime(18, 30), 4,
+                "Lê Hoàng Nam", "0908765432", "Họp mặt bạn bè", new BigDecimal("727000.0000"),
+                adminId, staffId, List.of(
+                        new SeedLine("Phở bò tái nạm", "95000.0000", 3),
+                        new SeedLine("Bún bò Huế đặc biệt", "98000.0000", 2),
+                        new SeedLine("Cơm gà Hội An", "85000.0000", 2),
+                        new SeedLine("Trà gừng mật ong nóng", "38000.0000", 2)));
+        seedCompletedOrder("RB-103", lanHuongId, "VIP-01", today.minusDays(2).atTime(19, 30), 6,
+                "Phạm Lan Hương", "0933445566", "Liên hoan nhóm", new BigDecimal("1060000.0000"),
+                adminId, staffId, List.of(
+                        new SeedLine("Bò lúc lắc tiêu đen", "145000.0000", 2),
+                        new SeedLine("Gà xào sả ớt", "115000.0000", 2),
+                        new SeedLine("Cơm gà Hội An", "85000.0000", 3),
+                        new SeedLine("Nem rán Hà Nội", "75000.0000", 2),
+                        new SeedLine("Chè khúc bạch", "45000.0000", 3)));
+        seedCompletedOrder("RB-104", minhAnhId, "SV-02", today.minusDays(1).atTime(12, 0), 2,
+                "Nguyễn Minh Anh", "0912345678", "Bữa trưa cuối tuần", new BigDecimal("497000.0000"),
+                adminId, staffId, List.of(
+                        new SeedLine("Phở bò tái nạm", "95000.0000", 2),
+                        new SeedLine("Cơm gà Hội An", "85000.0000", 1),
+                        new SeedLine("Salad bơ rau củ chay", "68000.0000", 1),
+                        new SeedLine("Bánh flan cà phê", "42000.0000", 2),
+                        new SeedLine("Cà phê sữa đá", "35000.0000", 2)));
+    }
+
+    private record SeedLine(String nameVi, String unitPrice, int quantity) {}
+
+    private void seedCompletedOrder(String code, long customerId, String tableCode, LocalDateTime startTime,
+                                    int partySize, String contactName, String contactPhone, String note,
+                                    BigDecimal total, long adminId, long staffId, List<SeedLine> items) {
+        Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM reservations WHERE code = ?", Integer.class, code);
+        if (exists != null && exists > 0) {
+            return;
+        }
+        long tableId = findTableId(tableCode);
+        LocalDateTime createdAt = startTime.minusHours(4);
+        LocalDateTime confirmedAt = startTime.minusHours(3);
+        LocalDateTime checkedInAt = startTime;
+        LocalDateTime completedAt = startTime.plusHours(2);
+        long id = insertAndReturnKey(
+                "INSERT INTO reservations (code, customer_id, table_id, start_time, end_time, party_size, "
+                        + "contact_name, contact_phone, note, source, estimated_total, status, created_at, updated_at, "
+                        + "confirmed_at, checked_in_at, completed_at) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'WEB', ?, 'COMPLETED', ?, ?, ?, ?, ?)",
+                ps -> {
+                    ps.setString(1, code);
+                    ps.setLong(2, customerId);
+                    ps.setLong(3, tableId);
+                    ps.setTimestamp(4, Timestamp.valueOf(startTime));
+                    ps.setTimestamp(5, Timestamp.valueOf(completedAt));
+                    ps.setInt(6, partySize);
+                    ps.setString(7, contactName);
+                    ps.setString(8, contactPhone);
+                    ps.setString(9, note);
+                    ps.setBigDecimal(10, total);
+                    ps.setTimestamp(11, Timestamp.valueOf(createdAt));
+                    ps.setTimestamp(12, Timestamp.valueOf(completedAt));
+                    ps.setTimestamp(13, Timestamp.valueOf(confirmedAt));
+                    ps.setTimestamp(14, Timestamp.valueOf(checkedInAt));
+                    ps.setTimestamp(15, Timestamp.valueOf(completedAt));
+                });
+        insertLog(id, customerId, "CUSTOMER", "CREATE", null, "PENDING", tableId, createdAt);
+        insertLog(id, adminId, "ADMIN", "CONFIRM", "PENDING", "CONFIRMED", tableId, confirmedAt);
+        insertLog(id, staffId, "RECEPTIONIST", "CHECK_IN", "CONFIRMED", "CHECKED_IN", tableId, checkedInAt);
+        insertLog(id, staffId, "RECEPTIONIST", "COMPLETE", "CHECKED_IN", "COMPLETED", tableId, completedAt);
+        for (SeedLine line : items) {
+            insertReservationItem(id, line.nameVi(), new BigDecimal(line.unitPrice()), line.quantity(), null);
+        }
     }
 
     private long findTableId(String code) {
