@@ -81,7 +81,7 @@ export default function StaffMenuAvailabilityPage() {
             >
               <button
                 type="button"
-                className={`min-h-[40px] px-4 py-1.5 rounded-xl font-label text-label-md cursor-pointer ${
+                className={`min-h-[44px] px-4 py-1.5 rounded-xl font-label text-label-md cursor-pointer ${
                   availabilityFilter === 'ALL'
                     ? 'bg-light-primary text-light-on-primary shadow-sm'
                     : 'bg-light-surface-container-low text-light-on-surface border border-light-outline-variant'
@@ -93,7 +93,7 @@ export default function StaffMenuAvailabilityPage() {
               </button>
               <button
                 type="button"
-                className={`min-h-[40px] px-4 py-1.5 rounded-xl font-label text-label-md cursor-pointer ${
+                className={`min-h-[44px] px-4 py-1.5 rounded-xl font-label text-label-md cursor-pointer ${
                   availabilityFilter === 'AVAILABLE'
                     ? 'bg-light-primary text-light-on-primary shadow-sm'
                     : 'bg-light-surface-container-low text-light-on-surface border border-light-outline-variant'
@@ -105,7 +105,7 @@ export default function StaffMenuAvailabilityPage() {
               </button>
               <button
                 type="button"
-                className={`min-h-[40px] px-4 py-1.5 rounded-xl font-label text-label-md cursor-pointer ${
+                className={`min-h-[44px] px-4 py-1.5 rounded-xl font-label text-label-md cursor-pointer ${
                   availabilityFilter === 'SOLD_OUT'
                     ? 'bg-light-primary text-light-on-primary shadow-sm'
                     : 'bg-light-surface-container-low text-light-on-surface border border-light-outline-variant'
@@ -167,7 +167,7 @@ export default function StaffMenuAvailabilityPage() {
                           </td>
                           <td className="px-4 py-3 text-right whitespace-nowrap">
                             <button
-                              className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-light-outline-variant bg-white hover:border-light-primary font-label text-label-sm cursor-pointer disabled:opacity-50"
+                              className="min-h-[44px] px-3.5 py-1.5 rounded-xl border border-light-outline-variant bg-white hover:border-light-primary font-label text-label-sm cursor-pointer disabled:opacity-50"
                               type="button"
                               disabled={pending !== null}
                               aria-label={`${action} cho ${item.nameVi}`}

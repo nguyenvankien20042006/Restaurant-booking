@@ -15,6 +15,7 @@ import {
   describeMenuDish,
   detectPricePreset,
   menuError,
+  readMenuCopy,
   toggleMenuCartItem,
 } from '../src/utils/menu.ts'
 
@@ -40,6 +41,20 @@ function captureRequests(context) {
 }
 
 afterEach(() => endAuthSession())
+
+test('trims menu copy on create and sends empty strings to clear it on edit', async (context) => {
+  const requests = captureRequests(context)
+  const data = new FormData()
+  data.set('description', '  Đậu phụ  ')
+  data.set('descriptionEn', ' Tofu ')
+  data.set('tags', ' chay,am-bung ')
+  await saveMenuItem({ ...item, ...readMenuCopy(data) })
+  for (const field of ['description', 'descriptionEn', 'tags']) data.set(field, '   ')
+  await saveMenuItem({ ...item, ...readMenuCopy(data) }, 7)
+
+  assert.deepEqual(requests[0].body, { ...item, description: 'Đậu phụ', descriptionEn: 'Tofu', tags: 'chay,am-bung' })
+  assert.deepEqual(requests[1].body, { ...item, description: '', descriptionEn: '', tags: '' })
+})
 
 test('sends public filters to the API without the signed-in user token', async (context) => {
   const requests = captureRequests(context)

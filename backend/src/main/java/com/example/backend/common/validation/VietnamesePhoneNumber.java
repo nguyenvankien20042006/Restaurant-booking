@@ -12,7 +12,7 @@ public final class VietnamesePhoneNumber {
     private VietnamesePhoneNumber() {}
 
     public static String normalize(String value, String field) {
-        var matcher = MOBILE.matcher(value == null ? "" : value.strip());
+        var matcher = MOBILE.matcher(value == null ? "" : value.strip().replaceAll("[\\s.()-]", ""));
         if (!matcher.matches()) {
             throw new ValidationException("Validation failed",
                     Map.of(field, "Use a Vietnamese mobile number starting with 0 or +84"));

@@ -79,6 +79,9 @@ export type MenuItem = {
   categoryId: number
   nameVi: string
   nameEn: string | null
+  description: string | null
+  descriptionEn: string | null
+  tags: string | null
   price: number
   priceExact?: string
   imageUrl: string | null

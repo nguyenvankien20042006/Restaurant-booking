@@ -43,7 +43,7 @@ export default function StaffCheckInPage() {
               type="search"
               required
               maxLength={32}
-              placeholder="Nhập mã RB-001 hoặc SĐT..."
+              placeholder="Nhập mã RB261218-7K3QX hoặc SĐT..."
               value={draft?.query === query ? draft.text : query}
               onChange={(event) => setDraft({ query, text: event.currentTarget.value })}
             />

@@ -5,23 +5,28 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.HashMap;
 
 @Component
 @Profile("!health")
 class ApiRateLimiter {
 
+    static final int MAX_TRACKED_CLIENTS = 4_096;
     private static final int MAX_REQUESTS = 120;
     private static final long WINDOW_MILLIS = 60_000;
-    private final ConcurrentHashMap<String, Window> requests = new ConcurrentHashMap<>();
+    private final HashMap<String, Window> requests = new HashMap<>();
     private final Clock clock;
 
     ApiRateLimiter(Clock clock) {
         this.clock = clock;
     }
 
-    long retryAfterSeconds(String ip) {
+    synchronized long retryAfterSeconds(String ip) {
         long now = clock.millis();
+        if (requests.size() >= MAX_TRACKED_CLIENTS && !requests.containsKey(ip)) {
+            removeExpiredWindows();
+            if (requests.size() >= MAX_TRACKED_CLIENTS) return WINDOW_MILLIS / 1000;
+        }
         Window window = requests.compute(ip, (key, current) -> {
             if (current == null || current.expiresAt() <= now) {
                 return new Window(1, now + WINDOW_MILLIS);
@@ -35,7 +40,7 @@ class ApiRateLimiter {
     }
 
     @Scheduled(fixedDelay = 60_000)
-    void removeExpiredWindows() {
+    synchronized void removeExpiredWindows() {
         long now = clock.millis();
         requests.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= now);
     }

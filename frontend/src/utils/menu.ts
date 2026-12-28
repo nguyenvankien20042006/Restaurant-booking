@@ -127,3 +127,11 @@ export function menuError(cause: unknown, fallback: string) {
   if (!(cause instanceof ApiRequestError)) return fallback
   return rateLimitMessage(cause) ?? menuErrors[cause.code] ?? fallback
 }
+
+export function readMenuCopy(data: FormData) {
+  return {
+    description: String(data.get('description') ?? '').trim(),
+    descriptionEn: String(data.get('descriptionEn') ?? '').trim(),
+    tags: String(data.get('tags') ?? '').trim(),
+  }
+}

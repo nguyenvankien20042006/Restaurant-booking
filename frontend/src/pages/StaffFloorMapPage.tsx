@@ -92,14 +92,14 @@ export default function StaffFloorMapPage() {
             <select
               value={filter}
               onChange={(event) => setAreaId(event.currentTarget.value)}
-              className="min-h-[42px] rounded-xl border border-light-outline-variant bg-white px-3 py-1.5 text-body-md"
+              className="min-h-[44px] rounded-xl border border-light-outline-variant bg-white px-3 py-1.5 text-body-md"
             >
               <option value="">Tất cả khu vực</option>
               {[...areas].map(([id, area]) => <option key={id} value={id}>{area.name}</option>)}
             </select>
           </label>
           <button
-            className="min-h-[42px] px-4 py-2 rounded-xl border border-light-outline-variant bg-white hover:bg-light-surface-container-low font-label text-label-md cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-light-outline-variant bg-white hover:bg-light-surface-container-low font-label text-label-md cursor-pointer"
             type="button"
             onClick={() => setRefresh((current) => current + 1)}
           >

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { CategoryWrite, ItemWrite } from '../../api/menuApi'
 import type { MenuAllergen, MenuCategory, MenuItem } from '../../types/api'
+import { readMenuCopy } from '../../utils/menu'
 import { AccountFeedback, AccountField } from '../account/AccountFields'
 import { AllergenFields } from './MenuFields'
 
@@ -82,6 +83,7 @@ export function ItemForm({ item, categories, busy, cancel, save }: FormControls 
       categoryId: Number(data.get('categoryId')),
       nameVi: String(data.get('nameVi')).trim(),
       nameEn: String(data.get('nameEn')).trim() || null,
+      ...readMenuCopy(data),
       price,
       imageUrl: imageUrl || null,
       spicyLevel: Number(data.get('spicyLevel')),
@@ -98,6 +100,19 @@ export function ItemForm({ item, categories, busy, cancel, save }: FormControls 
       <fieldset className="menu-editor-fields" disabled={busy}>
         <AccountField label="Tên tiếng Việt" name="nameVi" required maxLength={255} defaultValue={item?.nameVi} />
         <AccountField label="Tên tiếng Anh" name="nameEn" maxLength={255} defaultValue={item?.nameEn ?? ''} />
+        <label className="account-field">
+          <span>Mô tả (VI)</span>
+          <textarea name="description" rows={3} maxLength={400} defaultValue={item?.description ?? ''} />
+        </label>
+        <label className="account-field">
+          <span>Mô tả (EN)</span>
+          <textarea name="descriptionEn" rows={3} maxLength={400} defaultValue={item?.descriptionEn ?? ''} />
+        </label>
+        <label className="account-field menu-field-wide">
+          <span>Từ khóa gợi ý AI (tags)</span>
+          <input name="tags" maxLength={255} defaultValue={item?.tags ?? ''} aria-describedby="menu-tags-hint" />
+          <small id="menu-tags-hint">Phân cách bằng dấu phẩy, ví dụ am-bung,chay,tre-nho-thich</small>
+        </label>
         <label className="account-field">
           <span>Danh mục</span>
           <select name="categoryId" required defaultValue={item?.categoryId ?? ''}>

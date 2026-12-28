@@ -205,8 +205,10 @@ class ReservationCreationIntegrationTests {
         long table = table();
         long dish = dish("85000.1250");
         String key = key();
-        JSONObject invalidPhone = body(table, "19:00").put("contactPhone", "01234");
-        assertError(400, "VALIDATION_ERROR", post(customer, key, invalidPhone));
+        for (Object invalid : new Object[]{"024 3826 0000", "09012345", "09012345678", "090123456a", "", JSONObject.NULL}) {
+            JSONObject invalidPhone = body(table, "19:00").put("contactPhone", invalid);
+            assertError(400, "VALIDATION_ERROR", post(customer, key, invalidPhone));
+        }
         assertError(400, "VALIDATION_ERROR", post(customer, key, body(table, "19:00").put("partySize", 4.5)));
         assertError(400, "VALIDATION_ERROR", post(customer, key, body(table, "19:00")
                 .put("startTime", DATE + "T12:00:00Z")));
@@ -216,7 +218,8 @@ class ReservationCreationIntegrationTests {
         assertError(409, "TABLE_NOT_AVAILABLE", post(customer, key, body(table, "19:00")));
         jdbc.update("update dining_tables set status = 'ACTIVE' where id = ?", table);
 
-        JSONObject payload = body(table, "19:00").put("expectedTotal", new BigDecimal("255000.3750"))
+        JSONObject payload = body(table, "19:00").put("contactPhone", "+84 90 123 4567")
+                .put("expectedTotal", new BigDecimal("255000.3750"))
                 .put("items", new JSONArray().put(line(dish, 2, "85000.1250").put("note", "Ít cay"))
                         .put(line(dish, 1, "85000.1250").put("note", "Để riêng")));
         var response = post(customer, key, payload);
