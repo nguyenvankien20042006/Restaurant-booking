@@ -44,6 +44,15 @@ public class MenuItem {
 
     private String nameEn;
 
+    @Column(length = 400)
+    private String description;
+
+    @Column(length = 400)
+    private String descriptionEn;
+
+    @Column(length = 255)
+    private String tags;
+
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal price;
 
@@ -96,6 +105,12 @@ public class MenuItem {
         this.spicyLevel = spicyLevel;
         this.servingSize = servingSize;
         this.vegetarian = vegetarian;
+    }
+
+    public void updateMenuCopy(String description, String descriptionEn, String tags) {
+        if (description != null) this.description = description.strip();
+        if (descriptionEn != null) this.descriptionEn = descriptionEn.strip();
+        if (tags != null) this.tags = tags.strip();
     }
 
     public void declareAllergens(boolean declared, Set<MenuAllergen> values) {

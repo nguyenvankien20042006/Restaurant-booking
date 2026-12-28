@@ -5,7 +5,7 @@ import { ApiRequestError } from '../../api/httpClient'
 import type { ChatOptions, ChatResponse } from '../../types/api'
 import { bookingDateTime, bookingError } from '../../utils/booking'
 import { saveBookingCart } from '../../utils/bookingCart'
-import { canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../../utils/chat'
+import { alternativeSlots, chatFailure, draftSelection, welcomePrompts, dishPresentation, receptionLinks, canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../../utils/chat'
 import { formatVnd } from '../../utils/format'
 import { DraftPanel } from './DraftPanel'
 import './ChatPanel.css'
@@ -39,6 +39,13 @@ export default function ChatPanel() {
   const [language, setLanguage] = useState<'vi' | 'en' | undefined>(resume?.language === 'en' ? 'en' : undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [sessionExpired, setSessionExpired] = useState(false)
+  const [retryAt, setRetryAt] = useState(0)
+  const [retry, setRetry] = useState<{ message: string; options: ChatOptions } | null>(null)
+  const inFlight = useRef(false)
+  const composer = useRef<HTMLInputElement>(null)
+  const summary = useRef<HTMLButtonElement>(null)
+  const closeSheet = useRef<HTMLButtonElement>(null)
   const [now, setNow] = useState(Date.now)
   const [invalidDraft, setInvalidDraft] = useState('')
   const [submit] = useState(() => confirmationAttempt())
@@ -52,21 +59,23 @@ export default function ChatPanel() {
   const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0)
   const seconds = draft && draft.draftId !== invalidDraft ? remainingSeconds(draft.expiresAt, now) : 0
   const expired = Boolean(draft && !seconds)
+  const waiting = Math.max(0, Math.ceil((retryAt - now) / 1000))
+  const coolingDown = waiting > 0
+  const blocked = busy || coolingDown || sessionExpired
+  const welcome = welcomePrompts(en, new Date(now))
   const prompts = latest?.language === lang && latest.quickReplies?.length
     ? latest.quickReplies
-    : en
-      ? ['Find a table', 'Vegetarian dishes', 'Opening hours', 'My reservations']
-      : ['Tìm bàn trống', 'Gợi ý món chay', 'Giờ mở cửa', 'Đơn của tôi']
+    : welcome.shortcuts
 
   useEffect(() => {
-    if (!draft) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    if (!draft && !coolingDown && latest) return
+    const timer = window.setInterval(() => setNow(Date.now()), draft || coolingDown ? 1000 : 60000)
     return () => window.clearInterval(timer)
-  }, [draft])
+  }, [draft, latest, coolingDown])
 
   useEffect(() => {
     const log = transcript.current
-    if (log) log.scrollTop = log.scrollHeight
+    if (log) log.scrollTop = turns.length ? log.scrollHeight : 0
   }, [turns, busy])
 
   useEffect(() => {
@@ -74,7 +83,9 @@ export default function ChatPanel() {
   }, [isMobile])
 
   async function send(message: string, options: ChatOptions = {}) {
-    if (busy || !message.trim()) return
+    if (blocked || inFlight.current || !message.trim()) return
+    inFlight.current = true
+    setRetry(null)
     setBusy(true)
     setError('')
     try {
@@ -82,51 +93,69 @@ export default function ChatPanel() {
       setSessionId(response.sessionId)
       setTurns((previous) => [...previous, { message, response }])
       setNow(Date.now())
-      setInput('')
+      if (message === input) setInput('')
       if (!response.draft || response.actions?.includes('LOGIN_REQUIRED')) sheet.current?.close()
+      else if (sheet.current?.open) closeSheet.current?.focus()
     } catch (cause) {
       sheet.current?.close()
+      const failure = chatFailure(cause, en)
+      setError(failure.message)
       // A lost edit response leaves us unsure which proposal the server accepted.
-      if (draft) {
+      if (draft && failure.kind !== 'rate') {
         setTurns(previous => previous.map(turn => turn.response === latest
           ? { ...turn, response: { ...turn.response, actions: turn.response.actions?.filter(action => action !== 'CONFIRM_DRAFT') } }
           : turn))
       }
-      if (cause instanceof ApiRequestError && cause.status === 404) {
+      if (failure.kind === 'expired') {
         setSessionId(null)
         setTurns([])
-        setError(en ? 'Session expired. Please start a new chat.' : 'Phiên đã hết hạn. Bạn hãy bắt đầu hội thoại mới.')
-      } else if (cause instanceof ApiRequestError && cause.status === 429) {
-        setError((en ? 'Try again in ' : 'Thử lại sau ') + (cause.retryAfter ?? '60') + (en ? ' seconds.' : ' giây.'))
-      } else {
-        setError(en ? 'Could not update the chat. Try again or use the form.' : 'Chưa cập nhật được hội thoại. Hãy thử lại hoặc dùng biểu mẫu.')
+        setSessionExpired(true)
+      } else if (failure.kind === 'rate' || failure.kind === 'retry') {
+        setRetry({ message, options })
+        setNow(Date.now())
+        setRetryAt(failure.kind === 'rate' ? failure.until : 0)
       }
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }
 
   async function reset() {
-    if (busy) return
+    if (inFlight.current) return
+    inFlight.current = true
     setBusy(true)
+    setRetry(null)
     try {
       if (sessionId) await deleteChatSession(sessionId)
     } catch (cause) {
-      if (!(cause instanceof ApiRequestError && cause.status === 404)) {
+      if (!(cause instanceof ApiRequestError && cause.code === 'CHAT_SESSION_NOT_FOUND')) {
+        const failure = chatFailure(cause, en)
+        if (failure.kind === 'rate') {
+          setNow(Date.now())
+          setRetryAt(failure.until)
+        }
         setError(en ? 'Could not clear chat.' : 'Chưa xóa được phiên trên máy chủ.')
         return
       }
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
+    setSessionExpired(false)
+    setNow(Date.now())
     setSessionId(null)
     setTurns([])
     setInput('')
     setError('')
+    if (resume) void navigate(pathname, { replace: true, state: null })
+    requestAnimationFrame(() => composer.current?.focus())
   }
 
   async function confirm() {
-    if (!draft || !canConfirmDraft(latest) || busy || !remainingSeconds(draft.expiresAt, Date.now()) || !seconds) return
+    if (!draft || !canConfirmDraft(latest) || blocked || inFlight.current || !remainingSeconds(draft.expiresAt, Date.now()) || !seconds) return
+    inFlight.current = true
+    setRetry(null)
     setBusy(true)
     setError('')
     try {
@@ -134,7 +163,12 @@ export default function ChatPanel() {
       if (order) void navigate('/reservations/' + encodeURIComponent(order.code), { replace: true })
     } catch (cause) {
       sheet.current?.close()
-      if (cause instanceof ApiRequestError && cause.code === 'ALLERGENS_CHANGED') {
+      const failure = chatFailure(cause, en)
+      if (failure.kind === 'rate') {
+        setNow(Date.now())
+        setRetryAt(failure.until)
+        setError(failure.message)
+      } else if (cause instanceof ApiRequestError && cause.code === 'ALLERGENS_CHANGED') {
         setTurns(previous => previous.map(turn => ({ ...turn, response: invalidateSelection(turn.response) })))
         setError(en
           ? 'Allergen information changed. Check with staff and select your dishes again.'
@@ -150,6 +184,7 @@ export default function ChatPanel() {
         )
       }
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }
@@ -166,6 +201,7 @@ export default function ChatPanel() {
       language={lang}
       seconds={seconds}
       busy={busy}
+      blocked={blocked}
       onSend={send}
       confirm={confirm}
       openForm={openForm}
@@ -178,8 +214,10 @@ export default function ChatPanel() {
       ? 'moc-dot moc-dot-err'
       : 'moc-dot'
 
-  const statusText = latest?.llmUnavailable
-    ? (en ? 'AI offline · Local data' : 'AI tạm vắng · Dữ liệu trực tiếp')
+  const statusText = error
+    ? (en ? 'Needs attention' : 'Cần kiểm tra')
+    : latest?.llmUnavailable
+      ? (en ? 'AI offline · Local data' : 'AI tạm vắng · Dữ liệu trực tiếp')
     : expired
       ? (en ? 'Draft expired' : 'Nháp đã hết hạn')
       : isMobile
@@ -213,7 +251,7 @@ export default function ChatPanel() {
           <button
             className="moc-reset"
             type="button"
-            disabled={busy || (!sessionId && !turns.length)}
+            disabled={busy || coolingDown || (!sessionId && !turns.length && !error)}
             onClick={reset}
             aria-label={en ? 'New chat' : 'Hội thoại mới'}
           >
@@ -223,7 +261,12 @@ export default function ChatPanel() {
         </header>
 
         {/* Mobile Sticky Summary Strip */}
-        <button type="button" className="moc-summary" onClick={() => sheet.current?.showModal()}>
+        <button ref={summary} type="button" className="moc-summary" aria-haspopup="dialog" aria-controls="moc-draft-sheet"
+          onClick={() => {
+            sheet.current?.showModal()
+            closeSheet.current?.focus()
+          }}
+        >
           <span className="moc-summary-left">
             <span
               className={`moc-dot ${expired ? 'moc-dot-err' : draft ? 'moc-dot-info' : 'moc-dot-ok'}`}
@@ -249,25 +292,40 @@ export default function ChatPanel() {
         </button>
 
         {/* Conversation Feed */}
-        <div ref={transcript} role="log" className="moc-log" aria-label={en ? 'Messages' : 'Hội thoại'} tabIndex={0}>
-          <div className="moc-bubble">
-            <strong>{en ? 'Welcome to Mộc!' : 'Mộc chào bạn!'}</strong>
-            <p>
-              {en
-                ? 'What are you planning today? Ask about our menu, seating, policies or your next visit.'
-                : 'Hôm nay bạn muốn ăn gì? Mình có thể gợi ý món theo khẩu vị, tìm bàn trống, giải đáp chính sách hoặc tra cứu đơn.'}
-            </p>
-            {!latest && sessionId && (
-              <button
-                type="button"
-                className="moc-outline"
-                disabled={busy}
-                onClick={() => send(resume?.lookup ? (en ? 'My reservations' : 'Đơn của tôi') : (en ? 'Find a table' : 'Đặt bàn'), { language: lang })}
-              >
-                {en ? 'Continue after login' : 'Tiếp tục sau đăng nhập'}
+        <div ref={transcript} role="log" aria-live="polite" aria-relevant="additions" className="moc-log" aria-label={en ? 'Messages' : 'Hội thoại'} tabIndex={0}>
+          {sessionExpired && (
+            <div className="moc-bubble">
+              <strong>{error}</strong>
+              <button className="moc-outline" type="button" disabled={busy} onClick={reset}>
+                {en ? 'New chat' : 'Hội thoại mới'}
               </button>
-            )}
-          </div>
+            </div>
+          )}
+          {!latest && !sessionExpired && (
+            <div className="moc-bubble moc-welcome">
+              <strong>{en ? 'Welcome to Mộc' : 'Mộc chào bạn'}</strong>
+              <ul>
+                <li>{en ? 'Choose dishes and combos within your budget' : 'Tư vấn món và combo theo ngân sách'}</li>
+                <li>{en ? 'Find a table and save a booking draft' : 'Tìm bàn trống và lưu nháp đặt bàn'}</li>
+                <li>{en ? 'Check policies and look up your bookings' : 'Giải đáp chính sách và tra cứu đơn'}</li>
+              </ul>
+              <div className="moc-meal">
+                {welcome.meal.map(prompt => (
+                  <button type="button" key={prompt} disabled={blocked} onClick={() => send(prompt)}>{prompt}</button>
+                ))}
+              </div>
+              {sessionId && (
+                <button
+                  type="button"
+                  className="moc-outline"
+                  disabled={blocked}
+                  onClick={() => send(resume?.lookup ? (en ? 'My reservations' : 'Đơn của tôi') : (en ? 'Find a table' : 'Đặt bàn'), { language: lang })}
+                >
+                  {en ? 'Continue after login' : 'Tiếp tục sau đăng nhập'}
+                </button>
+              )}
+            </div>
+          )}
 
           {turns.map(({ message, response }, index) => (
             <div key={index} className="moc-turn">
@@ -278,19 +336,35 @@ export default function ChatPanel() {
                 {response.handoffToStaff && (
                   <div className="moc-notice">
                     <strong>{response.language === 'en' ? 'Contact reception' : 'Liên hệ lễ tân'}</strong>
-                    {response.handoffInfo?.hotline && <p className="moc-mono">{response.handoffInfo.hotline}</p>}
-                    {response.handoffInfo?.email && <p className="moc-mono">{response.handoffInfo.email}</p>}
+                    {receptionLinks(response).map(({ href, label }) => (
+                      <a className="moc-contact" key={href} href={href}>{label}</a>
+                    ))}
                   </div>
                 )}
 
                 {response.cards.length > 0 && (
                   <div className="moc-dishes-grid">
                     {response.cards.map((card) => {
+                      const { image, badges } = dishPresentation(card, response.language === 'en')
                       const alreadyAdded = cart.some((item) => item.menuItemId === card.menuItemId)
                       return (
                         <div key={card.menuItemId} className="moc-dish">
                           <div className="moc-dish-meta">
-                            <strong>{card.name}</strong>
+                            <div className="moc-dish-heading">
+                              {image && (
+                                <img key={image} src={image} alt="" width="56" height="56"
+                                  onError={(event) => { event.currentTarget.hidden = true }} />
+                              )}
+                              <div>
+                                <strong>{card.name}</strong>
+                                {badges.length > 0 && (
+                                  <div className="moc-badges">
+                                    {badges.map(({ tone, label }) => <span key={tone} data-tone={tone}>{label}</span>)}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            {card.description && <span className="moc-dish-description">{card.description}</span>}
                             <b>{card.quantity} × {formatVnd(card.unitPrice, lang)} · {formatVnd(card.total, lang)}</b>
                             <small>
                               {en ? 'Serves ' : 'Khẩu phần '}
@@ -302,7 +376,7 @@ export default function ChatPanel() {
                           <button
                             className={`moc-dish-btn ${alreadyAdded ? 'moc-dish-btn-added' : ''}`}
                             type="button"
-                            disabled={busy || alreadyAdded || response !== latest && Boolean(latest?.handoffToStaff || error)}
+                            disabled={blocked || alreadyAdded || response !== latest && Boolean(latest?.handoffToStaff || error)}
                             onClick={() => send((en ? 'Add ' : 'Thêm ') + card.name, { items: changeQuantity(cart, card, card.quantity) })}
                           >
                             {alreadyAdded
@@ -320,19 +394,26 @@ export default function ChatPanel() {
                     {response.availability.tables.map((table) => (
                       <button
                         key={table.id}
-                        disabled={busy}
+                        disabled={blocked}
                         type="button"
-                        onClick={() => send((en ? 'Table ' : 'Bàn ') + table.code, { tableId: table.id })}
+                        onClick={() => {
+                          const availability = response.availability!
+                          const choice = draftSelection(availability.startTime, availability.partySize, table.areaId, en, table)
+                          void send(choice.message, choice.options)
+                        }}
                       >
                         {table.code} · {table.areaName} ({table.capacity})
                       </button>
                     ))}
-                    {response.availability.alternatives.map((slot) => (
+                    {alternativeSlots(response.availability).map((slot) => (
                       <button
                         key={slot.startTime + slot.areaId}
-                        disabled={busy}
+                        disabled={blocked}
                         type="button"
-                        onClick={() => send(slot.startTime.slice(0, 10) + ' ' + slot.startTime.slice(11, 16), { areaId: slot.areaId })}
+                        onClick={() => {
+                          const choice = draftSelection(slot.startTime, response.availability!.partySize, slot.areaId, en)
+                          void send(choice.message, choice.options)
+                        }}
                       >
                         {slot.startTime.slice(11, 16)} · {slot.areaName}
                       </button>
@@ -377,7 +458,7 @@ export default function ChatPanel() {
         </div>
 
         {busy && (
-          <div className="moc-typing" role="status">
+          <div className="moc-typing" role="status" aria-live="polite">
             <span className="moc-typing-dots" aria-hidden="true">
               <span /><span /><span />
             </span>
@@ -385,17 +466,24 @@ export default function ChatPanel() {
           </div>
         )}
 
-        {(error || latest?.llmUnavailable) && (
-          <div className={`moc-notice moc-notice-bar ${error ? 'moc-notice-error' : ''}`} role="status">
-            <span>
-              {error || (en ? 'AI temporarily offline · Using restaurant data' : 'AI tạm vắng · Đang dùng dữ liệu nhà hàng')}
+        {!busy && !sessionExpired && (error || coolingDown || latest?.llmUnavailable) && (
+          <div className={`moc-notice moc-notice-bar ${error ? 'moc-notice-error' : ''}`}>
+            <span role="status" aria-live={coolingDown ? 'off' : 'polite'}>
+              {waiting > 0
+                ? (en ? 'Too many requests. Try again in ' + waiting + ' seconds.' : 'Quá nhiều yêu cầu. Thử lại sau ' + waiting + ' giây.')
+                : error || (en ? 'AI temporarily offline · Using restaurant data' : 'AI tạm vắng · Đang dùng dữ liệu nhà hàng')}
             </span>
             <span className="moc-notice-actions">
+              {retry && !waiting && (
+                <button className="moc-link" type="button" onClick={() => send(retry.message, retry.options)}>
+                  {en ? 'Retry' : 'Thử lại'}
+                </button>
+              )}
               {error && draft && (
                 <Link className="moc-link" to="/reservations">{en ? 'My reservations' : 'Đơn của tôi'}</Link>
               )}
-              <button className="moc-link" type="button" disabled={busy} onClick={openForm}>
-                {en ? 'Open form →' : 'Mở biểu mẫu →'}
+              <button className="moc-link" type="button" onClick={openForm}>
+                {en ? 'Open booking form →' : 'Mở biểu mẫu đặt bàn →'}
               </button>
             </span>
           </div>
@@ -403,7 +491,7 @@ export default function ChatPanel() {
 
         <div className="moc-chips">
           {prompts.map((prompt) => (
-            <button type="button" key={prompt} disabled={busy} onClick={() => send(prompt)}>
+            <button type="button" key={prompt} disabled={blocked} onClick={() => send(prompt)}>
               {prompt}
             </button>
           ))}
@@ -411,15 +499,16 @@ export default function ChatPanel() {
 
         <form className="moc-compose" onSubmit={(event) => { event.preventDefault(); void send(input) }}>
           <input
+            ref={composer}
             id="chat-message"
             maxLength={500}
-            disabled={busy}
+            readOnly={busy || sessionExpired}
             value={input}
-            onChange={(event) => setInput(event.target.value)}
+            onChange={(event) => { setInput(event.target.value); setRetry(null) }}
             aria-label={en ? 'Message' : 'Tin nhắn'}
             placeholder={en ? 'Ask about dishes, tables…' : 'Hỏi món, tìm bàn, chính sách…'}
           />
-          <button className="moc-solid" disabled={busy || !input.trim()}>
+          <button className="moc-solid" disabled={blocked || !input.trim()}>
             {en ? 'Send' : 'Gửi'} ↗
           </button>
         </form>
@@ -428,11 +517,17 @@ export default function ChatPanel() {
       {/* Render exactly one DraftPanel instance based on viewport */}
       {!isMobile && <aside>{editor}</aside>}
 
-      <dialog ref={sheet} className="moc-sheet" aria-label={en ? 'Booking draft' : 'Nháp đặt bàn'}>
+      <dialog ref={sheet} id="moc-draft-sheet" className="moc-sheet" aria-label={en ? 'Booking draft' : 'Nháp đặt bàn'}
+        onClose={() => (isMobile ? summary.current : composer.current)?.focus()}
+        onCancel={(event) => { event.preventDefault(); event.currentTarget.close() }}
+      >
         <div className="moc-sheet-handle" aria-hidden="true" />
-        <button type="button" onClick={() => sheet.current?.close()} className="moc-close" aria-label={en ? 'Close' : 'Đóng'}>
+        <button ref={closeSheet} type="button" onClick={() => sheet.current?.close()} className="moc-close" aria-label={en ? 'Close' : 'Đóng'}>
           ×
         </button>
+        <div className="moc-sheet-state" role="status" aria-live="polite">
+          {busy ? (en ? 'Updating…' : 'Đang cập nhật…') : (en ? 'Review before confirming' : 'Kiểm tra trước khi xác nhận')}
+        </div>
         <div className="moc-sheet-scroll">{isMobile && editor}</div>
       </dialog>
     </section>

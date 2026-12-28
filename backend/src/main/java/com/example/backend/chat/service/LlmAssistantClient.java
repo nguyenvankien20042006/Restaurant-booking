@@ -9,6 +9,7 @@ import java.util.Optional;
  * and never execute real booking mutations directly without server-verified user confirmation.
  */
 public interface LlmAssistantClient {
+    int MAX_TOOL_CALLS = 3;
 
     record TurnMessage(String role, String content) {}
 

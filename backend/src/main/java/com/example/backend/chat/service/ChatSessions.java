@@ -5,7 +5,7 @@ import com.example.backend.common.config.RestaurantProperties;
 import com.example.backend.chat.dto.ChatMessageResponse.Intent;
 import com.example.backend.chat.dto.ChatMessageRequest.Selection;
 import com.example.backend.chat.dto.ChatMessageResponse;
-import com.example.backend.chat.service.LlmAssistantClient.TurnMessage;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.example.backend.common.exception.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -78,17 +78,16 @@ public class ChatSessions {
             context = context.withSlot(slot);
         }
         if (turn != null) context = turn.merge(context, previous);
-        // Discard legacy free text. Only server-generated intent labels may cross turns.
-        var turns = new ArrayList<>(previous.safeHistory());
-        if (context.intent() != Intent.HANDOFF && context.intent() != Intent.LOOKUP) {
-            turns.add(new TurnMessage("user", "intent=" + context.intent().name()));
-            if (turns.size() > 9) turns.remove(0);
-        }
-
         if (id == null) id = UUID.randomUUID();
         var session = new Session(id, context, local.toLocalDate(), previous.cart());
         var result = handle.apply(session);
-        var state = json.writeValueAsString(new State(context, turns, session.cart, result.cards().stream().map(ChatMessageResponse.MenuCard::menuItemId).toList()));
+        var shown = result.cards().stream().map(ChatMessageResponse.MenuCard::menuItemId).toList();
+        var recent = new ArrayList<>(previous.recentContext());
+        if (context.intent() != Intent.HANDOFF && context.intent() != Intent.LOOKUP && !result.handoffToStaff()
+                && (turn == null || !turn.lookup) && PiiSanitizer.safeForModel(input.message()) && PiiSanitizer.safeForModel(result.reply())) {
+            recent.add(new Exchange(summary(input.message(), 160), summary(result.reply(), 220), shown));
+        }
+        var state = json.writeValueAsString(new State(context, session.cart, shown, recent));
         var expiry = LocalDateTime.ofInstant(now, ZoneOffset.UTC).plusMinutes(30);
         if (row == null) {
             db.persist(new ChatSession(id.toString(), owner, state, expiry));
@@ -130,15 +129,30 @@ public class ChatSessions {
         return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
-    record State(ChatContext context, List<TurnMessage> history, Cart cart, List<Long> shown) {
-        List<TurnMessage> safeHistory() {
-            return history.stream().filter(turn -> "user".equals(turn.role()) &&
-                    java.util.Arrays.stream(Intent.values()).anyMatch(intent -> ("intent=" + intent).equals(turn.content())))
-                    .limit(9).toList();
+    private static String summary(String text, int limit) {
+        String clean = PiiSanitizer.sanitize(text).replaceAll("\\s+", " ");
+        if (clean.length() <= limit) return clean;
+        return clean.substring(0, Character.isHighSurrogate(clean.charAt(limit - 1)) ? limit - 1 : limit);
+    }
+
+    record Exchange(String guest, String assistant, List<Long> cards) {
+        boolean valid() {
+            return PiiSanitizer.safeForModel(guest) && PiiSanitizer.safeForModel(assistant) && guest.length() <= 160 && assistant.length() <= 220
+                    && cards != null && cards.size() <= 12;
+        }
+    }
+
+    // Never promote legacy history (including arbitrary free text) into the prompt.
+    @JsonIgnoreProperties("history")
+    record State(ChatContext context, Cart cart, List<Long> shown, List<Exchange> recentContext) {
+        State {
+            if (recentContext == null) recentContext = List.of();
+            recentContext = recentContext.stream().skip(Math.max(0, recentContext.size() - 5))
+                    .filter(turn -> turn != null && turn.valid()).toList();
         }
 
         static State empty() {
-            return new State(ChatContext.empty(), List.of(), null, List.of());
+            return new State(ChatContext.empty(), null, List.of(), List.of());
         }
     }
 

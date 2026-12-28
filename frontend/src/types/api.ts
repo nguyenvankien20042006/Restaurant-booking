@@ -21,6 +21,13 @@ export type BookingForm = {
 export type MenuCard = {
   menuItemId: number
   name: string
+  nameVi?: string | null
+  imageUrl?: string | null
+  description?: string | null
+  tags?: string | null
+  spicyLevel?: number | null
+  vegetarian?: boolean | null
+  orderCount?: number | null
   unitPrice: number
   servingSize: number
   quantity: number

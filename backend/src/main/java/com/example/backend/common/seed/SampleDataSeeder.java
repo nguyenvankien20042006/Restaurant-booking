@@ -61,7 +61,7 @@ public class SampleDataSeeder implements ApplicationRunner {
         long hoangNamId = ensureUser("hoangnam@nhahangmoc.vn", "Lê Hoàng Nam", "0908765432", "CUSTOMER", now);
         long lanHuongId = ensureUser("lanhuong@nhahangmoc.vn", "Phạm Lan Hương", "0933445566", "CUSTOMER", now);
 
-        seedMenuIfEmpty();
+        seedMenu();
         seedFloorIfEmpty();
         seedReservationsIfEmpty(now, adminId, staffId, minhAnhId, hoangNamId, lanHuongId);
         seedHistoricalSalesIfMissing(now, adminId, staffId, minhAnhId, hoangNamId, lanHuongId);
@@ -88,7 +88,7 @@ public class SampleDataSeeder implements ApplicationRunner {
                 });
     }
 
-    private void seedMenuIfEmpty() {
+    void seedMenu() {
         long mainCat = ensureCategory("Món chính", "Các món cơm, phở và món mặn", 1);
         long appetizerCat = ensureCategory("Khai vị", "Gỏi cuốn và món nhẹ", 2);
         long drinkCat = ensureCategory("Đồ uống", "Trà, nước ép và cà phê", 3);
@@ -96,75 +96,143 @@ public class SampleDataSeeder implements ApplicationRunner {
 
         // Original 8 Stitch demo items (kept intact for UI/audit consistency).
         ensureItem(mainCat, "Cơm gà Hội An", "Hoi An Chicken Rice", new BigDecimal("85000.0000"),
-                0, 1, false, true, "AVAILABLE", true, List.of());
+                0, 1, false, true, "AVAILABLE", true, List.of(),
+                "Cơm thơm tơi hạt cùng thịt gà xé mềm, vị dịu dễ ăn cho cả nhà.", "dac-san-hoi-an,tre-nho-thich",
+                "Fragrant rice and tender shredded chicken make a gentle, family-friendly meal.");
         ensureItem(drinkCat, "Trà đào cam sả", "Peach Lemongrass Tea", new BigDecimal("35000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of());
+                0, 1, true, true, "AVAILABLE", true, List.of(),
+                "Đào ngọt dịu quyện cam chua nhẹ và hương sả, hợp dùng sau món đậm vị.", "giai-nhiet,chua-ngot",
+                "Sweet peach, tangy orange and fragrant lemongrass refresh the palate after a rich meal.");
         ensureItem(mainCat, "Phở bò tái nạm", "Rare & Flank Beef Pho", new BigDecimal("95000.0000"),
-                0, 1, false, true, "AVAILABLE", true, List.of());
+                0, 1, false, true, "AVAILABLE", true, List.of(),
+                "Nước dùng nóng thơm, thịt tái mềm xen nạm béo nhẹ, hợp bữa sáng trời lạnh.", "am-bung,mon-nuoc",
+                "Rare beef and tender flank in a hot, aromatic broth, ideal on a chilly morning.");
         ensureItem(appetizerCat, "Gỏi cuốn tôm thịt", "Shrimp & Pork Spring Rolls", new BigDecimal("65000.0000"),
-                0, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH", "PEANUT"));
+                0, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH", "PEANUT"),
+                "Cuốn tươi có tôm, thịt và rau giòn, hợp mở đầu bữa ăn nhẹ nhàng.", "an-nhe,thanh-dam,it-dau-mo",
+                "Fresh rolls of shrimp, pork and crisp greens make a light starter.");
         ensureItem(mainCat, "Cá kho tộ", "Caramelized Claypot Fish", new BigDecimal("135000.0000"),
-                1, 1, false, true, "SOLD_OUT", true, List.of("FISH"));
+                1, 1, false, true, "SOLD_OUT", true, List.of("FISH"),
+                "Cá kho trong tộ thấm vị mặn ngọt, cay nhẹ, ngon khi ăn cùng cơm nóng.", "dam-da,an-cung-com",
+                "Claypot fish in a sweet, savoury glaze with a mild kick, best with steamed rice.");
         ensureItem(mainCat, "Đậu hũ sốt nấm chay", "Braised Tofu & Mushrooms", new BigDecimal("75000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of());
+                0, 1, true, true, "AVAILABLE", true, List.of(),
+                "Đậu hũ mềm thấm sốt nấm ngọt thanh, hợp bữa chay nhẹ vị.", "chay,thanh-dam",
+                "Soft tofu soaks up a delicate mushroom sauce for a comforting vegetarian meal.");
         ensureItem(dessertCat, "Bánh flan cà phê", "Vietnamese Coffee Flan", new BigDecimal("42000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of("MILK"));
+                0, 1, true, true, "AVAILABLE", true, List.of("MILK"),
+                "Flan mềm mịn, vị béo dịu cân bằng với chút đắng thơm của cà phê.", "mem-min,ca-phe",
+                "Silky flan with a hint of coffee bitterness to balance the sweetness.");
         ensureItem(mainCat, "Lẩu gà lá é", "Chicken & Basil Hotpot", new BigDecimal("260000.0000"),
-                1, 3, false, true, "AVAILABLE", false, List.of());
+                1, 3, false, true, "AVAILABLE", false, List.of(),
+                "Nước lẩu gà ngọt thơm lá é, cay nhẹ, hợp quây quần ngày lạnh.", "am-bung,nhom-dong",
+                "Fragrant basil and a gentle kick warm this chicken hotpot for sharing on cool days.");
 
-        // Extended Vietnamese menu (12 items) for rich AI concierge recommendations.
+        // Extended Vietnamese menu for rich AI concierge recommendations.
         ensureItem(mainCat, "Bò lúc lắc tiêu đen", "Shaking Beef Black Pepper", new BigDecimal("145000.0000"),
-                1, 2, false, true, "AVAILABLE", true, List.of("SOY"));
+                1, 2, false, true, "AVAILABLE", true, List.of("SOY"),
+                "Bò cắt khối đảo nhanh trên lửa lớn, thơm tiêu đen, hợp gọi chung hai người.", "dam-da,thom-tieu",
+                "Quick-seared beef cubes with fragrant black pepper, a good dish to share between two.");
         ensureItem(mainCat, "Gà xào sả ớt", "Lemongrass Chili Chicken", new BigDecimal("115000.0000"),
-                2, 2, false, true, "AVAILABLE", true, List.of());
+                2, 2, false, true, "AVAILABLE", true, List.of(),
+                "Thịt gà xào săn, sả thơm và ớt cay rõ vị, hợp ăn với cơm trắng.", "cay,an-cung-com",
+                "Chicken stir-fried with lemongrass and fiery chilli, delicious with plain rice.");
         ensureItem(mainCat, "Bún bò Huế đặc biệt", "Special Hue Spicy Beef Noodle Soup", new BigDecimal("98000.0000"),
-                2, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH"));
+                2, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH"),
+                "Bún sợi to, nước dùng đậm vị sả và ớt, hợp người thích món nước cay nóng.", "am-bung,dac-san-hue,cay",
+                "Thick rice noodles in a bold, spicy beef broth scented with lemongrass.");
         ensureItem(mainCat, "Lẩu riêu cua bắp bò", "Crab Paste & Beef Shank Hotpot", new BigDecimal("295000.0000"),
-                0, 4, false, true, "AVAILABLE", true, List.of("SHELLFISH"));
+                0, 4, false, true, "AVAILABLE", true, List.of("SHELLFISH"),
+                "Nước riêu cua chua dịu ăn cùng bắp bò thái mỏng, vừa cho nhóm bốn người.", "nhom-dong,am-bung,chua-diu",
+                "Thin slices of beef shank in a tangy crab broth, a warming hotpot for four.");
         ensureItem(appetizerCat, "Nem rán Hà Nội", "Hanoi Crispy Spring Rolls", new BigDecimal("75000.0000"),
-                0, 2, false, true, "AVAILABLE", true, List.of("GLUTEN", "EGG", "FISH"));
+                0, 2, false, true, "AVAILABLE", true, List.of("GLUTEN", "EGG", "FISH"),
+                "Vỏ nem rán giòn, nhân mềm thơm, hợp làm món khai vị chia đôi.", "dac-san-ha-noi,gion-rum",
+                "Crisp golden wrappers give way to a tender filling in these Hanoi-style fried rolls.");
         ensureItem(appetizerCat, "Salad bơ rau củ chay", "Avocado Garden Salad", new BigDecimal("68000.0000"),
-                0, 2, true, true, "AVAILABLE", true, List.of("SESAME"));
+                0, 2, true, true, "AVAILABLE", true, List.of("SESAME"),
+                "Bơ chín béo nhẹ xen rau củ tươi giòn, hợp mở đầu bữa chay.", "chay,an-nhe,thanh-dam",
+                "Creamy avocado and crunchy vegetables make a refreshing vegetarian starter.");
         ensureItem(appetizerCat, "Canh chua cá lóc", "Sweet & Sour Snakehead Fish Soup", new BigDecimal("89000.0000"),
-                1, 2, false, true, "AVAILABLE", true, List.of("FISH"));
+                1, 2, false, true, "AVAILABLE", true, List.of("FISH"),
+                "Cá lóc chắc mềm trong nước canh chua ngọt thoảng cay, hợp ăn cùng cơm.", "chua-ngot,an-cung-com",
+                "Tender snakehead fish in a sweet and sour broth with a touch of chilli.");
         ensureItem(drinkCat, "Trà gừng mật ong nóng", "Hot Ginger Honey Tea", new BigDecimal("38000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of());
+                0, 1, true, true, "AVAILABLE", true, List.of(),
+                "Gừng nóng thơm nồng, mật ong ngọt dịu, hợp nhâm nhi khi trời lạnh.", "am-bung,do-uong-nong",
+                "Hot ginger tea mellowed with honey, perfect for sipping on a cold day.");
         ensureItem(drinkCat, "Nước chanh leo tươi", "Fresh Passion Fruit Juice", new BigDecimal("35000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of());
+                0, 1, true, true, "AVAILABLE", true, List.of(),
+                "Chanh leo thơm đậm, vị chua ngọt tươi mát, hợp dùng ngày nóng.", "giai-nhiet,chua-ngot",
+                "Fresh passion fruit brings a bright balance of sweet and tart flavours.");
         ensureItem(drinkCat, "Cà phê sữa đá", "Vietnamese Iced Milk Coffee", new BigDecimal("35000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of("MILK"));
+                0, 1, true, true, "AVAILABLE", true, List.of("MILK"),
+                "Cà phê đậm vị hòa sữa ngọt béo, dùng lạnh với đá.", "ca-phe,do-uong-lanh",
+                "Strong Vietnamese coffee with sweet milk poured over ice.");
         ensureItem(dessertCat, "Chè khúc bạch", "Almond Panna Cotta Sweet Soup", new BigDecimal("45000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of("MILK", "TREE_NUT"));
+                0, 1, true, true, "AVAILABLE", true, List.of("MILK", "TREE_NUT"),
+                "Khúc bạch mềm mát, thơm sữa và hạnh nhân, hợp tráng miệng ngày hè.", "giai-nhiet,beo-nhe",
+                "Silky milk jelly and almonds make a light, chilled dessert.");
         ensureItem(dessertCat, "Xôi xoài cốt dừa", "Mango Sticky Rice with Coconut Cream", new BigDecimal("52000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of());
+                0, 1, true, true, "AVAILABLE", true, List.of(),
+                "Xôi dẻo quyện cốt dừa béo thơm và xoài chín ngọt, hợp người thích món nếp.", "deo-thom,vi-dua",
+                "Chewy sticky rice with ripe mango and rich coconut cream.");
         ensureItem(mainCat, "Bún chả Hà Nội", "Hanoi Grilled Pork & Vermicelli", new BigDecimal("88000.0000"),
-                0, 1, false, true, "AVAILABLE", true, List.of("FISH"));
+                0, 1, false, true, "AVAILABLE", true, List.of("FISH"),
+                "Chả nướng thơm ăn cùng bún và nước chấm chua ngọt, hợp bữa trưa.", "dac-san-ha-noi,chua-ngot,mon-nuong",
+                "Smoky grilled pork with vermicelli and a sweet and tangy dipping sauce.");
         ensureItem(mainCat, "Chả cá Lã Vọng", "Hanoi Turmeric Fish with Dill", new BigDecimal("165000.0000"),
-                0, 2, false, true, "AVAILABLE", true, List.of("FISH", "PEANUT"));
+                0, 2, false, true, "AVAILABLE", true, List.of("FISH", "PEANUT"),
+                "Cá ướp nghệ vàng thơm, dùng nóng cùng thì là và lạc, hợp chia hai người.", "dac-san-ha-noi,dam-da",
+                "Turmeric-marinated fish served hot with dill and peanuts, ideal for two.");
         ensureItem(mainCat, "Sườn xào chua ngọt", "Sweet & Sour Pork Ribs", new BigDecimal("128000.0000"),
-                0, 2, false, true, "AVAILABLE", true, List.of("SOY"));
+                0, 2, false, true, "AVAILABLE", true, List.of("SOY"),
+                "Sườn áo sốt chua ngọt sánh, dễ ăn cùng cơm trong bữa gia đình.", "chua-ngot,tre-nho-thich,an-cung-com",
+                "Pork ribs coated in a glossy sweet and sour sauce, a family favourite with rice.");
         ensureItem(mainCat, "Mì xào rau củ chay", "Vegetarian Stir-Fried Noodles", new BigDecimal("78000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of("GLUTEN", "SOY"));
+                0, 1, true, true, "AVAILABLE", true, List.of("GLUTEN", "SOY"),
+                "Sợi mì xào dai nhẹ cùng rau củ giòn ngọt, vừa một phần ăn chay.", "chay,rau-cu",
+                "Springy noodles stir-fried with crisp vegetables for a vegetarian lunch.");
         ensureItem(appetizerCat, "Gỏi ngó sen tôm thịt", "Lotus Stem Salad with Shrimp & Pork", new BigDecimal("85000.0000"),
-                1, 2, false, true, "AVAILABLE", true, List.of("SHELLFISH", "PEANUT", "FISH"));
+                1, 2, false, true, "AVAILABLE", true, List.of("SHELLFISH", "PEANUT", "FISH"),
+                "Ngó sen giòn mát trộn tôm thịt, vị chua ngọt điểm chút cay, hợp khai vị.", "chua-ngot,an-nhe",
+                "Crunchy lotus stems with shrimp and pork in a tangy, mildly spicy dressing.");
         ensureItem(appetizerCat, "Súp cua nóng", "Warm Crab & Sweet Corn Soup", new BigDecimal("62000.0000"),
-                0, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH", "EGG"));
+                0, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH", "EGG"),
+                "Súp nóng sánh nhẹ, vị ngọt của cua và bắp, hợp khai vị ngày lạnh.", "am-bung,an-nhe",
+                "A warming, slightly thick soup with delicate crab and sweet corn.");
         ensureItem(appetizerCat, "Đậu hũ chiên sả ớt", "Crispy Lemongrass Chili Tofu", new BigDecimal("68000.0000"),
-                2, 2, true, true, "AVAILABLE", true, List.of("SOY"));
+                2, 2, true, true, "AVAILABLE", true, List.of("SOY"),
+                "Đậu hũ chiên giòn bên ngoài, mềm bên trong, thơm sả và cay đậm vị ớt.", "chay,cay,gion-rum",
+                "Crisp tofu with a soft centre, fragrant lemongrass and a bold chilli kick.");
         ensureItem(drinkCat, "Trà sen vàng", "Golden Lotus Seed Tea", new BigDecimal("45000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of("MILK"));
+                0, 1, true, true, "AVAILABLE", true, List.of("MILK"),
+                "Trà thơm nhẹ, hạt sen bùi mềm hòa vị sữa béo dịu.", "hat-sen,beo-nhe",
+                "Delicate tea with tender lotus seeds and a creamy touch of milk.");
         ensureItem(drinkCat, "Nước mía tắc", "Fresh Sugarcane Juice with Kumquat", new BigDecimal("30000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of());
+                0, 1, true, true, "AVAILABLE", true, List.of(),
+                "Mía ép ngọt thanh điểm vị tắc chua thơm, hợp giải khát buổi trưa.", "giai-nhiet,chua-ngot",
+                "Sweet sugarcane juice with a bright splash of tart kumquat.");
         ensureItem(drinkCat, "Cà phê trứng Hà Nội", "Hanoi Egg Coffee", new BigDecimal("48000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of("EGG", "MILK"));
+                0, 1, true, true, "AVAILABLE", true, List.of("EGG", "MILK"),
+                "Lớp kem trứng bông mịn phủ cà phê đậm, hợp nhâm nhi khi trời mát.", "dac-san-ha-noi,ca-phe",
+                "A fluffy layer of egg cream over rich Hanoi-style coffee.");
         ensureItem(dessertCat, "Chè bưởi cốt dừa", "Pomelo Peel Sweet Soup with Coconut Cream", new BigDecimal("40000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of());
+                0, 1, true, true, "AVAILABLE", true, List.of(),
+                "Cùi bưởi giòn dai quyện cốt dừa béo thơm, hợp người thích chè sánh.", "vi-dua,gion-dai",
+                "Chewy pomelo peel in a thick sweet soup with fragrant coconut cream.");
         ensureItem(dessertCat, "Kem dừa non", "Young Coconut Ice Cream", new BigDecimal("55000.0000"),
-                0, 1, true, true, "AVAILABLE", true, List.of("MILK", "PEANUT"));
+                0, 1, true, true, "AVAILABLE", true, List.of("MILK", "PEANUT"),
+                "Kem lạnh mịn thơm dừa non, thêm vị bùi của lạc, hợp tráng miệng ngày nóng.", "giai-nhiet,vi-dua",
+                "Smooth young coconut ice cream with a nutty peanut crunch.");
         ensureItem(mainCat, "Bún riêu cua đồng", "Hanoi Crab Noodle Soup", new BigDecimal("82000.0000"),
-                0, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH"));
+                0, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH"),
+                "Bún chan nước riêu cua đồng chua thanh, thơm dịu, hợp bữa sáng nóng hổi.", "dac-san-ha-noi,mon-nuoc,chua-diu",
+                "Rice noodles in a light, tangy field crab broth, a warming breakfast.");
         ensureItem(mainCat, "Cơm tấm sườn bì chả", "Broken Rice with Grilled Pork", new BigDecimal("88000.0000"),
-                0, 1, false, true, "AVAILABLE", true, List.of("EGG", "FISH"));
+                0, 1, false, true, "AVAILABLE", true, List.of("EGG", "FISH"),
+                "Cơm tấm hạt nhỏ ăn cùng sườn nướng thơm, bì dai và chả mềm, hợp bữa trưa no bụng.", "mon-nuong,dam-da",
+                "Broken rice with smoky grilled pork, shredded pork skin and tender egg meatloaf.");
     }
 
     private long ensureCategory(String name, String description, int sortOrder) {
@@ -179,15 +247,21 @@ public class SampleDataSeeder implements ApplicationRunner {
 
     private void ensureItem(long categoryId, String nameVi, String nameEn, BigDecimal price,
                             int spicyLevel, int servingSize, boolean vegetarian, boolean allergensDeclared,
-                            String availability, boolean visible, List<String> allergens) {
+                            String availability, boolean visible, List<String> allergens,
+                            String description, String tags, String descriptionEn) {
         List<Long> existing = jdbc.query(
                 "SELECT id FROM menu_items WHERE category_id = ? AND name_vi = ?",
                 (rs, i) -> rs.getLong(1), categoryId, nameVi);
         if (!existing.isEmpty()) {
+            jdbc.update("""
+                    UPDATE menu_items SET description = COALESCE(description, ?), tags = COALESCE(tags, ?),
+                        description_en = COALESCE(description_en, ?)
+                    WHERE id = ? AND (description IS NULL OR tags IS NULL OR description_en IS NULL)
+                    """, description, tags, descriptionEn, existing.get(0));
             return;
         }
         insertItem(categoryId, nameVi, nameEn, price, spicyLevel, servingSize, vegetarian,
-                allergensDeclared, availability, visible, allergens);
+                allergensDeclared, availability, visible, allergens, description, tags, descriptionEn);
     }
 
     private long insertCategory(String name, String description, int sortOrder) {
@@ -202,11 +276,12 @@ public class SampleDataSeeder implements ApplicationRunner {
 
     private void insertItem(long categoryId, String nameVi, String nameEn, BigDecimal price,
                             int spicyLevel, int servingSize, boolean vegetarian, boolean allergensDeclared,
-                            String availability, boolean visible, List<String> allergens) {
+                            String availability, boolean visible, List<String> allergens,
+                            String description, String tags, String descriptionEn) {
         long itemId = insertAndReturnKey(
                 "INSERT INTO menu_items (category_id, name_vi, name_en, price, image_url, spicy_level, serving_size, "
-                        + "vegetarian, allergens_declared, availability, visible, deleted_at) "
-                        + "VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, NULL)",
+                        + "vegetarian, allergens_declared, availability, visible, deleted_at, description, tags, description_en) "
+                        + "VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)",
                 ps -> {
                     ps.setLong(1, categoryId);
                     ps.setString(2, nameVi);
@@ -218,6 +293,9 @@ public class SampleDataSeeder implements ApplicationRunner {
                     ps.setBoolean(8, allergensDeclared);
                     ps.setString(9, availability);
                     ps.setBoolean(10, visible);
+                    ps.setString(11, description);
+                    ps.setString(12, tags);
+                    ps.setString(13, descriptionEn);
                 });
         for (String allergen : allergens) {
             jdbc.update("INSERT INTO menu_item_allergens (menu_item_id, allergen) VALUES (?, ?)", itemId, allergen);

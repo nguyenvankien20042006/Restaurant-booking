@@ -21,7 +21,10 @@ public record MenuItemResponse(
         List<MenuAllergen> allergens,
         MenuAvailability availability,
         boolean visible,
-        boolean orderable
+        boolean orderable,
+        String description,
+        String descriptionEn,
+        String tags
 ) {
     @JsonProperty(value = "priceExact", access = JsonProperty.Access.READ_ONLY)
     public String priceExact() {

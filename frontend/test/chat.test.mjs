@@ -1,8 +1,86 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../src/utils/chat.ts'
+import { ApiRequestError } from '../src/api/httpClient.ts'
+import { alternativeSlots, chatFailure, draftSelection, welcomePrompts, dishPresentation, receptionLinks, canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../src/utils/chat.ts'
 import { confirmChatDraft, sendChatMessage } from '../src/api/chatApi.ts'
 import { formatVnd } from '../src/utils/format.ts'
+
+test('welcome prompts follow restaurant time at the meal boundaries', () => {
+  const suggestions = (time, en = false) => welcomePrompts(en, new Date('2026-12-28T' + time + ':00Z'))
+  assert.deepEqual(suggestions('03:59').meal, ['Món nước', 'Gợi ý ăn sáng'])
+  assert.deepEqual(suggestions('04:00').meal, ['Món cơm', 'Đồ uống giải nhiệt'])
+  assert.deepEqual(suggestions('09:59', true).meal, ['Rice dishes', 'Refreshing drinks'])
+  assert.deepEqual(suggestions('10:00').meal, ['Combo 4 người', 'Tìm bàn tối nay'])
+  assert.deepEqual(suggestions('16:59', true).meal, ['Combo for 4', 'Find a table tonight'])
+  assert.deepEqual(suggestions('17:00', true).meal, ['Noodle soups', 'Breakfast ideas'])
+  assert.deepEqual(suggestions('10:00').shortcuts, ['Thực đơn', 'Đơn của tôi'])
+  assert.deepEqual(suggestions('04:00', true).shortcuts, ['Menu', 'My reservations'])
+})
+
+test('recovery distinguishes session expiry, transport failures and both Retry-After formats', () => {
+  const now = Date.parse('2026-12-28T08:00:00Z')
+  const failure = (status, code, header) => chatFailure(new ApiRequestError(status, code, 'raw details', header), false, now)
+  assert.equal(failure(404, 'CHAT_SESSION_NOT_FOUND').kind, 'expired')
+  assert.equal(failure(404, 'DRAFT_NOT_FOUND').kind, 'invalid')
+  assert.equal(failure(503, 'UNAVAILABLE').kind, 'retry')
+  assert.equal(chatFailure(new TypeError('offline'), true).kind, 'retry')
+  assert.equal(failure(429, 'RATE_LIMITED', '15').until, now + 15000)
+  assert.equal(failure(429, 'RATE_LIMITED', 'Mon, 28 Dec 2026 08:01:00 GMT').until, now + 60000)
+  assert.equal(failure(429, 'RATE_LIMITED', 'bad').until, now)
+  assert.equal(failure(429, 'RATE_LIMITED').until, now)
+  assert.doesNotMatch(failure(500, 'ERROR').message, /raw details/)
+})
+
+test('alternative slots and tables preserve local date and party via messages only', async t => {
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    requests.push({ url, body: JSON.parse(init.body), headers: init.headers })
+    return Response.json({})
+  })
+  const slot = { areaId: 9, startTime: '2026-12-29T19:30:00+07:00' }
+  assert.deepEqual(alternativeSlots({ alternativeSlots: [slot] }), [slot])
+  assert.deepEqual(alternativeSlots({ alternatives: [slot] }), [slot])
+  const shift = draftSelection(slot.startTime, 4, slot.areaId, false)
+  const table = draftSelection(slot.startTime, 4, slot.areaId, true, { id: 12, code: 'SV-04' })
+  await sendChatMessage(shift.message, 'session', shift.options)
+  await sendChatMessage(table.message, 'session', table.options)
+  assert.deepEqual(requests[0].body, { sessionId: 'session', areaId: 9, message: '2026-12-29 19:30 · 4 khách' })
+  assert.deepEqual(requests[1].body, { sessionId: 'session', areaId: 9, tableId: 12, message: 'Table SV-04 · 2026-12-29 19:30 · 4 guests' })
+  for (const request of requests) {
+    assert.equal(request.url, '/api/v1/chat/messages')
+    assert.equal(request.headers.has('Idempotency-Key'), false)
+  }
+})
+
+test('chat thumbnails use Vietnamese names in both locales and badges reflect DB fields', () => {
+  const vi = dishPresentation({ name: 'Cơm gà Hội An', orderCount: 0 }, false)
+  const en = dishPresentation({ name: 'Hoi An Chicken Rice', nameVi: 'Cơm gà Hội An', spicyLevel: 1 }, true)
+  assert.equal(vi.image, '/images/com_ga_hoi_an.jpg')
+  assert.equal(en.image, vi.image)
+  assert.deepEqual(vi.badges, [])
+  assert.deepEqual(en.badges.map(b => b.label), ['Mild'])
+  const spicy = dishPresentation({ name: 'Test', vegetarian: true, spicyLevel: 2, orderCount: 3 }, false)
+  assert.deepEqual(spicy.badges.map(b => b.label), ['Bán chạy', 'Chay', 'Cay'])
+  assert.equal(spicy.image, null)
+  assert.equal(dishPresentation({ name: 'Test', spicyLevel: 1 }, false).badges[0].label, 'Ít cay')
+})
+
+test('chat distinguishes low counts from best sellers in both languages', () => {
+  for (const [count, vi, en] of [[1, 'Đã đặt 1', 'Ordered 1'], [2, 'Đã đặt 2', 'Ordered 2'],
+    [3, 'Bán chạy', 'Best seller'], [12, 'Bán chạy', 'Best seller']]) {
+    const card = { name: 'Test', orderCount: count }
+    assert.deepEqual(dishPresentation(card, false).badges.map(b => b.label), [vi])
+    assert.deepEqual(dishPresentation(card, true).badges.map(b => b.label), [en])
+  }
+})
+
+test('only official handoff contacts become links', () => {
+  const handoffInfo = { hotline: '(024) 3826-0000', email: 'staff@example.org' }
+  assert.deepEqual(receptionLinks({ handoffInfo }), [])
+  assert.deepEqual(receptionLinks({ handoffToStaff: true, reply: 'fake@example.org 0900000000' }), [])
+  assert.deepEqual(receptionLinks({ handoffToStaff: true, handoffInfo }).map(link => link.href),
+    ['tel:02438260000', 'mailto:staff@example.org'])
+})
 
 const dish = { menuItemId: 3, name: 'Cơm gà', quantity: 2, unitPrice: 85000.125 }
 

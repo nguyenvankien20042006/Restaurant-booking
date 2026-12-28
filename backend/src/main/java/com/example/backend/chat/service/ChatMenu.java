@@ -47,8 +47,9 @@ class ChatMenu {
 
     List<MenuCard> recommend(ChatContext context, Map<Long,Long> sales) {
         var names = categories();
+        var counts = sales.isEmpty() ? sales() : sales;
         var ranked = eligible(context).stream()
-                .filter(i -> context.budget() == null || sized(i, context).total().compareTo(context.budget()) <= 0)
+                .filter(i -> context.budget() == null || sized(i, context, counts).total().compareTo(context.budget()) <= 0)
                 .sorted(Comparator.<MenuItemResponse>comparingLong(i -> sales.getOrDefault(i.id(), 0L)).reversed()
                         .thenComparing(i -> !normalize(names.getOrDefault(i.categoryId(), ""))
                                 .matches(".*(mon chinh|main|com|lau|bun|pho).*"))
@@ -59,20 +60,21 @@ class ChatMenu {
             for (var item : ranked) if (seen.add(item.categoryId())) choices.add(item);
         }
         choices.addAll(ranked);
-        return choices.stream().limit(3).map(i -> sized(i, context)).toList();
+        return choices.stream().limit(3).map(i -> sized(i, context, counts)).toList();
     }
 
     List<MenuCard> verified(ChatContext context, List<Long> ids) {
         var catalog = eligible(context);
+        var counts = sales();
         return ids.stream().distinct().flatMap(id -> catalog.stream().filter(i -> i.id() == id))
-                .map(i -> sized(i, context))
+                .map(i -> sized(i, context, counts))
                 .filter(i -> context.budget() == null || i.total().compareTo(context.budget()) <= 0)
                 .limit(12).toList();
     }
 
-    private MenuCard sized(MenuItemResponse item, ChatContext context) {
+    private MenuCard sized(MenuItemResponse item, ChatContext context, Map<Long, Long> counts) {
         return card(item, context.english(), context.partySize() == null ? 1
-                : (context.partySize() + item.servingSize() - 1) / item.servingSize());
+                : (context.partySize() + item.servingSize() - 1) / item.servingSize(), counts);
     }
 
     List<MenuItemResponse> eligible(ChatContext context) {
@@ -87,10 +89,14 @@ class ChatMenu {
                 }).toList();
     }
 
-    private static MenuCard card(MenuItemResponse item, boolean english, int quantity) {
+    private static MenuCard card(MenuItemResponse item, boolean english, int quantity, Map<Long, Long> counts) {
         String name = english && item.nameEn() != null && !item.nameEn().isBlank() ? item.nameEn() : item.nameVi();
+        String description = english && item.descriptionEn() != null && !item.descriptionEn().isBlank()
+                ? item.descriptionEn() : item.description();
         return new MenuCard(item.id(), name, item.price(), item.servingSize(), quantity,
-                item.price().multiply(BigDecimal.valueOf(quantity)), item.allergens(), item.allergensDeclared());
+                item.price().multiply(BigDecimal.valueOf(quantity)), item.allergens(), item.allergensDeclared(),
+                item.nameVi(), item.imageUrl(), description, item.tags(), item.spicyLevel(),
+                item.vegetarian(), counts.getOrDefault(item.id(), 0L));
     }
 
     static boolean sameSelection(List<MenuCard> saved, List<MenuCard> current) {
@@ -162,13 +168,14 @@ class ChatMenu {
         if (selections.isEmpty()) return List.of();
         var catalog = eligible(context);
         var seen = new HashSet<Long>();
+        var counts = sales();
         var cards = new ArrayList<MenuCard>();
         BigDecimal total = BigDecimal.ZERO;
         for (var selection : selections) {
             var item = catalog.stream().filter(i -> i.id() == selection.menuItemId()).findFirst()
                     .orElseThrow(() -> new ValidationException("Selected dish unavailable or incompatible"));
             if (!seen.add(item.id())) throw new ValidationException("Duplicate dish");
-            var card = card(item, context.english(), selection.quantity());
+            var card = card(item, context.english(), selection.quantity(), counts);
             cards.add(card);
             total = total.add(card.total());
         }

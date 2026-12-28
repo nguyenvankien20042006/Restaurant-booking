@@ -1,0 +1,2 @@
+ALTER TABLE menu_items ADD COLUMN description VARCHAR(400) NULL;
+ALTER TABLE menu_items ADD COLUMN tags VARCHAR(255) NULL;

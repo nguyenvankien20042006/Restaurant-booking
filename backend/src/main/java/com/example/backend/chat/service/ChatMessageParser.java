@@ -38,8 +38,10 @@ final class ChatMessageParser {
             "\\b(moi do cay|do cay nao cung duoc|bo loc cay|any spice(?: level)?|clear spice(?: filter)?)\\b");
     private static final Pattern BUDGET = Pattern.compile(
             "\\b(?:duoi|toi da|ngan sach|under|max|budget|up to|below|within)\\s+(\\d{1,12}(?:[.,]\\d{3})*)(?:\\s*(k|nghin|ngan|trieu)\\b)?");
+    private static final Pattern COMBO_AMOUNT = Pattern.compile(
+            "\\b(\\d{1,7}(?:[.,]\\d{3})*)\\s*(k|nghin|ngan|trieu)\\b");
     private static final Pattern PARTY = Pattern.compile("\\b(\\d{1,3})\\s*(?:nguoi|khach|people|guests?|pax|persons?)\\b");
-    private static final Pattern TABLE_FOR = Pattern.compile("\\b(?:table for|party of|book for|seating for) (\\d{1,3})\\b");
+    private static final Pattern TABLE_FOR = Pattern.compile("\\b(?:table for|party of|book for|seating for|combo for) (\\d{1,3})\\b");
     private static final Pattern DATE = Pattern.compile("\\b\\d{4}-\\d{2}-\\d{2}\\b");
     private static final Pattern TIME = Pattern.compile("\\b(\\d{1,2})(?::(\\d{2})|h(\\d{2})?|(?=\\s*(?:am|pm)\\b))(?:\\s*(am|pm))?\\b");
     private static final Pattern EXCLUSION = Pattern.compile(
@@ -72,7 +74,7 @@ final class ChatMessageParser {
     private static final Pattern RISK = Pattern.compile(
             "di ung.*(nang|nghiem trong)|soc phan ve|anaphyla|severe.*allerg|allerg.*severe|serious.*allerg|di ung.*nguy hiem|life.threatening|khieu nai"
             + "|phan nan|complain|food poisoning|ngo doc|gap (nhan vien|le tan)|talk to.*(human|staff)|human agent");
-    private static final Pattern LARGE = Pattern.compile("\\b(?:([0-9]{2,})\\s*(?:nguoi|khach|people|guests?|pax|persons?)|(?:party of|table for|book for|seating for) (\\d{2,}))\\b");
+    private static final Pattern LARGE = Pattern.compile("\\b(?:([0-9]{2,})\\s*(?:nguoi|khach|people|guests?|pax|persons?)|(?:party of|table for|book for|seating for|combo for) (\\d{2,}))\\b");
 
     private ChatMessageParser() {}
 
@@ -151,8 +153,13 @@ final class ChatMessageParser {
         boolean clearSpice = clearAll || resetsSpice(text);
 
         var budget = BUDGET.matcher(text);
+        boolean hasBudget = budget.find();
+        if (!hasBudget && (text.contains("combo") || text.contains("mam com"))) {
+            budget = COMBO_AMOUNT.matcher(text);
+            hasBudget = budget.find();
+        }
         BigDecimal amount = clearBudget ? null : previous.budget();
-        if (budget.find()) {
+        if (hasBudget && !PiiSanitizer.requiresLocalProcessing(budget.group(1))) {
             amount = new BigDecimal(budget.group(1).replaceAll("[.,]", ""));
             String unit = budget.group(2);
             if ("trieu".equals(unit)) amount = amount.movePointRight(6);
@@ -162,7 +169,7 @@ final class ChatMessageParser {
         var spice = clearSpice ? ANY : previous.spice();
         if (text.contains("khong cay") || text.contains("not spicy") || text.contains("no spice") || text.contains("no spicy")) spice = NONE;
         else if (text.contains("it cay") || text.contains("mild")) spice = MILD;
-        else if (text.matches(".*\\b(cay|spicy)\\b.*") && !clearSpice) spice = SPICY;
+        else if (text.matches(".*\\b(cay|spicy)\\b.*") && !text.matches(".*\\bcay khong[?.!]*$") && !clearSpice) spice = SPICY;
 
         boolean vegetarianRequest = !clearVegetarian && original.replaceAll("\\bban\\s+chay\\b", "").matches("(?s).*\\b(chay|vegetarian)\\b.*");
         if (direct == HELP && hint != null) {
@@ -250,7 +257,7 @@ final class ChatMessageParser {
         if (isFilterReset(text)) return MENU;
         if (text.matches(".*\\b(dat ban|ban trong|tables?|book|booking|reserve|reservation|nhap|draft|khu |them |bot |add |remove |doi so luong|set quantity|tim ban|chon ban|con ban|seating for|ban cho|san vuon|garden seating)\\b.*")) return BOOKING;
         if (bestSeller(text) || BUDGET.matcher(text).find() || allergy(text) || hasFoodExclusion(text)
-                || text.matches(".*\\b(menu|thuc don|mon|goi y|recommend|dishes|dish|food|vegan|vegetarian|chay|mild|spicy|cay)\\b.*")) return MENU;
+                || text.matches(".*\\b(menu|combo|mam com|thuc don|mon|goi y|recommend|dishes|dish|food|vegan|vegetarian|chay|mild|spicy|cay)\\b.*")) return MENU;
         if (PARTY.matcher(text).find() || TIME.matcher(text).find() || CLOCK.matcher(text).find()
                 || DATE.matcher(text).find() || RELATIVE.matcher(text).find()
                 || text.matches(".*\\b(hom nay|ngay mai|toi nay|toi mai|cuoi tuan|thu bay|chu nhat|mai|saturday|sunday|tomorrow|today|tonight|weekend)\\b.*")) return BOOKING;

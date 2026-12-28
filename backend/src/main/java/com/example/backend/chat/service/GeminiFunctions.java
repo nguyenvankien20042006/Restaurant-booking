@@ -8,16 +8,20 @@ import java.util.Map;
 final class GeminiFunctions {
     private static final Map<String,String> INT = Map.of("type", "INTEGER");
     private static final Map<String,String> TEXT = Map.of("type", "STRING");
+    private static final Map<String,Object> ALLERGENS = Map.of("type", "ARRAY", "items",
+            Map.of("type", "STRING", "enum", MenuAllergen.values()));
     private static final Map<String,Object> ITEMS = Map.of("type", "ARRAY", "items",
             object(Map.of("menuItemId", INT, "quantity", INT), "menuItemId", "quantity"));
 
     static final List<Map<String,Object>> DECLARATIONS = List.of(
-            tool("get_menu", "Available dishes. query is a literal dish name fragment. Prices in VND.",
+            tool("get_menu", "Available dishes. Query matches names, descriptions and tags. Omit query for open requests. Prices in VND.",
                     Map.of("query", TEXT, "categoryId", INT, "maxPrice", INT,
                             "vegetarian", Map.of("type", "BOOLEAN"), "spiceLevel", INT,
-                            "excludeAllergens", Map.of("type", "ARRAY", "items",
-                                    Map.of("type", "STRING", "enum", MenuAllergen.values())),
+                            "excludeAllergens", ALLERGENS,
                             "sortBy", Map.of("type", "STRING", "enum", List.of("BEST_SELLER","PRICE_ASC","PRICE_DESC")))),
+            tool("suggest_combo", "Balanced group meal. partySize 1-20, budget is the positive total in VND.",
+                    Map.of("partySize", INT, "budget", INT, "vegetarian", Map.of("type", "BOOLEAN"),
+                            "spiceLevel", INT, "excludeAllergens", ALLERGENS)),
             tool("get_restaurant_info", "Official policies, hours, amenities and contact details.", Map.of()),
             tool("search_tables", "Search free tables and alternatives. YYYY-MM-DD, HH:mm.",
                     Map.of("date", TEXT, "time", TEXT, "partySize", INT, "areaName", TEXT), "date","time","partySize"),

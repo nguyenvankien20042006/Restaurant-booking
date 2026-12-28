@@ -9,12 +9,13 @@ type Props = {
   response?: ChatResponse
   seconds: number
   busy: boolean
+  blocked: boolean
   onSend: (message: string, options?: ChatOptions) => void
   confirm: () => void
   openForm: () => void
 }
 
-export function DraftPanel({ language, response, seconds, busy, onSend, confirm, openForm }: Props) {
+export function DraftPanel({ language, response, seconds, busy, blocked, onSend, confirm, openForm }: Props) {
   const en = language === 'en'
   const draft = response?.draft
   const cart = draft?.items ?? response?.cart ?? []
@@ -32,6 +33,7 @@ export function DraftPanel({ language, response, seconds, busy, onSend, confirm,
 
   function update(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (blocked) return
     const data = new FormData(event.currentTarget)
     const description = [data.get('date'), data.get('time'), data.get('guests'), en ? 'guests' : 'khách'].join(' ')
     const tableId = Number(data.get('table'))
@@ -39,7 +41,7 @@ export function DraftPanel({ language, response, seconds, busy, onSend, confirm,
   }
 
   return (
-    <div className="moc-draft">
+    <div className="moc-draft" aria-busy={busy}>
       <div className="moc-draft-head">
         <h2>{en ? 'Booking draft' : 'Nháp đặt bàn'}</h2>
         {draft && (
@@ -61,7 +63,7 @@ export function DraftPanel({ language, response, seconds, busy, onSend, confirm,
       )}
 
       {draft && (
-        <div className={expired ? 'moc-expired' : 'moc-live'}>
+        <div className={expired ? 'moc-expired' : 'moc-live'} role="status" aria-live="polite">
           <strong>{draft.table.code} · {draft.table.areaName}</strong>
           <span>{bookingDateTime(draft.startTime)} · {draft.partySize} {en ? 'guests' : 'khách'}</span>
           {expired && (
@@ -112,7 +114,7 @@ export function DraftPanel({ language, response, seconds, busy, onSend, confirm,
           </label>
         )}
 
-        <button disabled={busy} className="moc-outline" type="submit">
+        <button disabled={blocked} className="moc-outline" type="submit">
           {submitLabel}
         </button>
       </form>
@@ -156,7 +158,7 @@ export function DraftPanel({ language, response, seconds, busy, onSend, confirm,
                 <div className="moc-qty-controls">
                   <button
                     type="button"
-                    disabled={busy || dirty}
+                    disabled={blocked || dirty}
                     aria-label={'− ' + dish.name}
                     onClick={() => change(-1)}
                   >
@@ -165,7 +167,7 @@ export function DraftPanel({ language, response, seconds, busy, onSend, confirm,
                   <span className="moc-qty-val">{dish.quantity}</span>
                   <button
                     type="button"
-                    disabled={busy || dirty || dish.quantity >= 50}
+                    disabled={blocked || dirty || dish.quantity >= 50}
                     aria-label={'+ ' + dish.name}
                     onClick={() => change(1)}
                   >
@@ -188,14 +190,14 @@ export function DraftPanel({ language, response, seconds, busy, onSend, confirm,
           <button
             type="button"
             className="moc-solid"
-            disabled={busy || expired || dirty || !canConfirmDraft(response)}
+            disabled={blocked || expired || dirty || !canConfirmDraft(response)}
             onClick={confirm}
           >
             {en ? 'Confirm & create booking' : 'Xác nhận đặt bàn'}
           </button>
         )}
         <button className="moc-form-alt" type="button" onClick={openForm} disabled={busy}>
-          {en ? 'Continue in booking form →' : 'Chuyển sang biểu mẫu đặt bàn →'}
+          {en ? 'Open booking form →' : 'Mở biểu mẫu đặt bàn →'}
         </button>
       </div>
     </div>

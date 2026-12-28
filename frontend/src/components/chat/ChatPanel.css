@@ -27,6 +27,11 @@
   min-width: 0;
 }
 
+.moc-chat.moc-page button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .moc-chat button {
   cursor: pointer;
   font-weight: 600;
@@ -39,8 +44,12 @@
 }
 
 .moc-chat :focus-visible {
-  outline: 3px solid #b27430;
+  outline: 3px solid #935410;
   outline-offset: 2px;
+}
+
+.moc-chat-header :focus-visible {
+  outline-color: #ffda8c;
 }
 
 .moc-chat b,
@@ -156,6 +165,7 @@
 .moc-reset {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   min-height: 36px;
   padding: 0 11px;
@@ -227,14 +237,126 @@
   line-height: 1.5;
 }
 
+.moc-welcome {
+  align-self: stretch;
+  max-width: 100%;
+  flex-shrink: 0;
+  padding: 18px;
+  background: #faf5ec;
+  border-top: 3px solid var(--leaf);
+}
+
+.moc-welcome > strong {
+  font-size: 22px;
+}
+
+.moc-welcome ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.moc-welcome li::marker {
+  color: #935410;
+}
+
+.moc-meal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.moc-meal button {
+  padding: 6px 12px;
+  border: 1px solid #c4d2bf;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--leaf);
+}
+
+.moc-meal button:hover:not(:disabled) {
+  background: #e6f0e4;
+}
+
 /* Dish cards inside chat */
 .moc-dishes-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 226px), 1fr));
   gap: 8px;
 }
 
+.moc-contact {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: #1b2e22;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.moc-dish-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.moc-dish-heading img {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.moc-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.moc-badges span {
+  padding: 2px 7px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #faf5ec;
+  color: #893e15;
+}
+
+.moc-badges [data-tone='veg'] {
+  background: #e6f0e4;
+  color: #2f523b;
+}
+
+.moc-badges [data-tone='popular'] {
+  background: #fce7b7;
+  color: #714306;
+}
+
+.moc-badges [data-tone='ordered'] {
+  background: #eef2ef;
+  color: #384c3c;
+}
+
+.moc-dish-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-bottom: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #384c3c;
+}
+
 .moc-dish {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -272,8 +394,7 @@
 }
 
 .moc-dish-btn {
-  align-self: flex-start;
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: 10px;
   font-size: 12px;
@@ -477,6 +598,9 @@
 }
 
 .moc-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--leaf);
   font-weight: 600;
   font-size: 13px;
@@ -776,6 +900,14 @@
   flex-shrink: 0;
 }
 
+.moc-sheet-state {
+  min-height: 48px;
+  padding: 12px 64px 8px 16px;
+  color: var(--leaf);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .moc-sheet-scroll {
   overflow-y: auto;
   flex: 1;
@@ -923,8 +1055,26 @@
     padding: 11px 13px;
     font-size: 13.5px;
   }
+  .moc-welcome {
+    max-width: 100%;
+    padding: 12px;
+  }
+  .moc-notice-bar {
+    margin: 6px 10px 0;
+    padding: 6px 10px;
+    gap: 2px;
+  }
+  .moc-notice-actions {
+    gap: 0 12px;
+  }
+  .moc-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .moc-fields label:first-child {
+    grid-column: 1 / -1;
+  }
   .moc-dishes-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .moc-chips {
     padding: 8px 12px 4px;
@@ -936,8 +1086,8 @@
     font-size: 16px;
   }
   .moc-qty-controls button {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
   .moc-draft {
     padding: 12px 16px max(16px, env(safe-area-inset-bottom));

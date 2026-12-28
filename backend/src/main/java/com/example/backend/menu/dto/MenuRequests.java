@@ -41,7 +41,10 @@ public final class MenuRequests {
             Boolean allergensDeclared,
             Set<@NotNull MenuAllergen> allergens,
             MenuAvailability availability,
-            Boolean visible
+            Boolean visible,
+            @Size(max = 400) String description,
+            @Size(max = 400) String descriptionEn,
+            @Size(max = 255) String tags
     ) {
         public ItemWrite {
             nameVi = strip(nameVi);

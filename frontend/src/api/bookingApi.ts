@@ -21,6 +21,7 @@ export type Availability = BookingSlot & {
   partySize: number
   areaId: number | null
   alternatives: (BookingSlot & { areaId: number; areaName: string })[]
+  alternativeSlots?: Availability['alternatives']
   guidance: string | null
 }
 

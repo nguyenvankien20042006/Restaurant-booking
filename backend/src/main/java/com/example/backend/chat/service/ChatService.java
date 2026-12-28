@@ -15,6 +15,7 @@ import com.example.backend.common.exception.BusinessRuleException;
 import com.example.backend.common.exception.ValidationException;
 import com.example.backend.floor.service.FloorService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,7 @@ import static com.example.backend.chat.dto.ChatMessageResponse.Intent.*;
 import static com.example.backend.chat.service.ChatMessageParser.normalize;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 @Profile("!health")
 public class ChatService {
@@ -44,14 +46,34 @@ public class ChatService {
     private final FloorService floor;
 
     public ChatMessageResponse reply(ChatMessageRequest input, String owner, Long customerId, String guest) {
-        var state = sessions.read(input.sessionId(), owner, guest);
-        String text = normalize(input.message());
-        boolean en = ChatMessageParser.english(text, input.language(), state.context().english());
-        boolean blocked = ChatMessageParser.sensitive(text);
-        boolean localOnly = blocked || ChatMessageParser.classify(text) == LOOKUP || ChatMessageParser.isFilterReset(text)
-                || input.items() != null || input.tableId() != null || input.areaId() != null
-                || PiiSanitizer.requiresLocalProcessing(input.message());
-        var turn = localOnly ? null : generate(input, state, customerId, en);
+        long start = System.nanoTime();
+        ChatTools.Turn attempt = null;
+        ChatMessageResponse result = null;
+        try {
+            var state = sessions.read(input.sessionId(), owner, guest);
+            String text = normalize(input.message());
+            boolean en = ChatMessageParser.english(text, input.language(), state.context().english());
+            boolean localOnly = ChatMessageParser.sensitive(text) || ChatMessageParser.classify(text) == LOOKUP
+                    || ChatMessageParser.isFilterReset(text) || input.items() != null || input.tableId() != null
+                    || input.areaId() != null || PiiSanitizer.requiresLocalProcessing(input.message());
+            if (!localOnly) attempt = tools.new Turn(state, customerId, input);
+            var turn = localOnly ? null : generate(input, attempt, en);
+            result = respond(input, owner, customerId, guest, state, text, en, localOnly, turn);
+            return result;
+        } finally {
+            // Never pass input, identifiers, tool arguments or provider text to the logger.
+            log.info("intent={} lang={} toolCalls={} cardsCount={} comboUsed={} fallback={} llmUnavailable={} handoff={} latencyMs={}",
+                    result == null ? "ERROR" : result.intent(), result == null ? "und" : result.language(),
+                    attempt == null ? 0 : attempt.toolCalls, result == null ? 0 : result.cards().size(),
+                    attempt != null && attempt.combo != null, result != null && result.fallback(),
+                    result != null && result.llmUnavailable(), result != null && result.handoffToStaff(),
+                    (System.nanoTime() - start) / 1_000_000);
+        }
+    }
+
+    private ChatMessageResponse respond(ChatMessageRequest input, String owner, Long customerId, String guest,
+                                        ChatSessions.State state, String text, boolean en, boolean localOnly,
+                                        ChatTools.Turn turn) {
         return sessions.update(input, owner, guest, turn, session -> {
             var reply = new Reply(session, turn == null && !localOnly);
             if (customerId != null) reply.draft = drafts.current(customerId, session.cart.draftId());
@@ -120,10 +142,9 @@ public class ChatService {
         });
     }
 
-    private ChatTools.Turn generate(ChatMessageRequest input, ChatSessions.State state, Long customerId, boolean en) {
+    private ChatTools.Turn generate(ChatMessageRequest input, ChatTools.Turn turn, boolean en) {
         try {
-            var turn = tools.new Turn(state, customerId, input);
-            return llmClient.generateReply(turn.prompt(input.message()), state.safeHistory(), en ? "en" : "vi", turn)
+            return llmClient.generateReply(turn.prompt(input.message()), List.of(), en ? "en" : "vi", turn)
                     .filter(turn::finish).isPresent() ? turn : null;
         } catch (RuntimeException providerFailure) {
             return null;
@@ -141,12 +162,20 @@ public class ChatService {
         }
         if (!turn.lookup) r.message = turn.answer;
         r.availability = turn.search;
-        if (turn.menuRead) r.cards = menu.verified(r.session.context, turn.selected);
+        if (turn.menuRead) {
+            r.cards = menu.verified(r.session.context, turn.selected);
+            if (turn.combo != null && !turn.lookup) {
+                describeCombo(turn, r);
+            } else if (r.cards.isEmpty() && turn.shouldSuggestFallbackCards(text)) {
+                r.cards = menu.recommend(r.session.context, turn.salesRequested ? menu.sales() : java.util.Map.of())
+                        .stream().filter(card -> turn.wasOffered(card.menuItemId())).toList();
+            }
+        }
         if (turn.unmatched || !turn.selected.isEmpty() && r.cards.isEmpty()) {
             r.say("Mình chưa xác minh được món phù hợp. Bạn kiểm tra lại thực đơn nhé.",
                     "I couldn't verify a suitable dish. Please check the menu.");
         }
-        if (turn.salesRequested && !turn.hasSales) noSales(r);
+        if (turn.combo == null && turn.salesRequested && !turn.hasSales) noSales(r);
         if (turn.search != null && turn.draft == null && !turn.invalidBooking) {
             String reminder = r.en ? " No table is held. Review your draft and tap Confirm to book."
                     : " Bàn chưa được giữ. Bạn kiểm tra nháp rồi bấm Xác nhận đặt bàn để tạo đơn nhé.";
@@ -163,6 +192,37 @@ public class ChatService {
             }
             if (customerId == null && !r.actions.contains(LOGIN_REQUIRED)) r.actions.add(LOGIN_REQUIRED);
         }
+        if (!r.cards.isEmpty() && r.draft == null && r.handoff == null && turn.draft == null
+                && !turn.lookup && !turn.invalidBooking && turn.search == null) {
+            int people = r.form.partySize() == null ? 4 : r.form.partySize();
+            r.chips = r.en ? List.of("Not spicy", "Combo for " + people, "Find a table", "Vegetarian")
+                    : List.of("Món không cay", "Gợi ý combo " + people + " người", "Tìm bàn tối nay", "Món chay");
+        }
+    }
+
+    private void describeCombo(ChatTools.Turn turn, Reply r) {
+        if (!turn.combo.matches(r.cards)) {
+            r.cards = List.of();
+        } else if ("ASK_PARTY_SIZE".equals(turn.combo.reason())) {
+            r.say("Mình chuẩn bị combo cho bao nhiêu khách ạ?", "How many guests should I plan for?");
+        } else if (r.cards.isEmpty()) {
+            r.say("Mộc chưa tìm được combo phù hợp. Bạn muốn điều chỉnh ngân sách hoặc tiêu chí món ăn không?",
+                    "I couldn't find a suitable combo. Would you like to adjust the budget or preferences?");
+        } else if (turn.search == null && turn.draft == null) {
+            String total = formatVnd(turn.combo.totalExact(), r.en);
+            int people = r.session.context.partySize();
+            r.say("Mộc gợi ý thực đơn cho " + people + " khách với tổng dự kiến " + total + " VND.",
+                    "Here's a menu for " + people + " with an estimated total of " + total + " VND.");
+        }
+    }
+
+    private static String formatVnd(java.math.BigDecimal amount, boolean en) {
+        var symbols = new java.text.DecimalFormatSymbols(en ? java.util.Locale.US : java.util.Locale.forLanguageTag("vi-VN"));
+        symbols.setGroupingSeparator(en ? ',' : '.');
+        symbols.setDecimalSeparator(en ? '.' : ',');
+        var format = new java.text.DecimalFormat("#,##0.####", symbols);
+        format.setGroupingUsed(true);
+        return format.format(amount.stripTrailingZeros());
     }
 
     private void noSales(Reply r) {
@@ -317,7 +377,7 @@ public class ChatService {
             } else area = s.cart.areaId();
         }
         Long requested = input.tableId();
-        if (requested == null && java.util.Objects.equals(area, s.cart.areaId())
+        if (requested == null && input.areaId() == null && java.util.Objects.equals(area, s.cart.areaId())
                 && (r.draft == null || s.context.partySize() == null || r.draft.table().capacity() >= s.context.partySize())) {
             requested = s.cart.tableId();
         }

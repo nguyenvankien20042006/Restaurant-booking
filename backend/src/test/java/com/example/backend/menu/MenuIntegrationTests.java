@@ -131,7 +131,18 @@ class MenuIntegrationTests {
                 .getString("name"));
         assertTrue(ids(request("GET", ADMIN_CATEGORIES, adminToken, null)).contains(category));
 
-        long id = addItem(item(category, "Avocado bowl"));
+        long id = addItem(item(category, "Avocado bowl").put("description", "Fresh avocado")
+                .put("descriptionEn", "Fresh avocado bowl").put("tags", "an-nhe"));
+        assertEquals("Fresh avocado", object(200, request("GET", ADMIN_ITEMS + "/" + id, adminToken, null))
+                .getString("description"));
+        assertEquals("Fresh avocado bowl", object(200, request("GET", PUBLIC_ITEMS + "/" + id, null, null))
+                .getString("descriptionEn"));
+        assertStatus(400, request("POST", ADMIN_ITEMS, adminToken, item(category, "Long English description")
+                .put("descriptionEn", "x".repeat(401))));
+        assertStatus(400, request("POST", ADMIN_ITEMS, adminToken, item(category, "Long description")
+                .put("description", "x".repeat(401))));
+        assertStatus(400, request("POST", ADMIN_ITEMS, adminToken, item(category, "Long tags")
+                .put("tags", "x".repeat(256))));
         long sameNameElsewhere = addItem(item(another, "Avocado bowl"));
         assertStatus(409, request("POST", ADMIN_ITEMS, adminToken, item(category, " AVOCADO BOWL ")));
         assertStatus(409, request("PUT", ADMIN_ITEMS + "/" + sameNameElsewhere, adminToken, item(category, "Avocado bowl")));
@@ -147,9 +158,19 @@ class MenuIntegrationTests {
 
         String adminPath = ADMIN_ITEMS + "/" + id;
         JSONObject updated = object(200, request("PUT", adminPath, adminToken, item(category, "Avocado soup")
+                .put("description", "  Smooth soup  ")
                 .put("price", 93000).put("allergensDeclared", true).put("allergens", new JSONArray(List.of("EGG")))
                 .put("spicyLevel", 3).put("servingSize", 20).put("imageUrl", "https://example.com/menu/dish.jpg")));
         assertEquals(93000, updated.getInt("price"));
+        assertEquals("Smooth soup", updated.getString("description"));
+        assertEquals("an-nhe", updated.getString("tags"));
+        assertEquals("Fresh avocado bowl", updated.getString("descriptionEn"));
+        var translated = object(200, request("PUT", adminPath, adminToken, item(category, "Avocado soup")
+                .put("descriptionEn", "  Creamy avocado soup  ")));
+        assertEquals("Creamy avocado soup", translated.getString("descriptionEn"));
+        var unchanged = object(200, request("PUT", adminPath, adminToken, item(category, "Avocado soup")
+                .put("descriptionEn", JSONObject.NULL)));
+        assertEquals("Creamy avocado soup", unchanged.getString("descriptionEn"));
         assertEquals("EGG", updated.getJSONArray("allergens").getString(0));
         assertEquals("Avocado soup", object(200, request("GET", adminPath, adminToken, null)).getString("nameVi"));
         assertTrue(ids(request("GET", ADMIN_ITEMS, adminToken, null)).contains(id));

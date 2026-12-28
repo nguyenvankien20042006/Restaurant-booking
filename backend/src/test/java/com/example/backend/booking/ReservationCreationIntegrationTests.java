@@ -1510,7 +1510,7 @@ class ReservationCreationIntegrationTests {
             assertTrue(result.getString("reply").contains("chưa"));
             assertEquals(1, result.getJSONArray("cards").length());
             assertEquals(81000, result.getJSONArray("cards").getJSONObject(0).getDouble("unitPrice"));
-            assertEquals(6, gemini.last.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations").length());
+            assertEquals(7, gemini.last.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations").length());
             assertFalse(gemini.last.getJSONObject("generationConfig").has("thinkingConfig"));
             assertTrue(gemini.last.toString().contains("opaque"));
             for (String status : List.of("CONFIRMED", "COMPLETED", "CANCELLED")) {

@@ -139,6 +139,7 @@ public class MenuItemService {
         }
         validateImageUrl(request.imageUrl());
         updateAllergens(item, request);
+        item.updateMenuCopy(request.description(), request.descriptionEn(), request.tags());
         item.updateDetails(category, request.nameVi(), request.nameEn(), request.price(), request.imageUrl(),
                 request.spicyLevel() == null ? item.getSpicyLevel() : request.spicyLevel(),
                 request.servingSize() == null ? item.getServingSize() : request.servingSize(),
@@ -208,6 +209,6 @@ public class MenuItemService {
                 item.getNameEn(), item.getPrice(), item.getImageUrl(), item.getSpicyLevel(),
                 item.getServingSize(), item.isVegetarian(), item.isAllergensDeclared(),
                 item.isAllergensDeclared() ? item.getAllergens().stream().sorted().toList() : null,
-                item.getAvailability(), item.isVisible(), item.isOrderable());
+                item.getAvailability(), item.isVisible(), item.isOrderable(), item.getDescription(), item.getDescriptionEn(), item.getTags());
     }
 }
