@@ -137,6 +137,34 @@ public class SampleDataSeeder implements ApplicationRunner {
                 0, 1, true, true, "AVAILABLE", true, List.of("MILK", "TREE_NUT"));
         ensureItem(dessertCat, "Xôi xoài cốt dừa", "Mango Sticky Rice with Coconut Cream", new BigDecimal("52000.0000"),
                 0, 1, true, true, "AVAILABLE", true, List.of());
+        ensureItem(mainCat, "Bún chả Hà Nội", "Hanoi Grilled Pork & Vermicelli", new BigDecimal("88000.0000"),
+                0, 1, false, true, "AVAILABLE", true, List.of("FISH"));
+        ensureItem(mainCat, "Chả cá Lã Vọng", "Hanoi Turmeric Fish with Dill", new BigDecimal("165000.0000"),
+                0, 2, false, true, "AVAILABLE", true, List.of("FISH", "PEANUT"));
+        ensureItem(mainCat, "Sườn xào chua ngọt", "Sweet & Sour Pork Ribs", new BigDecimal("128000.0000"),
+                0, 2, false, true, "AVAILABLE", true, List.of("SOY"));
+        ensureItem(mainCat, "Mì xào rau củ chay", "Vegetarian Stir-Fried Noodles", new BigDecimal("78000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of("GLUTEN", "SOY"));
+        ensureItem(appetizerCat, "Gỏi ngó sen tôm thịt", "Lotus Stem Salad with Shrimp & Pork", new BigDecimal("85000.0000"),
+                1, 2, false, true, "AVAILABLE", true, List.of("SHELLFISH", "PEANUT", "FISH"));
+        ensureItem(appetizerCat, "Súp cua nóng", "Warm Crab & Sweet Corn Soup", new BigDecimal("62000.0000"),
+                0, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH", "EGG"));
+        ensureItem(appetizerCat, "Đậu hũ chiên sả ớt", "Crispy Lemongrass Chili Tofu", new BigDecimal("68000.0000"),
+                2, 2, true, true, "AVAILABLE", true, List.of("SOY"));
+        ensureItem(drinkCat, "Trà sen vàng", "Golden Lotus Seed Tea", new BigDecimal("45000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of("MILK"));
+        ensureItem(drinkCat, "Nước mía tắc", "Fresh Sugarcane Juice with Kumquat", new BigDecimal("30000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of());
+        ensureItem(drinkCat, "Cà phê trứng Hà Nội", "Hanoi Egg Coffee", new BigDecimal("48000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of("EGG", "MILK"));
+        ensureItem(dessertCat, "Chè bưởi cốt dừa", "Pomelo Peel Sweet Soup with Coconut Cream", new BigDecimal("40000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of());
+        ensureItem(dessertCat, "Kem dừa non", "Young Coconut Ice Cream", new BigDecimal("55000.0000"),
+                0, 1, true, true, "AVAILABLE", true, List.of("MILK", "PEANUT"));
+        ensureItem(mainCat, "Bún riêu cua đồng", "Hanoi Crab Noodle Soup", new BigDecimal("82000.0000"),
+                0, 1, false, true, "AVAILABLE", true, List.of("SHELLFISH"));
+        ensureItem(mainCat, "Cơm tấm sườn bì chả", "Broken Rice with Grilled Pork", new BigDecimal("88000.0000"),
+                0, 1, false, true, "AVAILABLE", true, List.of("EGG", "FISH"));
     }
 
     private long ensureCategory(String name, String description, int sortOrder) {

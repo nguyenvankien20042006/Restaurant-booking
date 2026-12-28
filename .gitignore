@@ -9,6 +9,7 @@
 /skills-lock.json
 /frontend/.impeccable/
 /.impeccable/
+/graphify-out/
 
 # Backend build artifacts
 backend/.gradle/
