@@ -38,7 +38,7 @@ public class ChatSessions {
     private final RestaurantProperties properties;
 
     @Transactional(readOnly = true)
-    public State read(UUID id, String owner, String guest) {
+    State read(UUID id, String owner, String guest) {
         if (id == null) return State.empty();
         var row = db.find(ChatSession.class, id.toString());
         requireOwner(row, owner, guest);
@@ -46,8 +46,8 @@ public class ChatSessions {
     }
 
     // No network calls while holding the session lock. Re-read state after all tool calls.
-    public ChatMessageResponse update(ChatMessageRequest input, String owner, String guest, ChatTools.Turn turn,
-                                      Function<Session, ChatMessageResponse> handle) {
+    ChatMessageResponse update(ChatMessageRequest input, String owner, String guest, ChatTools.Turn turn,
+                               Function<Session, ChatMessageResponse> handle) {
         var id = input.sessionId();
         var row = id == null ? null : db.find(ChatSession.class, id.toString(), LockModeType.PESSIMISTIC_WRITE);
         if (id != null) requireOwner(row, owner, guest);
@@ -67,7 +67,8 @@ public class ChatSessions {
                         previous.context().excluded(), previous.context().unknownExclusion(),
                         parsed.partySize(), parsed.date(), parsed.time(), parsed.evening())
                 : parsed.withIntent(Intent.BOOKING);
-        if (context.intent() == Intent.BOOKING && ChatMessageParser.relative(text)) {
+        if (context.intent() == Intent.BOOKING && ChatMessageParser.relative(text)
+                && context.date() != null && context.time() != null) {
             var rules = properties.booking();
             var earliest = local.plusMinutes(rules.minLeadTimeMinutes());
             var start = context.date().atTime(context.time());
