@@ -1,5 +1,6 @@
 package com.example.backend.iam;
 
+import com.example.backend.ChatCsrf;
 import com.example.backend.iam.security.JwtService;
 import org.flywaydb.core.Flyway;
 import org.json.JSONArray;
@@ -35,6 +36,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -45,7 +47,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "server.forward-headers-strategy=framework")
 @Import({AccountIntegrationTests.Fixtures.class, AccountIntegrationTests.StaffProbe.class})
 @ExtendWith(OutputCaptureExtension.class)
 class AccountIntegrationTests {
@@ -302,12 +305,77 @@ class AccountIntegrationTests {
     }
 
     @Test
+    void chatWritesRequireMatchingCsrfEvenWithoutOwnerCookieOrWithValidBearer() throws Exception {
+        var bearer = register("csrf@example.test").getString("token");
+        var csrf = ChatCsrf.fetch(client, port);
+        var other = ChatCsrf.fetch(client, port);
+        var post = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/chat/messages"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"message\":\"hello\"}")).build();
+        var first = client.send(csrf.apply(post), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, first.statusCode());
+        var owner = first.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+        var delete = HttpRequest.newBuilder(post.uri().resolve("sessions/" + json(first).getString("sessionId")))
+                .DELETE().build();
+        // New chat routes are protected unless explicitly reviewed as JWT-only.
+        assertCsrfDenied(HttpRequest.newBuilder(post.uri().resolve("future-action"))
+                .POST(HttpRequest.BodyPublishers.noBody()).build());
+        for (var write : List.of(post, delete)) {
+            assertCsrfDenied(write);
+            assertCsrfDenied(HttpRequest.newBuilder(write, (k, v) -> true)
+                    .header("Authorization", "Bearer " + bearer).build());
+            assertCsrfDenied(HttpRequest.newBuilder(write, (k, v) -> true)
+                    .header("X-XSRF-TOKEN", csrf.token()).build());
+            var withOwner = HttpRequest.newBuilder(write, (k, v) -> true).header("Cookie", owner).build();
+            assertCsrfDenied(HttpRequest.newBuilder(withOwner, (k, v) -> true)
+                    .header("Authorization", "Bearer " + bearer).build());
+            assertCsrfDenied(HttpRequest.newBuilder(write, (k, v) -> true)
+                    .header("Cookie", owner + "; " + csrf.cookie()).build());
+            assertCsrfDenied(new ChatCsrf(csrf.cookie(), other.token()).apply(withOwner));
+            assertCsrfDenied(new ChatCsrf(csrf.cookie(), "invalid").apply(withOwner));
+        }
+        var valid = csrf.apply(HttpRequest.newBuilder(delete, (k, v) -> true).header("Cookie", owner).build());
+        assertEquals(204, client.send(valid, HttpResponse.BodyHandlers.discarding()).statusCode());
+    }
+
+    private void assertCsrfDenied(HttpRequest request) throws Exception {
+        var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, response.statusCode());
+        assertEquals("CSRF_INVALID", json(response).getString("code"));
+    }
+
+    @Test
+    void forwardedHttpsSecuresBothChatCookiesWithoutCreatingSession() throws Exception {
+        var uri = URI.create("http://127.0.0.1:" + port + "/api/v1/chat/csrf");
+        var get = HttpRequest.newBuilder(uri).header("X-Forwarded-Proto", "https").GET().build();
+        var response = client.send(get, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        var csrf = new ChatCsrf(response.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0],
+                json(response).getString("token"));
+        var post = HttpRequest.newBuilder(uri.resolve("messages")).header("X-Forwarded-Proto", "https")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"message\":\"hello\"}")).build();
+        var reply = client.send(csrf.apply(post), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, reply.statusCode());
+        for (var result : List.of(response, reply)) {
+            var cookies = result.headers().allValues("Set-Cookie");
+            assertEquals(1, cookies.size());
+            String cookie = cookies.get(0);
+            assertTrue(cookie.contains("Secure") && cookie.contains("HttpOnly")
+                    && cookie.contains("SameSite=Strict") && cookie.contains("Path=/api/v1/chat"));
+            assertFalse(cookie.contains("Domain=") || cookie.contains("JSESSIONID"));
+        }
+    }
+
+    @Test
     void apiLimitReturnsRetryAfterAndExistingOwnershipChecksStillReturn404() throws Exception {
-        var chat = request("POST", "/chat/messages", null, new JSONObject().put("message", "Available menu"));
+        var csrf = ChatCsrf.fetch(client, port);
+        var chat = request("POST", "/chat/messages", null, new JSONObject().put("message", "Available menu"), csrf);
         assertEquals(200, chat.statusCode(), chat.body());
-        var outsider = request("DELETE", "/chat/sessions/" + json(chat).getString("sessionId"), null, null);
+        var outsider = request("DELETE", "/chat/sessions/" + json(chat).getString("sessionId"), null, null, csrf);
         assertEquals(404, outsider.statusCode());
-        for (int i = 0; i < 118; i++) {
+        // The CSRF bootstrap, message and delete have used three of the 120 requests.
+        for (int i = 0; i < 117; i++) {
             assertEquals(401, request("GET", "/auth/me", null, null).statusCode(), "request " + i);
         }
         var response = request("GET", "/auth/me", null, null);
@@ -366,13 +434,18 @@ class AccountIntegrationTests {
     }
 
     private HttpResponse<String> request(String method, String path, String token, JSONObject body) throws Exception {
+        return request(method, path, token, body, null);
+    }
+
+    private HttpResponse<String> request(String method, String path, String token, JSONObject body, ChatCsrf csrf)
+            throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1" + path))
                 .timeout(Duration.ofSeconds(10))
                 .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
                         : HttpRequest.BodyPublishers.ofString(body.toString()));
         if (body != null) request.header("Content-Type", "application/json");
         if (token != null) request.header("Authorization", "Bearer " + token);
-        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        return client.send(csrf == null ? request.build() : csrf.apply(request.build()), HttpResponse.BodyHandlers.ofString());
     }
 
     private static JSONObject registration(String email, String password) {

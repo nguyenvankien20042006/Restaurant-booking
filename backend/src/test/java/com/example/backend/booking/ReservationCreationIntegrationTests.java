@@ -1,5 +1,6 @@
 package com.example.backend.booking;
 
+import com.example.backend.ChatCsrf;
 import com.example.backend.booking.entity.ReservationLog;
 import com.example.backend.booking.repository.ReservationLogRepository;
 import com.example.backend.chat.service.ChatSessions;
@@ -1196,7 +1197,7 @@ class ReservationCreationIntegrationTests {
         var cookie = guest.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
         var resumed = HttpRequest.newBuilder(jsonPost(customer, "/api/v1/chat/messages", input), (k, v) -> true)
                 .header("Cookie", cookie).build();
-        var result = object(200, http.send(resumed, HttpResponse.BodyHandlers.ofString()));
+        var result = object(200, sendChatWrite(resumed));
         assertEquals(3, result.getJSONObject("bookingForm").getInt("partySize"));
         assertError(404, "CHAT_SESSION_NOT_FOUND", chat(outsider, input));
 
@@ -1459,7 +1460,7 @@ class ReservationCreationIntegrationTests {
         jdbc.update("insert into menu_item_allergens (menu_item_id, allergen) values (?, 'MILK')", dish);
         assertError(409, "ALLERGENS_CHANGED", confirmDraft(user, id, key()));
         var delete = requestAt(user, "/api/v1/chat/sessions/" + response.getString("sessionId")).DELETE().build();
-        assertEquals(204, http.send(delete, HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertEquals(204, sendChatWrite(delete).statusCode());
         assertError(410, "DRAFT_EXPIRED", confirmDraft(user, id, key()));
         assertEquals(0, orders(user));
     }
@@ -1591,7 +1592,11 @@ class ReservationCreationIntegrationTests {
     }
 
     private HttpResponse<String> chat(Actor actor, JSONObject input) throws Exception {
-        return http.send(jsonPost(actor, "/api/v1/chat/messages", input), HttpResponse.BodyHandlers.ofString());
+        return sendChatWrite(jsonPost(actor, "/api/v1/chat/messages", input));
+    }
+
+    private HttpResponse<String> sendChatWrite(HttpRequest request) throws Exception {
+        return http.send(ChatCsrf.fetch(http, port).apply(request), HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpRequest confirmRequest(Actor actor, String id, String key) {

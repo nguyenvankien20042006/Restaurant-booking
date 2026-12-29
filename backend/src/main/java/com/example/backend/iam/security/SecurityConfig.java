@@ -23,11 +23,18 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.io.IOException;
 import java.time.Clock;
+
+import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern;
 
 @Configuration
 public class SecurityConfig {
@@ -49,6 +56,11 @@ public class SecurityConfig {
     SecurityFilterChain applicationSecurity(HttpSecurity http, JwtService jwt, UserAccountRepository users,
             ApiRateLimiter apiRateLimiter, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) {
         configureStateless(http);
+        // Protect all chat writes, including the first guest request and guest-to-customer handoff.
+        // Only explicit draft confirmation is exclusively bound to the JWT principal.
+        var chatWrites = new AndRequestMatcher(CsrfFilter.DEFAULT_CSRF_MATCHER, pathPattern("/api/v1/chat/**"),
+                new NegatedRequestMatcher(pathPattern(HttpMethod.POST, "/api/v1/chat/drafts/{draftId}/confirm")));
+        http.csrf(csrf -> csrf.requireCsrfProtectionMatcher(chatWrites));
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/menu/**", "/api/v1/areas", "/api/v1/tables",
@@ -79,7 +91,9 @@ public class SecurityConfig {
                             errors.resolveException(request, response, null, failure);
                         })
                         .accessDeniedHandler((request, response, ex) -> errors.resolveException(request, response, null,
-                                new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Access denied"))))
+                                ex instanceof CsrfException
+                                        ? new ApiException(HttpStatus.FORBIDDEN, "CSRF_INVALID", "Invalid or missing CSRF token")
+                                        : new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Access denied"))))
                 .addFilterBefore(new JwtAuthenticationFilter(jwt, users), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(apiRateLimitFilter(apiRateLimiter, errors), JwtAuthenticationFilter.class);
         return http.build();
@@ -93,7 +107,10 @@ public class SecurityConfig {
     }
 
     private static void configureStateless(HttpSecurity http) {
-        http.csrf(AbstractHttpConfigurer::disable)
+        // Keep token storage independent of HttpSession in both profiles.
+        var csrfCookies = new CookieCsrfTokenRepository();
+        csrfCookies.setCookieCustomizer(cookie -> cookie.path("/api/v1/chat").sameSite("Strict"));
+        http.csrf(csrf -> csrf.csrfTokenRepository(csrfCookies))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
