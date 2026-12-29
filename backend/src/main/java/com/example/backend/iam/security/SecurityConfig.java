@@ -73,9 +73,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/chat/**")
                         .access((authn, context) -> {
                             var request = context != null ? context.getRequest() : null;
-                            var authentication = authn != null ? authn.get() : null;
                             boolean noAuthHeader = request != null && request.getHeader(HttpHeaders.AUTHORIZATION) == null;
-                            boolean authenticated = authentication instanceof UsernamePasswordAuthenticationToken token
+                            boolean authenticated = authn.get() instanceof UsernamePasswordAuthenticationToken token
                                     && token.isAuthenticated();
                             return new AuthorizationDecision(noAuthHeader || authenticated);
                         })
