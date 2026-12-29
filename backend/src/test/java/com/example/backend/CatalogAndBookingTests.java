@@ -435,12 +435,12 @@ class CatalogAndBookingTests {
         assertEquals(405, methodNotAllowed.statusCode());
         JSONAssert.assertEquals("{\"status\":405,\"code\":\"METHOD_NOT_ALLOWED\"}", methodNotAllowed.body(), false);
 
-        var unsupportedMedia = client.send(HttpRequest.newBuilder(
+        var unsupportedMedia = client.send(ChatCsrf.fetch(client, port).apply(HttpRequest.newBuilder(
                         URI.create("http://127.0.0.1:" + port + "/api/v1/chat/messages"))
                 .timeout(Duration.ofSeconds(5))
                 .header("Content-Type", "text/plain")
                 .POST(HttpRequest.BodyPublishers.ofString("hello"))
-                .build(), HttpResponse.BodyHandlers.ofString());
+                .build()), HttpResponse.BodyHandlers.ofString());
         assertEquals(415, unsupportedMedia.statusCode());
         JSONAssert.assertEquals("{\"status\":415,\"code\":\"UNSUPPORTED_MEDIA_TYPE\"}", unsupportedMedia.body(), false);
 
@@ -477,13 +477,15 @@ class CatalogAndBookingTests {
                 .timeout(Duration.ofSeconds(5)).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString()));
         if (cookie != null) request.header("Cookie", cookie);
-        return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
+        var client = HttpClient.newHttpClient();
+        return client.send(ChatCsrf.fetch(client, port).apply(request.build()), HttpResponse.BodyHandlers.ofString());
     }
 
     private int deleteSession(String session, String cookie) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/chat/sessions/" + session))
                 .timeout(Duration.ofSeconds(5)).header("Cookie", cookie).DELETE().build();
-        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+        var client = HttpClient.newHttpClient();
+        return client.send(ChatCsrf.fetch(client, port).apply(request), HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 
     private HttpResponse<String> get(String query) throws Exception {

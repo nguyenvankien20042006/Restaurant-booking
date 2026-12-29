@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ApiRequestError } from '../src/api/httpClient.ts'
 import { alternativeSlots, chatFailure, clearStoredChat, draftSelection, readStoredChat, saveStoredChat, welcomePrompts, dishPresentation, receptionLinks, canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../src/utils/chat.ts'
-import { confirmChatDraft, sendChatMessage } from '../src/api/chatApi.ts'
+import { confirmChatDraft, deleteChatSession, sendChatMessage } from '../src/api/chatApi.ts'
+import { endAuthSession, startAuthSession } from '../src/stores/authSession.ts'
 import { clearBookingProgress, readBookingProgress, saveBookingProgress } from '../src/utils/bookingCart.ts'
 import { formatVnd } from '../src/utils/format.ts'
 
@@ -94,6 +95,7 @@ test('recovery distinguishes session expiry, transport failures and both Retry-A
 test('alternative slots and tables preserve local date and party via messages only', async t => {
   const requests = []
   t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url === '/api/v1/chat/csrf') return Response.json({ token: 'masked' })
     requests.push({ url, body: JSON.parse(init.body), headers: init.headers })
     return Response.json({})
   })
@@ -190,9 +192,65 @@ test('confirmation blocks concurrent clicks and reuses the UUID after timeout on
   assert.match(keys[0], /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab]/)
 })
 
+test('guest and signed-in chat use fresh CSRF headers without replacing the Bearer token', async t => {
+  const writes = []
+  let issued = 0
+  t.after(() => endAuthSession())
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url === '/api/v1/chat/csrf') {
+      assert.equal(init.cache, 'no-store')
+      return Response.json({ token: 'masked-' + ++issued })
+    }
+    writes.push([init.method, init.headers.get('Authorization'), init.headers.get('X-XSRF-TOKEN')])
+    return init.method === 'DELETE' ? new Response(null, { status: 204 }) : Response.json({})
+  })
+  await sendChatMessage('Hello', null)
+  startAuthSession({ token: 'customer', expiresIn: 600, user: { id: 1 } })
+  await sendChatMessage('Continue', 'session')
+  await deleteChatSession('session')
+  assert.deepEqual(writes, [
+    ['POST', null, 'masked-1'],
+    ['POST', 'Bearer customer', 'masked-2'],
+    ['DELETE', 'Bearer customer', 'masked-3'],
+  ])
+})
+
+test('a login while fetching the token cannot send the pending guest message as the customer', async t => {
+  t.after(() => endAuthSession())
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url, '/api/v1/chat/csrf')
+    startAuthSession({ token: 'customer', expiresIn: 600, user: { id: 1 } })
+    return Response.json({ token: 'masked' })
+  })
+  await assert.rejects(sendChatMessage('Hello', null), /context changed/)
+})
+
+test('only CSRF rejection triggers one refresh and retry, never a generic denial or transport failure', async t => {
+  let issued = 0
+  let failure = 'CSRF_INVALID'
+  const tokens = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url === '/api/v1/chat/csrf') return Response.json({ token: 'token-' + ++issued })
+    tokens.push(init.headers.get('X-XSRF-TOKEN'))
+    if (failure === 'network') throw new TypeError('offline')
+    if (tokens.length === 2) return Response.json({ sessionId: 'ok' })
+    return Response.json({ code: failure }, { status: 403 })
+  })
+  assert.equal((await sendChatMessage('Hi', null)).sessionId, 'ok')
+  assert.deepEqual(tokens, ['token-1', 'token-2'])
+  await assert.rejects(deleteChatSession('session'), { code: 'CSRF_INVALID' })
+  assert.equal(tokens.length, 4)
+  failure = 'ACCESS_DENIED'
+  await assert.rejects(deleteChatSession('session'), { code: 'ACCESS_DENIED' })
+  failure = 'network'
+  await assert.rejects(sendChatMessage('Hi', null), /offline/)
+  assert.equal(tokens.length, 6)
+})
+
 test('messages never confirm bookings and the explicit confirm request carries a separate key', async t => {
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url === '/api/v1/chat/csrf') return Response.json({ token: 'masked' })
     calls.push({ url, init })
     return Response.json({})
   })
@@ -202,6 +260,7 @@ test('messages never confirm bookings and the explicit confirm request carries a
   await confirmChatDraft('abc', 'same-key')
   assert.equal(calls[1].url, '/api/v1/chat/drafts/abc/confirm')
   assert.equal(calls[1].init.headers.get('Idempotency-Key'), 'same-key')
+  assert.equal(calls[1].init.headers.has('X-XSRF-TOKEN'), false)
   assert.equal(calls[1].init.method, 'POST')
   assert.equal(calls[1].init.body, undefined)
 })
