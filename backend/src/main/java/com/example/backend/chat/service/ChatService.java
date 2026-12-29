@@ -179,7 +179,8 @@ public class ChatService {
         if (turn.search != null && turn.draft == null && !turn.invalidBooking) {
             String reminder = r.en ? " No table is held. Review your draft and tap Confirm to book."
                     : " Bàn chưa được giữ. Bạn kiểm tra nháp rồi bấm Xác nhận đặt bàn để tạo đơn nhé.";
-            r.message = r.message.substring(0, Math.min(720, r.message.length())) + reminder;
+            String base = r.message == null ? "" : r.message;
+            r.message = base.substring(0, Math.min(720, base.length())) + reminder;
         }
         if (turn.invalidBooking || cleared && turn.draft != null) {
             r.say("Bạn kiểm tra lại ngày giờ, bàn và món đã chọn nhé.", "Please review the date, time, table and dishes.");
@@ -209,8 +210,12 @@ public class ChatService {
             r.say("Mộc chưa tìm được combo phù hợp. Bạn muốn điều chỉnh ngân sách hoặc tiêu chí món ăn không?",
                     "I couldn't find a suitable combo. Would you like to adjust the budget or preferences?");
         } else if (turn.search == null && turn.draft == null) {
+            Integer people = r.session.context.partySize();
+            if (people == null) {
+                r.say("Mình chuẩn bị combo cho bao nhiêu khách ạ?", "How many guests should I plan for?");
+                return;
+            }
             String total = formatVnd(turn.combo.totalExact(), r.en);
-            int people = r.session.context.partySize();
             r.say("Mộc gợi ý thực đơn cho " + people + " khách với tổng dự kiến " + total + " VND.",
                     "Here's a menu for " + people + " with an estimated total of " + total + " VND.");
         }
@@ -442,7 +447,7 @@ public class ChatService {
     }
 
     private void replace(Reply r, Long customerId, Cart cart, Draft draft) {
-        if (r.draft != null) drafts.supersede(customerId, r.draft.draftId());
+        if (r.draft != null && customerId != null) drafts.supersede(customerId, r.draft.draftId());
         r.session.cart = cart;
         r.draft = draft;
     }
