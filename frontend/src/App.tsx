@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { getCurrentUser } from './api/authApi'
 import RouteErrorBoundary from './components/navigation/RouteErrorBoundary'
-import SiteNavigation from './components/navigation/SiteNavigation'
+import SiteNavigation, { RoleSidebar } from './components/navigation/SiteNavigation'
 import ChatPanel from './components/chat/ChatPanel'
 import BookingPage from './pages/BookingPage'
 import FloorPage from './pages/FloorPage'
@@ -158,8 +158,52 @@ function App() {
     ),
   )
 
+  const mainContent = (
+    <RouteErrorBoundary key={location.pathname}>
+      <Suspense fallback={<p className="account-feedback" role="status">Đang tải trang…</p>}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/chat" element={session && !user ? restoreNotice() : <ChatPanel key={user?.id ?? 'guest'} ownerKey={user ? String(user.id) : 'guest'} />} />
+          <Route path="/menu" element={<MenuPage />} />
+          <Route path="/tables" element={<FloorPage />} />
+          <Route path="/booking" element={<BookingPage user={user} sessionNotice={session && !user ? restoreNotice() : null} />} />
+          <Route path="/reservations" element={protectedPage((account) =>
+            <MyReservationsPage key={account.id} />, ['CUSTOMER'])} />
+          <Route path="/reservations/:code" element={protectedPage((account) =>
+            <ReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['CUSTOMER'])} />
+          <Route path="/login" element={guestPage(<LoginPage />)} />
+          <Route path="/register" element={guestPage(<RegisterPage />)} />
+          <Route path="/profile" element={protectedPage((account, accessToken) =>
+            <ProfilePage key={account.id} user={account} token={accessToken} />)} />
+          <Route path="/admin/users" element={protectedPage((account) =>
+            <AdminUsersPage key={account.id} user={account} />, ['ADMIN'])} />
+          <Route path="/admin/menu" element={protectedPage((account) =>
+            <AdminMenuPage key={account.id} />, ['ADMIN'])} />
+          <Route path="/admin/floor" element={protectedPage((account) =>
+            <AdminFloorPage key={account.id} />, ['ADMIN'])} />
+          <Route path="/staff/menu" element={protectedPage((account) =>
+            <StaffMenuAvailabilityPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+          <Route path="/staff" element={protectedPage((account) =>
+            <StaffReservationsPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+          <Route path="/staff/check-in" element={protectedPage((account) =>
+            <StaffCheckInPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+          <Route path="/staff/floor-map" element={protectedPage((account) =>
+            <StaffFloorMapPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
+          <Route path="/staff/reservations/:id" element={protectedPage((account) =>
+            <StaffReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['RECEPTIONIST', 'ADMIN'])} />
+          <Route path="*" element={
+            <section className="account-card account-card--auth">
+              <h1>Trang không tồn tại</h1>
+              <Link to="/">Về trang chủ</Link>
+            </section>
+          } />
+        </Routes>
+      </Suspense>
+    </RouteErrorBoundary>
+  )
+
   return (
-    <div className={inStaffOrAdmin ? 'min-h-screen flex flex-col lg:flex-row relative' : 'min-h-screen flex flex-col relative'}>
+    <div className="min-h-screen flex flex-col relative">
       <div
         aria-hidden="true"
         className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none"
@@ -181,60 +225,32 @@ function App() {
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
       <SiteNavigation key={location.pathname} pathname={location.pathname}
         role={user?.role} hasSession={Boolean(session)} onSignOut={signOut} />
-      <main
-        ref={main}
-        className={
-          isHome
-            ? 'relative z-10 flex-1 flex flex-col focus:outline-none'
-            : inStaffOrAdmin
-              ? 'relative z-10 flex-1 p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md min-w-0 focus:outline-none'
+      {inStaffOrAdmin ? (
+        <div className="relative z-10 flex-1 flex flex-col lg:flex-row">
+          <RoleSidebar pathname={location.pathname} role={user?.role} />
+          <main
+            ref={main}
+            className="flex-1 p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md min-w-0 focus:outline-none"
+            id="main-content"
+            tabIndex={-1}
+          >
+            {mainContent}
+          </main>
+        </div>
+      ) : (
+        <main
+          ref={main}
+          className={
+            isHome
+              ? 'relative z-10 flex-1 flex flex-col focus:outline-none'
               : 'relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 md:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md focus:outline-none'
-        }
-        id="main-content"
-        tabIndex={-1}
-      >
-        <RouteErrorBoundary key={location.pathname}>
-          <Suspense fallback={<p className="account-feedback" role="status">Đang tải trang…</p>}>
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/chat" element={session && !user ? restoreNotice() : <ChatPanel key={user?.id ?? 'guest'} ownerKey={user ? String(user.id) : 'guest'} />} />
-              <Route path="/menu" element={<MenuPage />} />
-              <Route path="/tables" element={<FloorPage />} />
-              <Route path="/booking" element={<BookingPage user={user} sessionNotice={session && !user ? restoreNotice() : null} />} />
-              <Route path="/reservations" element={protectedPage((account) =>
-                <MyReservationsPage key={account.id} />, ['CUSTOMER'])} />
-              <Route path="/reservations/:code" element={protectedPage((account) =>
-                <ReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['CUSTOMER'])} />
-              <Route path="/login" element={guestPage(<LoginPage />)} />
-              <Route path="/register" element={guestPage(<RegisterPage />)} />
-              <Route path="/profile" element={protectedPage((account, accessToken) =>
-                <ProfilePage key={account.id} user={account} token={accessToken} />)} />
-              <Route path="/admin/users" element={protectedPage((account) =>
-                <AdminUsersPage key={account.id} user={account} />, ['ADMIN'])} />
-              <Route path="/admin/menu" element={protectedPage((account) =>
-                <AdminMenuPage key={account.id} />, ['ADMIN'])} />
-              <Route path="/admin/floor" element={protectedPage((account) =>
-                <AdminFloorPage key={account.id} />, ['ADMIN'])} />
-              <Route path="/staff/menu" element={protectedPage((account) =>
-                <StaffMenuAvailabilityPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
-              <Route path="/staff" element={protectedPage((account) =>
-                <StaffReservationsPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
-              <Route path="/staff/check-in" element={protectedPage((account) =>
-                <StaffCheckInPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
-              <Route path="/staff/floor-map" element={protectedPage((account) =>
-                <StaffFloorMapPage key={account.id} />, ['RECEPTIONIST', 'ADMIN'])} />
-              <Route path="/staff/reservations/:id" element={protectedPage((account) =>
-                <StaffReservationDetailPage key={`${account.id}:${location.pathname}`} />, ['RECEPTIONIST', 'ADMIN'])} />
-              <Route path="*" element={
-                <section className="account-card account-card--auth">
-                  <h1>Trang không tồn tại</h1>
-                  <Link to="/">Về trang chủ</Link>
-                </section>
-              } />
-            </Routes>
-          </Suspense>
-        </RouteErrorBoundary>
-      </main>
+          }
+          id="main-content"
+          tabIndex={-1}
+        >
+          {mainContent}
+        </main>
+      )}
     </div>
   )
 }

@@ -17,8 +17,112 @@ function customerNavLinkClass({ isActive }: { isActive: boolean }) {
 
 function sidebarNavLinkClass(isActive: boolean) {
   return isActive
-    ? 'px-3.5 py-2.5 rounded-xl bg-white/15 text-amber-300 border-l-4 border-amber-400 font-label text-label-md whitespace-nowrap shadow-sm'
-    : 'px-3.5 py-2.5 rounded-xl text-emerald-100/80 hover:bg-white/10 hover:text-white font-label text-label-md whitespace-nowrap transition-colors'
+    ? 'inline-flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-xl bg-amber-400/14 border border-amber-300/35 text-amber-200 font-label text-label-md whitespace-nowrap transition-colors'
+    : 'inline-flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-xl border border-transparent text-emerald-50/80 hover:bg-white/8 hover:text-white font-label text-label-md whitespace-nowrap transition-colors'
+}
+
+export function RoleSidebar({ pathname, role }: { pathname: string; role?: UserRole }) {
+  const admin = role === 'ADMIN'
+  const staff = admin || role === 'RECEPTIONIST'
+  const path = pathname.toLowerCase()
+  const inAdmin = admin && path.startsWith('/admin/')
+  const inStaff = staff && (path === '/staff' || path.startsWith('/staff/'))
+
+  if (!inStaff && !inAdmin) return null
+
+  return (
+    <aside className="relative z-20 w-full lg:w-64 bg-[#17281D] text-white border-b lg:border-b-0 lg:border-r border-white/10 p-3 lg:px-4 lg:py-5 shrink-0 lg:self-stretch">
+      <div className="lg:sticky lg:top-[5.25rem] flex flex-col gap-3">
+        <div className="hidden lg:flex items-center gap-2.5 px-3 pb-3 border-b border-white/10">
+          <span
+            className="w-8 h-8 rounded-lg bg-white/8 border border-white/12 text-amber-300 flex items-center justify-center shrink-0"
+            aria-hidden="true"
+          >
+            <span className="material-symbols-outlined text-title-md">
+              {inAdmin ? 'admin_panel_settings' : 'room_service'}
+            </span>
+          </span>
+          <div className="min-w-0">
+            <span className="font-label text-label-lg text-white block leading-tight">
+              {inAdmin ? 'Quản lý hệ thống' : 'Quầy Lễ tân'}
+            </span>
+            <span className="font-body text-body-sm text-emerald-100/65 block truncate">
+              {inAdmin ? 'Tài khoản, thực đơn & bàn' : 'Đơn hàng, check-in & sơ đồ'}
+            </span>
+          </div>
+        </div>
+
+        <nav
+          aria-label={inAdmin ? 'Điều hướng quản lý' : 'Điều hướng lễ tân'}
+          className="flex lg:flex-col gap-1 overflow-x-auto pb-0.5 lg:pb-0"
+        >
+          {inStaff && (
+            <>
+              <NavLink
+                to="/staff"
+                end
+                className={({ isActive }) =>
+                  sidebarNavLinkClass(isActive || path.startsWith('/staff/reservations/'))
+                }
+              >
+                <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">receipt_long</span>
+                <span>Danh sách đơn</span>
+              </NavLink>
+              <NavLink to="/staff/menu" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
+                <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">restaurant_menu</span>
+                <span>Thực đơn nội bộ</span>
+              </NavLink>
+              <NavLink to="/staff/check-in" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
+                <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">qr_code_scanner</span>
+                <span>Check-in &amp; Báo bếp</span>
+              </NavLink>
+              <NavLink to="/staff/floor-map" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
+                <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">map</span>
+                <span>Sơ đồ bàn 30s</span>
+              </NavLink>
+              {admin && (
+                <>
+                  <div className="hidden lg:block my-2 border-t border-white/10" aria-hidden="true" />
+                  <NavLink
+                    to="/admin/users"
+                    className="inline-flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-xl border border-white/12 bg-white/5 text-emerald-100/85 hover:bg-white/10 hover:text-white font-label text-label-sm whitespace-nowrap transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-title-sm text-amber-300 shrink-0" aria-hidden="true">swap_horiz</span>
+                    <span>Giao diện Quản lý</span>
+                  </NavLink>
+                </>
+              )}
+            </>
+          )}
+
+          {inAdmin && (
+            <>
+              <NavLink to="/admin/users" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
+                <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">group</span>
+                <span>Tài khoản</span>
+              </NavLink>
+              <NavLink to="/admin/menu" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
+                <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">restaurant_menu</span>
+                <span>Thực đơn</span>
+              </NavLink>
+              <NavLink to="/admin/floor" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
+                <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">table_restaurant</span>
+                <span>Khu vực &amp; Bàn</span>
+              </NavLink>
+              <div className="hidden lg:block my-2 border-t border-white/10" aria-hidden="true" />
+              <NavLink
+                to="/staff"
+                className="inline-flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-xl border border-white/12 bg-white/5 text-emerald-100/85 hover:bg-white/10 hover:text-white font-label text-label-sm whitespace-nowrap transition-colors"
+              >
+                <span className="material-symbols-outlined text-title-sm text-amber-300 shrink-0" aria-hidden="true">swap_horiz</span>
+                <span>Giao diện Lễ tân</span>
+              </NavLink>
+            </>
+          )}
+        </nav>
+      </div>
+    </aside>
+  )
 }
 
 export default function SiteNavigation({ pathname, role, hasSession, onSignOut }: SiteNavigationProps) {
@@ -34,111 +138,10 @@ export default function SiteNavigation({ pathname, role, hasSession, onSignOut }
     return null
   }
 
-  if (inStaff || inAdmin) {
-    return (
-      <aside className="relative z-20 w-full lg:w-64 bg-gradient-to-b from-[#1A2F22] via-[#223B2B] to-[#17281D] text-white border-b lg:border-b-0 lg:border-r border-white/10 p-gutter-md flex flex-col gap-gutter-md shrink-0 shadow-lg">
-        <div className="flex items-center justify-between gap-3 pb-2 border-b border-white/10">
-          <Link to="/" className="flex items-center gap-3 text-white no-underline">
-            <span
-              className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-[#1F160F] font-headline text-title-lg font-bold flex items-center justify-center shrink-0 select-none shadow-sm"
-              aria-hidden="true"
-            >
-              M
-            </span>
-            <div>
-              <span className="font-headline text-headline-md text-white block leading-tight">Nhà hàng Mộc</span>
-              <span className="font-label text-label-sm text-amber-300">
-                {inAdmin ? 'Quản lý hệ thống' : 'Quầy Lễ tân'}
-              </span>
-            </div>
-          </Link>
-        </div>
-
-        <nav
-          aria-label={inAdmin ? 'Điều hướng quản lý' : 'Điều hướng lễ tân'}
-          className="flex lg:flex-col gap-1.5 overflow-x-auto flex-1 pb-1 lg:pb-0"
-        >
-          {inStaff && (
-            <>
-              <NavLink
-                to="/staff"
-                end
-                className={({ isActive }) =>
-                  sidebarNavLinkClass(isActive || path.startsWith('/staff/reservations/'))
-                }
-              >
-                Danh sách đơn
-              </NavLink>
-              <NavLink to="/staff/menu" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
-                Thực đơn nội bộ
-              </NavLink>
-              <NavLink to="/staff/check-in" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
-                Check-in &amp; Báo bếp
-              </NavLink>
-              <NavLink to="/staff/floor-map" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
-                Sơ đồ bàn 30s
-              </NavLink>
-              {admin && (
-                <NavLink
-                  to="/admin/users"
-                  className="px-3.5 py-2.5 rounded-xl text-emerald-200/80 hover:bg-white/10 hover:text-white font-label text-label-sm whitespace-nowrap transition-colors"
-                >
-                  → Giao diện Quản lý
-                </NavLink>
-              )}
-            </>
-          )}
-
-          {inAdmin && (
-            <>
-              <NavLink to="/admin/users" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
-                Tài khoản
-              </NavLink>
-              <NavLink to="/admin/menu" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
-                Thực đơn
-              </NavLink>
-              <NavLink to="/admin/floor" className={({ isActive }) => sidebarNavLinkClass(isActive)}>
-                Khu vực &amp; Bàn
-              </NavLink>
-              <NavLink
-                to="/staff"
-                className="px-3.5 py-2.5 rounded-xl text-emerald-200/80 hover:bg-white/10 hover:text-white font-label text-label-sm whitespace-nowrap transition-colors"
-              >
-                → Giao diện Lễ tân
-              </NavLink>
-            </>
-          )}
-
-          <div className="flex lg:flex-col gap-1.5 lg:mt-auto lg:pt-3 lg:border-t lg:border-white/10">
-            <NavLink
-              to="/profile"
-              className="px-3.5 py-2 rounded-xl text-emerald-200/80 hover:bg-white/10 hover:text-white font-label text-label-sm whitespace-nowrap transition-colors"
-            >
-              Hồ sơ cá nhân
-            </NavLink>
-            <Link
-              to="/"
-              className="px-3.5 py-2 rounded-xl text-emerald-200/75 hover:bg-white/10 hover:text-white font-label text-label-sm whitespace-nowrap transition-colors"
-            >
-              ← Đổi vai trò
-            </Link>
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="px-3.5 py-2 rounded-xl text-left text-amber-200/90 hover:bg-white/10 hover:text-amber-200 font-label text-label-sm whitespace-nowrap transition-colors cursor-pointer"
-            >
-              Đăng xuất
-            </button>
-          </div>
-        </nav>
-      </aside>
-    )
-  }
-
   return (
-    <header className="bg-[#1B2E22]/95 backdrop-blur-md text-white border-b border-white/10 px-gutter-md md:px-gutter-lg py-3.5 sticky top-0 z-30 shadow-sm">
+    <header className="bg-[#17281D]/96 backdrop-blur-md text-white border-b border-white/10 px-gutter-md lg:px-gutter-lg py-3 sticky top-0 z-30">
       <div
-        className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-gutter-md"
+        className={`${inStaff || inAdmin ? 'w-full' : 'max-w-7xl mx-auto'} flex flex-wrap items-center justify-between gap-gutter-md`}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && open) {
             setOpen(false)
@@ -205,12 +208,12 @@ export default function SiteNavigation({ pathname, role, hasSession, onSignOut }
             </NavLink>
           )}
           {staff && (
-            <NavLink to="/staff" className={customerNavLinkClass}>
+            <NavLink to="/staff" className={({ isActive }) => customerNavLinkClass({ isActive: isActive || inStaff })}>
               Quầy lễ tân
             </NavLink>
           )}
           {admin && (
-            <NavLink to="/admin/users" className={customerNavLinkClass}>
+            <NavLink to="/admin/users" className={({ isActive }) => customerNavLinkClass({ isActive: isActive || inAdmin })}>
               Quản trị
             </NavLink>
           )}

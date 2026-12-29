@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { login } from '../api/authApi'
+import { ApiRequestError } from '../api/httpClient'
 import { AccountFeedback, AccountField } from '../components/account/AccountFields'
 import { AuthIntroAside } from '../components/account/AuthIntroAside'
 import { startAuthSession } from '../stores/authSession'
 import { useAuthStore } from '../stores/useAuthStore'
-import { accountError } from '../utils/accountForms'
+import { accountError, validateEmail } from '../utils/accountForms'
+import { extractFieldErrors } from '../utils/httpErrors'
 
 const sessionMessages = {
   expired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
@@ -24,6 +26,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
 
   const returnFromBooking =
@@ -32,13 +35,30 @@ export default function LoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
+    const nextFieldErrors: Record<string, string> = {}
+    const emailErr = validateEmail(email)
+    if (emailErr) nextFieldErrors.email = emailErr
+    if (!password) nextFieldErrors.password = 'Vui lòng nhập mật khẩu.'
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors)
+      setError('')
+      return
+    }
     const form = event.currentTarget
     setBusy(true)
+    setFieldErrors({})
     setError('')
     try {
       const response = await login({ email: email.trim(), password })
       if (form.isConnected) startAuthSession(response)
     } catch (cause) {
+      if (cause instanceof ApiRequestError) {
+        const serverFields = extractFieldErrors(cause)
+        if (Object.keys(serverFields).length > 0) {
+          setFieldErrors(serverFields)
+          return
+        }
+      }
       setError(accountError(cause, 'Không thể đăng nhập. Vui lòng thử lại.'))
     } finally {
       setBusy(false)
@@ -119,7 +139,7 @@ export default function LoginPage() {
         </div>
 
         <div className="p-gutter-lg md:p-gutter-xl grid grid-cols-1 md:grid-cols-12 gap-gutter-xl items-start">
-          <form className="md:col-span-7 flex flex-col gap-gutter-md" onSubmit={submit}>
+          <form className="md:col-span-7 flex flex-col gap-gutter-md" noValidate onSubmit={submit}>
             <AccountFeedback error={error || (endedBy ? sessionMessages[endedBy] : '')} />
             <AccountField
               label="Email"
@@ -130,7 +150,11 @@ export default function LoginPage() {
               maxLength={255}
               placeholder="khachhang@nhahangmoc.vn"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              error={fieldErrors.email}
+              onChange={(event) => {
+                setEmail(event.target.value)
+                setFieldErrors((current) => ({ ...current, email: '' }))
+              }}
             />
             <AccountField
               label="Mật khẩu"
@@ -139,7 +163,11 @@ export default function LoginPage() {
               autoComplete="current-password"
               required
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              error={fieldErrors.password}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                setFieldErrors((current) => ({ ...current, password: '' }))
+              }}
             />
             <div className="flex flex-wrap items-center gap-gutter-sm pt-1">
               <button

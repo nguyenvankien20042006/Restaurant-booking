@@ -2,7 +2,7 @@ import { ApiRequestError } from '../api/httpClient.ts'
 import type { MenuFilters } from '../api/menuApi.ts'
 import type { MenuAllergen, MenuAvailability, MenuItem } from '../types/api.ts'
 import type { BookingItem } from './booking.ts'
-import { rateLimitMessage } from './httpErrors.ts'
+import { rateLimitMessage, validationDetailsMessage } from './httpErrors.ts'
 
 export type PriceRangePreset = 'all' | 'under_50k' | '50k_to_150k' | 'over_150k' | 'custom'
 
@@ -125,6 +125,9 @@ const menuErrors: Record<string, string> = {
 
 export function menuError(cause: unknown, fallback: string) {
   if (!(cause instanceof ApiRequestError)) return fallback
+  if (cause.code === 'VALIDATION_ERROR') {
+    return validationDetailsMessage(cause) ?? menuErrors.VALIDATION_ERROR
+  }
   return rateLimitMessage(cause) ?? menuErrors[cause.code] ?? fallback
 }
 

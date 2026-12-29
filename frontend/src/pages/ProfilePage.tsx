@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { updateProfile } from '../api/authApi'
+import { ApiRequestError } from '../api/httpClient'
 import { AccountFeedback, AccountField } from '../components/account/AccountFields'
 import { updateAuthUser } from '../stores/authSession'
 import { roleLabels, type Language, type User } from '../types/auth'
-import { accountError, validateContact } from '../utils/accountForms'
+import { accountError, validateFullName, validatePhone } from '../utils/accountForms'
+import { extractFieldErrors } from '../utils/httpErrors'
 
 export default function ProfilePage({ user, token }: { user: User; token: string }) {
   const [fullName, setFullName] = useState(user.fullName)
   const [phone, setPhone] = useState(user.phone)
   const [language, setLanguage] = useState(user.preferredLanguage)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -18,9 +21,18 @@ export default function ProfilePage({ user, token }: { user: User; token: string
     event.preventDefault()
     if (busy) return
     setMessage('')
-    const validation = validateContact(fullName, phone)
-    setError(validation)
-    if (validation) return
+    const nextFieldErrors: Record<string, string> = {}
+    const nameErr = validateFullName(fullName)
+    const phoneErr = validatePhone(phone)
+    if (nameErr) nextFieldErrors.fullName = nameErr
+    if (phoneErr) nextFieldErrors.phone = phoneErr
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors)
+      setError('')
+      return
+    }
+    setFieldErrors({})
+    setError('')
     setBusy(true)
     try {
       const saved = await updateProfile({
@@ -32,6 +44,13 @@ export default function ProfilePage({ user, token }: { user: User; token: string
       setLanguage(saved.preferredLanguage)
       setMessage('Đã lưu cập nhật hồ sơ cá nhân.')
     } catch (cause) {
+      if (cause instanceof ApiRequestError) {
+        const serverFields = extractFieldErrors(cause)
+        if (Object.keys(serverFields).length > 0) {
+          setFieldErrors(serverFields)
+          return
+        }
+      }
       setError(accountError(cause, 'Không thể lưu hồ sơ. Vui lòng thử lại.'))
     } finally {
       setBusy(false)
@@ -58,7 +77,7 @@ export default function ProfilePage({ user, token }: { user: User; token: string
         aria-labelledby="profile-title"
         className="bg-light-surface-container-lowest border border-[#E2D6C3] rounded-2xl p-gutter-lg md:p-gutter-xl shadow-sm flex flex-col gap-gutter-lg"
       >
-        <form className="max-w-xl flex flex-col gap-gutter-md" onSubmit={submit}>
+        <form className="max-w-xl flex flex-col gap-gutter-md" noValidate onSubmit={submit}>
           <AccountFeedback error={error} message={message} />
 
           <AccountField
@@ -75,7 +94,11 @@ export default function ProfilePage({ user, token }: { user: User; token: string
             required
             maxLength={100}
             value={fullName}
-            onChange={(event) => setFullName(event.target.value)}
+            error={fieldErrors.fullName}
+            onChange={(event) => {
+              setFullName(event.target.value)
+              setFieldErrors((current) => ({ ...current, fullName: '' }))
+            }}
           />
 
           <AccountField
@@ -85,7 +108,11 @@ export default function ProfilePage({ user, token }: { user: User; token: string
             autoComplete="tel"
             required
             value={phone}
-            onChange={(event) => setPhone(event.target.value)}
+            error={fieldErrors.phone}
+            onChange={(event) => {
+              setPhone(event.target.value)
+              setFieldErrors((current) => ({ ...current, phone: '' }))
+            }}
           />
 
           <label className="flex flex-col gap-1.5" htmlFor="preferred-language">

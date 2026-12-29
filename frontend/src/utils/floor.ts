@@ -1,5 +1,5 @@
 import { ApiRequestError } from '../api/httpClient.ts'
-import { rateLimitMessage } from './httpErrors.ts'
+import { rateLimitMessage, validationDetailsMessage } from './httpErrors.ts'
 
 const floorErrors: Record<string, string> = {
   AREA_NAME_EXISTS: 'Tên khu vực đã tồn tại.',
@@ -17,5 +17,8 @@ const floorErrors: Record<string, string> = {
 
 export function floorError(cause: unknown, fallback: string) {
   if (!(cause instanceof ApiRequestError)) return fallback
+  if (cause.code === 'VALIDATION_ERROR') {
+    return validationDetailsMessage(cause) ?? floorErrors.VALIDATION_ERROR
+  }
   return rateLimitMessage(cause) ?? floorErrors[cause.code] ?? fallback
 }

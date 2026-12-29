@@ -1,7 +1,7 @@
 import type { AvailableTable, BookingSearch, ReservationItemsWrite, ReservationStatus, ReservationWrite } from '../api/bookingApi.ts'
 import { ApiRequestError } from '../api/httpClient.ts'
 import { formatDateTimeVi } from './format.ts'
-import { rateLimitMessage } from './httpErrors.ts'
+import { rateLimitMessage, validationDetailsMessage } from './httpErrors.ts'
 
 export const restaurantZone = 'Asia/Ho_Chi_Minh'
 
@@ -23,7 +23,7 @@ const bookingErrors: Record<string, string> = {
   TABLE_NOT_AVAILABLE: 'Bàn đã chọn không còn phù hợp. Vui lòng tìm bàn khác.',
   TABLE_ALREADY_BOOKED: 'Bàn đã có đơn trùng giờ. Vui lòng tìm bàn khác.',
   CUSTOMER_OVERLAPPING_RESERVATION: 'Bạn đã có đơn đặt bàn trùng khung giờ (mỗi lượt giữ 120 phút). Vui lòng chọn giờ cách đơn cũ ít nhất 2 tiếng hoặc sang ngày khác.',
-  ACTIVE_RESERVATION_LIMIT: 'Bạn đã có tối đa số đơn đặt bàn sắp tới.',
+  ACTIVE_RESERVATION_LIMIT: 'Bạn đã đạt giới hạn tối đa 3 đơn đặt bàn sắp tới (chờ duyệt hoặc đã xác nhận). Vui lòng mở mục Đơn của tôi để xem hoặc hủy bớt đơn cũ trước khi đặt thêm.',
   MENU_ITEM_SOLD_OUT: 'Có món đã hết. Vui lòng quay lại để chọn món.',
   MENU_ITEM_UNAVAILABLE: 'Có món không còn phục vụ. Vui lòng quay lại để chọn món.',
   PRICE_CHANGED: 'Giá món đã thay đổi. Vui lòng kiểm tra lại danh sách món và tạm tính.',
@@ -41,7 +41,23 @@ const bookingErrors: Record<string, string> = {
   ACCOUNT_LOCKED: 'Tài khoản đang bị khóa. Hãy liên hệ quản trị viên.',
 }
 
-export function bookingError(cause: unknown, fallback: string) {
+function formatWindow(startIso: string, endIso: string) {
+  const start = bookingDateTime(startIso)
+  const end = bookingDateTime(endIso)
+  return start.slice(0, 10) === end.slice(0, 10) ? `${start}–${end.slice(11)}` : `${start} – ${end}`
+}
+
+export function overlappingReservationCode(cause: unknown): string | null {
+  if (!(cause instanceof ApiRequestError) || cause.code !== 'CUSTOMER_OVERLAPPING_RESERVATION') return null
+  const code = cause.payload?.details?.code
+  return typeof code === 'string' && code.trim() ? code : null
+}
+
+export function bookingError(
+  cause: unknown,
+  fallback: string,
+  requestedSlot?: { startTime: string; endTime: string },
+) {
   if (!(cause instanceof ApiRequestError)) return fallback
   const details = cause.payload?.details
   if (details?.reason === 'APPROVAL_DEADLINE_PASSED') return 'Đơn đã qua hạn duyệt.'
@@ -51,11 +67,32 @@ export function bookingError(cause: unknown, fallback: string) {
     && typeof details?.startTime === 'string'
     && typeof details?.endTime === 'string'
   ) {
-    const start = bookingDateTime(details.startTime)
-    const end = bookingDateTime(details.endTime)
-    const sameDay = start.slice(0, 10) === end.slice(0, 10)
-    const window = sameDay ? `${start}–${end.slice(11)}` : `${start} – ${end}`
-    return `Bạn đã có đơn ${details.code} khung ${window} (mỗi lượt giữ 120 phút). Vui lòng chọn giờ cách đơn cũ ít nhất 2 tiếng hoặc sang ngày khác.`
+    const existingWindow = formatWindow(details.startTime, details.endTime)
+    const latestBeforeMs = Date.parse(details.startTime) - 120 * 60 * 1000
+    const latestBeforeText = Number.isFinite(latestBeforeMs)
+      ? bookingDateTime(new Date(latestBeforeMs).toISOString())
+      : ''
+    const latestClock = latestBeforeText.slice(11, 16)
+    const existingDay = bookingDateTime(details.startTime).slice(0, 10)
+    const canBookEarlierSameDay = Number.isFinite(latestBeforeMs)
+      && latestBeforeText.slice(0, 10) === existingDay
+      && latestClock >= '10:00'
+    const remedy = canBookEarlierSameDay
+      ? `Cách xử lý: chọn giờ đến từ ${latestClock} trở về trước cùng ngày, chọn ngày khác, hoặc xem/hủy đơn ${details.code}.`
+      : `Cách xử lý: chọn ngày khác, hoặc xem/hủy đơn ${details.code}.`
+    if (requestedSlot) {
+      const requestedWindow = formatWindow(requestedSlot.startTime, requestedSlot.endTime)
+      return [
+        'Không thể đặt bàn vì trùng khung giờ với đơn hiện có của bạn:',
+        `Lượt mới bạn chọn: ${requestedWindow} (mỗi lượt giữ 120 phút).`,
+        `Đơn cũ đang giữ: ${details.code} khung ${existingWindow}.`,
+        remedy,
+      ].join('\n')
+    }
+    return `Bạn đã có đơn ${details.code} khung ${existingWindow} (mỗi lượt giữ 120 phút). Vui lòng chọn giờ cách đơn cũ ít nhất 2 tiếng hoặc sang ngày khác.`
+  }
+  if (cause.code === 'VALIDATION_ERROR') {
+    return validationDetailsMessage(cause) ?? bookingErrors.VALIDATION_ERROR
   }
   return rateLimitMessage(cause) ?? bookingErrors[cause.code] ?? fallback
 }

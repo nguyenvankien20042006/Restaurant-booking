@@ -1,14 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { register } from '../api/authApi'
+import { ApiRequestError } from '../api/httpClient'
 import { AccountFeedback, AccountField, AccountIdentityFields } from '../components/account/AccountFields'
 import { AuthIntroAside } from '../components/account/AuthIntroAside'
 import { startAuthSession } from '../stores/authSession'
-import { accountError, validateContact, validatePassword } from '../utils/accountForms'
+import { accountError, validateEmail, validateFullName, validatePassword, validatePhone } from '../utils/accountForms'
+import { extractFieldErrors } from '../utils/httpErrors'
 
 export default function RegisterPage() {
   const { state: returnTo } = useLocation()
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -16,21 +19,45 @@ export default function RegisterPage() {
     if (busy) return
     const form = event.currentTarget
     const data = new FormData(form)
-    const fullName = String(data.get('fullName')).trim()
-    const phone = String(data.get('phone')).trim()
-    const password = String(data.get('password'))
-    const confirmPassword = String(data.get('confirmPassword'))
-    const validation = validateContact(fullName, phone) || validatePassword(password)
-      || (password !== confirmPassword ? 'Xác nhận mật khẩu không khớp.' : '')
-    setError(validation)
-    if (validation) return
+    const fullName = String(data.get('fullName') ?? '').trim()
+    const email = String(data.get('email') ?? '').trim()
+    const phone = String(data.get('phone') ?? '').trim()
+    const password = String(data.get('password') ?? '')
+    const confirmPassword = String(data.get('confirmPassword') ?? '')
+    const nextFieldErrors: Record<string, string> = {}
+    const nameErr = validateFullName(fullName)
+    const emailErr = validateEmail(email)
+    const phoneErr = validatePhone(phone)
+    const passwordErr = validatePassword(password)
+    if (nameErr) nextFieldErrors.fullName = nameErr
+    if (emailErr) nextFieldErrors.email = emailErr
+    if (phoneErr) nextFieldErrors.phone = phoneErr
+    if (passwordErr) nextFieldErrors.password = passwordErr
+    if (!confirmPassword) nextFieldErrors.confirmPassword = 'Vui lòng nhập lại mật khẩu.'
+    else if (password !== confirmPassword) nextFieldErrors.confirmPassword = 'Xác nhận mật khẩu không khớp.'
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors)
+      setError('')
+      return
+    }
+    setFieldErrors({})
+    setError('')
     setBusy(true)
     try {
-      const response = await register({
-        fullName, phone, password, confirmPassword, email: String(data.get('email')).trim(),
-      })
+      const response = await register({ fullName, phone, password, confirmPassword, email })
       if (form.isConnected) startAuthSession(response)
     } catch (cause) {
+      if (cause instanceof ApiRequestError) {
+        const serverFields = extractFieldErrors(cause)
+        if (Object.keys(serverFields).length > 0) {
+          setFieldErrors(serverFields)
+          return
+        }
+        if (cause.code === 'EMAIL_ALREADY_EXISTS') {
+          setFieldErrors({ email: accountError(cause, 'Email này đã được sử dụng.') })
+          return
+        }
+      }
       setError(accountError(cause, 'Không thể đăng ký. Vui lòng thử lại.'))
     } finally {
       setBusy(false)
@@ -71,9 +98,19 @@ export default function RegisterPage() {
         </div>
 
         <div className="p-gutter-lg md:p-gutter-xl grid grid-cols-1 md:grid-cols-12 gap-gutter-xl items-start">
-          <form className="md:col-span-7 flex flex-col gap-gutter-md" onSubmit={submit}>
+          <form
+            className="md:col-span-7 flex flex-col gap-gutter-md"
+            noValidate
+            onSubmit={submit}
+            onInput={(event) => {
+              const name = (event.target as HTMLInputElement).name
+              if (name && fieldErrors[name]) {
+                setFieldErrors((current) => ({ ...current, [name]: '' }))
+              }
+            }}
+          >
             <AccountFeedback error={error} />
-            <AccountIdentityFields />
+            <AccountIdentityFields errors={fieldErrors} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
               <div>
                 <AccountField
@@ -82,6 +119,7 @@ export default function RegisterPage() {
                   type="password"
                   autoComplete="new-password"
                   required
+                  error={fieldErrors.password}
                   aria-describedby="password-hint"
                 />
                 <p className="text-body-sm text-light-on-surface-variant m-0 mt-1" id="password-hint">
@@ -94,6 +132,7 @@ export default function RegisterPage() {
                 type="password"
                 autoComplete="new-password"
                 required
+                error={fieldErrors.confirmPassword}
               />
             </div>
 

@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createReceptionist, listUsers, setAccountStatus } from '../api/authApi'
+import { ApiRequestError } from '../api/httpClient'
 import { AccountFeedback, AccountField, AccountIdentityFields } from '../components/account/AccountFields'
 import { roleLabels, statusLabels, type AccountStatus, type User, type UserRole } from '../types/auth'
-import { accountError, validateContact, validatePassword } from '../utils/accountForms'
+import { accountError, validateEmail, validateFullName, validatePassword, validatePhone } from '../utils/accountForms'
+import { extractFieldErrors } from '../utils/httpErrors'
 
 type UsersResult = { users: User[]; error?: string }
 
@@ -14,6 +16,7 @@ export default function AdminUsersPage({ user }: { user: User }) {
   const [result, setResult] = useState<UsersResult | null>(null)
   const [pending, setPending] = useState<'create' | number | null>(null)
   const [createError, setCreateError] = useState('')
+  const [createFieldErrors, setCreateFieldErrors] = useState<Record<string, string>>({})
   const [tableError, setTableError] = useState('')
   const [message, setMessage] = useState('')
 
@@ -52,20 +55,45 @@ export default function AdminUsersPage({ user }: { user: User }) {
     if (pending !== null || !result) return
     const form = event.currentTarget
     const data = new FormData(form)
-    const fullName = String(data.get('fullName')).trim()
-    const phone = String(data.get('phone')).trim()
-    const password = String(data.get('password'))
+    const fullName = String(data.get('fullName') ?? '').trim()
+    const email = String(data.get('email') ?? '').trim()
+    const phone = String(data.get('phone') ?? '').trim()
+    const password = String(data.get('password') ?? '')
     setMessage('')
-    const validation = validateContact(fullName, phone) || validatePassword(password)
-    setCreateError(validation)
-    if (validation) return
+    const nextFieldErrors: Record<string, string> = {}
+    const nameErr = validateFullName(fullName)
+    const emailErr = validateEmail(email)
+    const phoneErr = validatePhone(phone)
+    const passwordErr = validatePassword(password)
+    if (nameErr) nextFieldErrors.fullName = nameErr
+    if (emailErr) nextFieldErrors.email = emailErr
+    if (phoneErr) nextFieldErrors.phone = phoneErr
+    if (passwordErr) nextFieldErrors.password = passwordErr
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setCreateFieldErrors(nextFieldErrors)
+      setCreateError('')
+      return
+    }
+    setCreateFieldErrors({})
+    setCreateError('')
     setPending('create')
     try {
-      const saved = await createReceptionist({ fullName, phone, password, email: String(data.get('email')).trim() })
+      const saved = await createReceptionist({ fullName, phone, password, email })
       showSavedAccount(saved)
       form.reset()
       setMessage(`Đã tạo tài khoản lễ tân cho ${saved.fullName}.`)
     } catch (cause) {
+      if (cause instanceof ApiRequestError) {
+        const serverFields = extractFieldErrors(cause)
+        if (Object.keys(serverFields).length > 0) {
+          setCreateFieldErrors(serverFields)
+          return
+        }
+        if (cause.code === 'EMAIL_ALREADY_EXISTS') {
+          setCreateFieldErrors({ email: accountError(cause, 'Email này đã được sử dụng.') })
+          return
+        }
+      }
       setCreateError(accountError(cause, 'Không thể tạo tài khoản lễ tân. Vui lòng thử lại.'))
     } finally {
       setPending(null)
@@ -317,14 +345,25 @@ export default function AdminUsersPage({ user }: { user: User }) {
           <h2 id="create-title" className="font-title text-title-md text-light-on-surface m-0">
             + Tạo tài khoản lễ tân
           </h2>
-          <form className="flex flex-col gap-3" onSubmit={create}>
-            <AccountIdentityFields />
+          <form
+            className="flex flex-col gap-3"
+            noValidate
+            onSubmit={create}
+            onInput={(event) => {
+              const name = (event.target as HTMLInputElement).name
+              if (name && createFieldErrors[name]) {
+                setCreateFieldErrors((current) => ({ ...current, [name]: '' }))
+              }
+            }}
+          >
+            <AccountIdentityFields errors={createFieldErrors} />
             <AccountField
               label="Mật khẩu"
               name="password"
               type="password"
               autoComplete="new-password"
               required
+              error={createFieldErrors.password}
               aria-describedby="staff-password-hint"
             />
             <p className="text-body-sm text-light-on-surface-variant m-0" id="staff-password-hint">

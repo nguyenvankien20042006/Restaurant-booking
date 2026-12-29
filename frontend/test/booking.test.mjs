@@ -3,7 +3,10 @@ import { afterEach, test } from 'node:test'
 import { createReservation, findAvailability, getReservation, listMyReservations, updateReservationItems } from '../src/api/bookingApi.ts'
 import { ApiRequestError } from '../src/api/httpClient.ts'
 import { endAuthSession, startAuthSession } from '../src/stores/authSession.ts'
-import { bookingDateTime, bookingError, bookingTotal, reservationItemsWrite, reservationWrite, validateBookingMenuItems } from '../src/utils/booking.ts'
+import { bookingDateTime, bookingError, bookingTotal, overlappingReservationCode, reservationItemsWrite, reservationWrite, validateBookingMenuItems } from '../src/utils/booking.ts'
+import { extractFieldErrors } from '../src/utils/httpErrors.ts'
+import { floorError } from '../src/utils/floor.ts'
+import { menuError } from '../src/utils/menu.ts'
 import { bookingAttempt } from '../src/utils/bookingAttempt.ts'
 import { bookingPriceReview, itemsEditIssue, readBookingCart, saveBookingCart } from '../src/utils/bookingCart.ts'
 import { formatVnd } from '../src/utils/format.ts'
@@ -157,4 +160,51 @@ test('explains overlapping reservations with conflicting order details and fallb
   )
   const withoutDetails = new ApiRequestError(422, 'CUSTOMER_OVERLAPPING_RESERVATION', 'Overlap')
   assert.match(bookingError(withoutDetails, 'Fallback'), /120 phút/)
+  assert.equal(overlappingReservationCode(withDetails), 'RB261229-AADQ2')
+  assert.equal(overlappingReservationCode(withoutDetails), null)
+  const detailed = bookingError(withDetails, 'Fallback', {
+    startTime: '2026-12-29T18:00:00+07:00',
+    endTime: '2026-12-29T20:00:00+07:00',
+  })
+  assert.match(detailed, /Lượt mới bạn chọn: 29\/12\/2026 18:00–20:00/)
+  assert.match(detailed, /Đơn cũ đang giữ: RB261229-AADQ2 khung 29\/12\/2026 19:00–21:00/)
+  assert.match(detailed, /từ 17:00 trở về trước cùng ngày/)
+  const morningConflict = new ApiRequestError(422, 'CUSTOMER_OVERLAPPING_RESERVATION', 'Overlap', null, {
+    details: {
+      code: 'RB261229-MORN',
+      startTime: '2026-12-29T11:00:00+07:00',
+      endTime: '2026-12-29T13:00:00+07:00',
+    },
+  })
+  assert.doesNotMatch(
+    bookingError(morningConflict, 'Fallback', { startTime: '2026-12-29T10:00:00+07:00', endTime: '2026-12-29T12:00:00+07:00' }),
+    /trở về trước cùng ngày/,
+  )
+  assert.match(
+    bookingError(new ApiRequestError(422, 'ACTIVE_RESERVATION_LIMIT', 'Limit'), 'Fallback'),
+    /tối đa 3 đơn/,
+  )
+})
+
+test('formats specific Vietnamese field validation errors instead of generic messages', () => {
+  const err = new ApiRequestError(400, 'VALIDATION_ERROR', 'Validation failed', null, {
+    details: {
+      contactPhone: 'Use a valid Vietnamese mobile number',
+      'items[0].quantity': 'must be greater than or equal to 1',
+    },
+  })
+  const fieldErrors = extractFieldErrors(err)
+  assert.match(fieldErrors.contactPhone, /số di động Việt Nam/)
+  assert.match(fieldErrors['items[0].quantity'], /lớn hơn hoặc bằng 1/)
+  const message = bookingError(err, 'Fallback')
+  assert.match(message, /Số điện thoại:/)
+  assert.match(message, /Món thứ 1 \(số lượng\):/)
+  assert.match(
+    floorError(new ApiRequestError(400, 'VALIDATION_ERROR', 'bad', null, { details: { capacity: 'must be between 1 and 20' } }), 'Fallback'),
+    /Sức chứa: giá trị hoặc độ dài phải từ 1 đến 20\./,
+  )
+  assert.match(
+    menuError(new ApiRequestError(400, 'VALIDATION_ERROR', 'bad', null, { details: { nameVi: 'must not be blank' } }), 'Fallback'),
+    /Tên món \(tiếng Việt\): không được để trống\./,
+  )
 })

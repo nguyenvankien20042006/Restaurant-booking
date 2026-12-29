@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { findAvailability, type Availability, type BookingSearch } from '../../api/bookingApi'
 import { listAreas, type FloorArea } from '../../api/floorApi'
+import { ApiRequestError } from '../../api/httpClient'
 import { bookingError, restaurantDate } from '../../utils/booking'
+import { extractFieldErrors } from '../../utils/httpErrors'
 import { AccountFeedback, AccountField } from '../account/AccountFields'
 
 export function BookingSearchStep({ previous, found }: {
@@ -16,6 +18,7 @@ export function BookingSearchStep({ previous, found }: {
   const [area, setArea] = useState(previous?.areaId?.toString() ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const today = restaurantDate()
 
   useEffect(() => {
@@ -36,25 +39,71 @@ export function BookingSearchStep({ previous, found }: {
 
   useEffect(() => () => searchRequest.current?.abort(), [])
 
+  function clearFieldError(name: string) {
+    setFieldErrors((current) => {
+      if (!current[name]) return current
+      const next = { ...current }
+      delete next[name]
+      return next
+    })
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (searchRequest.current) return
     const form = new FormData(event.currentTarget)
+    const date = String(form.get('date') ?? '').trim()
+    const time = String(form.get('time') ?? '').trim()
+    const rawPartySize = String(form.get('partySize') ?? '').trim()
+    const partySize = Number(rawPartySize)
+    const nextFieldErrors: Record<string, string> = {}
+    if (!date) nextFieldErrors.date = 'Vui lòng chọn ngày đến.'
+    else if (date < today) nextFieldErrors.date = 'Không thể chọn ngày trong quá khứ.'
+    if (!time) nextFieldErrors.time = 'Vui lòng chọn giờ đến.'
+    if (!rawPartySize || !Number.isInteger(partySize) || partySize < 1 || partySize > 20) {
+      nextFieldErrors.partySize = 'Số khách phải là số nguyên từ 1 đến 20.'
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors)
+      setError('')
+      return
+    }
     const search = {
-      date: String(form.get('date')),
-      time: String(form.get('time')),
-      partySize: Number(form.get('partySize')),
+      date,
+      time,
+      partySize,
       areaId: area ? Number(area) : undefined,
     }
     const controller = new AbortController()
     searchRequest.current = controller
+    setFieldErrors({})
     setError('')
     setBusy(true)
     try {
       const result = await findAvailability(search, controller.signal)
       if (!controller.signal.aborted) found(search, result)
     } catch (cause) {
-      if (!controller.signal.aborted) setError(bookingError(cause, 'Không thể tìm bàn. Vui lòng thử lại.'))
+      if (!controller.signal.aborted) {
+        if (cause instanceof ApiRequestError) {
+          const serverFields = extractFieldErrors(cause)
+          if (Object.keys(serverFields).length > 0) {
+            setFieldErrors(serverFields)
+            setError('')
+            return
+          }
+          if (cause.code === 'OUTSIDE_OPENING_HOURS' || cause.code === 'INVALID_TIME_STEP' || cause.code === 'BOOKING_LEAD_TIME_VIOLATION') {
+            setFieldErrors({ time: bookingError(cause, 'Giờ đến chưa phù hợp.') })
+            setError('')
+            return
+          }
+          if (cause.code === 'BOOKING_TOO_FAR_AHEAD') {
+            setFieldErrors({ date: bookingError(cause, 'Ngày đến chưa phù hợp.') })
+            setError('')
+            return
+          }
+        }
+        setError(bookingError(cause, 'Không thể tìm bàn. Vui lòng thử lại.'))
+      }
     } finally {
       searchRequest.current = null
       if (!controller.signal.aborted) setBusy(false)
@@ -62,7 +111,7 @@ export function BookingSearchStep({ previous, found }: {
   }
 
   return (
-    <form className="flex flex-col gap-gutter-lg" aria-label="Tìm bàn trống" onSubmit={submit}>
+    <form className="flex flex-col gap-gutter-lg" aria-label="Tìm bàn trống" noValidate onSubmit={submit}>
       <p className="rounded-xl bg-light-surface-container-low border border-[#E2D6C3] px-3.5 py-2.5 text-body-sm text-light-on-surface-variant m-0">
         Giờ phục vụ 10:00–20:00 theo khung 30 phút. Vui lòng đặt trước tối thiểu 120 phút (trong vòng 30 ngày tới).
       </p>
@@ -76,6 +125,8 @@ export function BookingSearchStep({ previous, found }: {
           required
           defaultValue={previous?.date ?? today}
           disabled={busy}
+          error={fieldErrors.date}
+          onChange={() => clearFieldError('date')}
         />
         <AccountField
           label="Giờ đến (bước 30 phút)"
@@ -85,6 +136,8 @@ export function BookingSearchStep({ previous, found }: {
           required
           defaultValue={previous?.time ?? ''}
           disabled={busy}
+          error={fieldErrors.time}
+          onChange={() => clearFieldError('time')}
         />
         <AccountField
           label="Số khách (1–20)"
@@ -96,6 +149,8 @@ export function BookingSearchStep({ previous, found }: {
           defaultValue={previous?.partySize ?? 2}
           required
           disabled={busy}
+          error={fieldErrors.partySize}
+          onChange={() => clearFieldError('partySize')}
         />
         <div className="flex flex-col gap-1.5">
           <label htmlFor={areaField} className="font-label text-label-md text-light-on-surface">
