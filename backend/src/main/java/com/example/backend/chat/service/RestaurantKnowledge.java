@@ -43,6 +43,8 @@ public class RestaurantKnowledge {
         DEPOSIT("coc|deposits?");
 
         final Pattern keywords;
+        // terms always contains runtime '|' alternations, so the non-capturing group is required.
+        @SuppressWarnings("RegExpUnnecessaryNonCapturingGroup")
         Topic(String terms) {
             keywords = Pattern.compile("\\b(?:" + terms + ")\\b");
         }

@@ -460,7 +460,11 @@ public class SampleDataSeeder implements ApplicationRunner {
     }
 
     private long findTableId(String code) {
-        return jdbc.queryForObject("SELECT id FROM dining_tables WHERE code = ?", Long.class, code);
+        Long id = jdbc.queryForObject("SELECT id FROM dining_tables WHERE code = ?", Long.class, code);
+        if (id == null) {
+            throw new IllegalStateException("Missing seeded table: " + code);
+        }
+        return id;
     }
 
     private long insertReservation(String code, long customerId, long tableId,

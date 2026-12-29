@@ -71,10 +71,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/reservations/me").hasRole("CUSTOMER")
                         .requestMatchers("/api/v1/chat/drafts/**").hasRole("CUSTOMER")
                         .requestMatchers("/api/v1/chat/**")
-                        .access((authn, context) -> new AuthorizationDecision(
-                                context.getRequest().getHeader(HttpHeaders.AUTHORIZATION) == null
-                                        || authn.get() instanceof UsernamePasswordAuthenticationToken
-                                        && authn.get().isAuthenticated()))
+                        .access((authn, context) -> {
+                            var request = context != null ? context.getRequest() : null;
+                            var authentication = authn != null ? authn.get() : null;
+                            boolean noAuthHeader = request != null && request.getHeader(HttpHeaders.AUTHORIZATION) == null;
+                            boolean authenticated = authentication instanceof UsernamePasswordAuthenticationToken token
+                                    && token.isAuthenticated();
+                            return new AuthorizationDecision(noAuthHeader || authenticated);
+                        })
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/staff/**").hasAnyRole("RECEPTIONIST", "ADMIN")
                         .requestMatchers("/api/v1/**").authenticated()
