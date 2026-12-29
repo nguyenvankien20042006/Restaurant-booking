@@ -90,7 +90,7 @@ public class ChatController {
     }
 
     private static Long customerId(Authentication auth) {
-        return auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"))
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_CUSTOMER".equals(a.getAuthority()))
                 ? (Long) auth.getPrincipal() : null;
     }
 
