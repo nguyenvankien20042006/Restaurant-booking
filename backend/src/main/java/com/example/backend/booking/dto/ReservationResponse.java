@@ -14,10 +14,10 @@ import java.time.ZoneId;
 import java.util.List;
 
 public record ReservationResponse(long id, String code, long tableId, String tableCode, long areaId, String areaName,
-                                  OffsetDateTime startTime, OffsetDateTime endTime, int partySize, String contactName,
-                                  String contactPhone, String note, ReservationStatus status, String source,
-                                  BigDecimal estimatedTotal, String cancellationReason, CancellationType cancellationType,
-                                  List<Item> items) {
+                                  OffsetDateTime startTime, OffsetDateTime endTime, OffsetDateTime createdAt,
+                                  int partySize, String contactName, String contactPhone, String note,
+                                  ReservationStatus status, String source, BigDecimal estimatedTotal,
+                                  String cancellationReason, CancellationType cancellationType, List<Item> items) {
 
     private static final ZoneId RESTAURANT_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
@@ -29,8 +29,9 @@ public record ReservationResponse(long id, String code, long tableId, String tab
     public static ReservationResponse from(Reservation order, TableReference table, List<ReservationItem> items) {
         return new ReservationResponse(order.getId(), order.getCode(), table.id(), table.code(), table.areaId(),
                 table.areaName(), atRestaurant(order.getStartTime()), atRestaurant(order.getEndTime()),
-                order.getPartySize(), order.getContactName(), order.getContactPhone(), order.getNote(), order.getStatus(),
-                order.getSource(), order.getEstimatedTotal(), order.getCancellationReason(), order.getCancellationType(),
+                atRestaurant(order.getCreatedAt()), order.getPartySize(), order.getContactName(),
+                order.getContactPhone(), order.getNote(), order.getStatus(), order.getSource(),
+                order.getEstimatedTotal(), order.getCancellationReason(), order.getCancellationType(),
                 items.stream().map(item -> new Item(item.getMenuItemId(), item.getItemName(), item.getUnitPrice(),
                         item.getQuantity(), item.getNote(), item.getLineTotal())).toList());
     }
@@ -49,7 +50,8 @@ public record ReservationResponse(long id, String code, long tableId, String tab
     }
 
     public record Summary(long id, String code, long tableId, String tableCode, OffsetDateTime startTime,
-                          OffsetDateTime endTime, int partySize, ReservationStatus status, BigDecimal estimatedTotal) {
+                          OffsetDateTime endTime, OffsetDateTime createdAt, int partySize, ReservationStatus status,
+                          BigDecimal estimatedTotal) {
         @JsonProperty(value = "estimatedTotalExact", access = JsonProperty.Access.READ_ONLY)
         public String estimatedTotalExact() {
             return estimatedTotal.toPlainString();
@@ -57,7 +59,8 @@ public record ReservationResponse(long id, String code, long tableId, String tab
 
         public static Summary from(Reservation order, TableReference table) {
             return new Summary(order.getId(), order.getCode(), table.id(), table.code(),
-                    atRestaurant(order.getStartTime()), atRestaurant(order.getEndTime()), order.getPartySize(),
+                    atRestaurant(order.getStartTime()), atRestaurant(order.getEndTime()),
+                    atRestaurant(order.getCreatedAt()), order.getPartySize(),
                     order.getStatus(), order.getEstimatedTotal());
         }
     }

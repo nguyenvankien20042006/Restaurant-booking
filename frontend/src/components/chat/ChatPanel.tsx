@@ -5,7 +5,7 @@ import { ApiRequestError } from '../../api/httpClient'
 import type { ChatOptions, ChatResponse } from '../../types/api'
 import { bookingDateTime, bookingError } from '../../utils/booking'
 import { saveBookingCart } from '../../utils/bookingCart'
-import { alternativeSlots, chatFailure, draftSelection, welcomePrompts, dishPresentation, receptionLinks, canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../../utils/chat'
+import { alternativeSlots, chatFailure, clearStoredChat, draftSelection, readStoredChat, saveStoredChat, welcomePrompts, dishPresentation, receptionLinks, canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../../utils/chat'
 import { formatVnd } from '../../utils/format'
 import { DraftPanel } from './DraftPanel'
 import './ChatPanel.css'
@@ -28,15 +28,23 @@ function useIsMobileViewport() {
   return isMobile
 }
 
-export default function ChatPanel() {
+export default function ChatPanel({ ownerKey = 'guest' }: { ownerKey?: string }) {
   const navigate = useNavigate()
   const { state, pathname } = useLocation()
   const resume = state?.resume
   const isMobile = useIsMobileViewport()
-  const [sessionId, setSessionId] = useState<string | null>(typeof resume?.id === 'string' ? resume.id : null)
+  const [initialStored] = useState(() => {
+    const saved = readStoredChat(ownerKey)
+    if (!saved) return null
+    if (typeof resume?.id === 'string' && saved.sessionId && saved.sessionId !== resume.id) return null
+    return saved
+  })
+  const [sessionId, setSessionId] = useState<string | null>(() =>
+    typeof resume?.id === 'string' ? resume.id : initialStored?.sessionId ?? null)
   const [input, setInput] = useState('')
-  const [turns, setTurns] = useState<Turn[]>([])
-  const [language, setLanguage] = useState<'vi' | 'en' | undefined>(resume?.language === 'en' ? 'en' : undefined)
+  const [turns, setTurns] = useState<Turn[]>(() => initialStored?.turns ?? [])
+  const [language, setLanguage] = useState<'vi' | 'en' | undefined>(() =>
+    resume?.language === 'en' ? 'en' : initialStored?.language)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [sessionExpired, setSessionExpired] = useState(false)
@@ -82,6 +90,14 @@ export default function ChatPanel() {
     if (!isMobile) sheet.current?.close()
   }, [isMobile])
 
+  useEffect(() => {
+    if (sessionExpired) {
+      clearStoredChat(ownerKey)
+      return
+    }
+    saveStoredChat(ownerKey, { sessionId, turns, language })
+  }, [ownerKey, sessionId, turns, language, sessionExpired])
+
   async function send(message: string, options: ChatOptions = {}) {
     if (blocked || inFlight.current || !message.trim()) return
     inFlight.current = true
@@ -107,6 +123,7 @@ export default function ChatPanel() {
           : turn))
       }
       if (failure.kind === 'expired') {
+        clearStoredChat(ownerKey)
         setSessionId(null)
         setTurns([])
         setSessionExpired(true)
@@ -142,6 +159,7 @@ export default function ChatPanel() {
       inFlight.current = false
       setBusy(false)
     }
+    clearStoredChat(ownerKey)
     setSessionExpired(false)
     setNow(Date.now())
     setSessionId(null)
@@ -160,7 +178,10 @@ export default function ChatPanel() {
     setError('')
     try {
       const order = await submit(draft.draftId, confirmChatDraft)
-      if (order) void navigate('/reservations/' + encodeURIComponent(order.code), { replace: true })
+      if (order) {
+        clearStoredChat(ownerKey)
+        void navigate('/reservations/' + encodeURIComponent(order.code), { replace: true })
+      }
     } catch (cause) {
       sheet.current?.close()
       const failure = chatFailure(cause, en)

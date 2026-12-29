@@ -34,6 +34,7 @@ export type ReservationSummary = {
   tableCode: string
   startTime: string
   endTime: string
+  createdAt?: string | null
   partySize: number
   status: ReservationStatus
   estimatedTotal: number

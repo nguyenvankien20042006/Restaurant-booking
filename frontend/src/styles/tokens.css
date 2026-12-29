@@ -43,6 +43,11 @@
 
   --shell-width: 80rem;
   --reading-width: 52rem;
+  --form-width: 30rem;
+  --card-padding: 1.5rem;
+  --control-height: 2.75rem;
+  --section-gap: 1.25rem;
+  --type-label: 0.875rem;
 
   --shadow-card: 0 1px 3px rgb(44 32 24 / 6%);
   --shadow-elevated: 0 10px 28px rgb(27 46 34 / 14%);

@@ -1,11 +1,74 @@
-import type { Reservation } from '../api/bookingApi.ts'
+import type { Availability, BookingSearch, Reservation } from '../api/bookingApi.ts'
 import { ApiRequestError } from '../api/httpClient.ts'
 import { bookingTotal, validateBookingMenuItems } from './booking.ts'
-import type { BookingItem } from './booking.ts'
+import type { BookingChoice, BookingItem } from './booking.ts'
 
 const cartKey = 'restaurant.booking.cart.v1'
+const progressKey = 'restaurant.booking.progress.v1'
+const progressTtlMs = 30 * 60 * 1000
 const editWindowMs = 120 * 60 * 1000
 const decimal = /^\d+(?:\.\d{1,4})?$/
+
+export type SavedBookingProgress = {
+  step: 0 | 1 | 2 | 3
+  search: BookingSearch | null
+  prefill?: Partial<BookingSearch> | null
+  result: Availability | null
+  choice: BookingChoice | null
+}
+
+function isPartialSearch(value: unknown): value is Partial<BookingSearch> {
+  if (!value || typeof value !== 'object') return false
+  const s = value as Partial<BookingSearch>
+  return (s.date === undefined || typeof s.date === 'string')
+    && (s.time === undefined || typeof s.time === 'string')
+    && (s.partySize === undefined || Number.isInteger(s.partySize))
+    && (s.areaId === undefined || Number.isSafeInteger(s.areaId))
+}
+
+export function readBookingProgress(now = Date.now()): SavedBookingProgress | null {
+  try {
+    const raw = JSON.parse(window.sessionStorage.getItem(progressKey) ?? 'null') as
+      (Partial<SavedBookingProgress> & { savedAt?: number }) | null
+    if (!raw || typeof raw.savedAt !== 'number' || now - raw.savedAt > progressTtlMs) {
+      window.sessionStorage.removeItem(progressKey)
+      return null
+    }
+    const search = raw.search && typeof raw.search.date === 'string' && typeof raw.search.time === 'string'
+      && Number.isInteger(raw.search.partySize) ? raw.search : null
+    const prefill = isPartialSearch(raw.prefill) ? raw.prefill : null
+    const result = raw.result && Array.isArray(raw.result.tables) ? raw.result : null
+    const choice = raw.choice && raw.choice.table && typeof raw.choice.startTime === 'string' ? raw.choice : null
+    const rawStep = raw.step === 1 || raw.step === 2 || raw.step === 3 ? raw.step : 0
+    const step: 0 | 1 | 2 | 3 = rawStep === 3 && search && choice ? 3
+      : rawStep === 2 && choice ? 2
+        : rawStep === 1 && result ? 1 : 0
+    if (!search && !prefill && !result && !choice && step === 0) return null
+    return { step, search, prefill, result, choice }
+  } catch {
+    return null
+  }
+}
+
+export function saveBookingProgress(progress: SavedBookingProgress, now = Date.now()) {
+  try {
+    if (!progress.search && !progress.prefill && !progress.result && !progress.choice && progress.step === 0) {
+      window.sessionStorage.removeItem(progressKey)
+      return
+    }
+    window.sessionStorage.setItem(progressKey, JSON.stringify({ ...progress, savedAt: now }))
+  } catch {
+    // Browser storage can be unavailable.
+  }
+}
+
+export function clearBookingProgress() {
+  try {
+    window.sessionStorage.removeItem(progressKey)
+  } catch {
+    // Browser storage can be unavailable.
+  }
+}
 
 export function readBookingCart(): BookingItem[] {
   try {

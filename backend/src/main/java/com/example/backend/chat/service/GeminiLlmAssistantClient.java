@@ -105,9 +105,10 @@ public class GeminiLlmAssistantClient implements LlmAssistantClient {
             generationConfig.put("thinkingConfig", Map.of("thinkingBudget", 0));
         }
 
-        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
         int calls = 0;
         boolean finalRound = false;
+        boolean retried503 = false;
         try {
             while (true) {
                 long remaining = deadline - System.nanoTime();
@@ -119,9 +120,20 @@ public class GeminiLlmAssistantClient implements LlmAssistantClient {
                         "contents", contents, "generationConfig", generationConfig,
                         "tools", List.of(Map.of("functionDeclarations", GeminiFunctions.DECLARATIONS)),
                         "toolConfig", Map.of("functionCallingConfig", Map.of("mode", finalRound ? "NONE" : "AUTO")));
-                var body = RestClient.builder().requestFactory(factory).build().post()
-                        .uri(endpoint).header("x-goog-api-key", properties.apiKey())
-                        .contentType(MediaType.APPLICATION_JSON).body(request).retrieve().body(JsonNode.class);
+                JsonNode body;
+                try {
+                    body = RestClient.builder().requestFactory(factory).build().post()
+                            .uri(endpoint).header("x-goog-api-key", properties.apiKey())
+                            .contentType(MediaType.APPLICATION_JSON).body(request).retrieve().body(JsonNode.class);
+                } catch (RestClientResponseException ex) {
+                    if (ex.getStatusCode().value() == 503 && !retried503
+                            && deadline - System.nanoTime() > Duration.ofSeconds(2).toNanos()) {
+                        retried503 = true;
+                        log.warn("Gemini transient 503; retrying once");
+                        continue;
+                    }
+                    throw ex;
+                }
                 if (body == null || System.nanoTime() >= deadline) return Optional.empty();
                 var candidate = body.path("candidates").path(0);
                 String finishReason = candidate.path("finishReason").asString("STOP");

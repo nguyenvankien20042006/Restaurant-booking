@@ -53,6 +53,18 @@ public class ReservationService {
                 customerId, BLOCKING_STATUSES, end, start);
     }
 
+    public java.util.Optional<OverlappingReservation> findCustomerConflict(long customerId, LocalDateTime start,
+                                                                           LocalDateTime end) {
+        validateInterval(start, end);
+        return repository
+                .findFirstByCustomerIdAndStatusInAndStartTimeLessThanAndEndTimeGreaterThanOrderByStartTimeAscIdAsc(
+                        customerId, BLOCKING_STATUSES, end, start)
+                .map(r -> new OverlappingReservation(
+                        r.getCode(),
+                        r.getStartTime().atZone(RESTAURANT_ZONE).toOffsetDateTime(),
+                        r.getEndTime().atZone(RESTAURANT_ZONE).toOffsetDateTime()));
+    }
+
     public boolean hasTableHistory(long tableId) {
         return repository.existsByTableId(tableId) || logs.existsByPreviousTableIdOrNewTableId(tableId, tableId);
     }
@@ -93,6 +105,8 @@ public class ReservationService {
 
     public record TableReservation(long id, String code, OffsetDateTime startTime, int partySize,
                                    ReservationStatus status) {}
+
+    public record OverlappingReservation(String code, OffsetDateTime startTime, OffsetDateTime endTime) {}
 
     private static void validateInterval(LocalDateTime start, LocalDateTime end) {
         if (!start.isBefore(end)) {

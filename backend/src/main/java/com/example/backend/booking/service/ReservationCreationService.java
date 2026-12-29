@@ -171,8 +171,16 @@ public class ReservationCreationService {
         if (conflicts.hasTableConflict(tableId, start, end)) {
             throw new ConflictException("TABLE_ALREADY_BOOKED", "The table is already booked for this slot");
         }
-        if (conflicts.hasCustomerConflict(customerId, start, end)) {
-            throw new BusinessRuleException("CUSTOMER_OVERLAPPING_RESERVATION", "The customer has an overlapping reservation");
+        var conflict = conflicts.findCustomerConflict(customerId, start, end);
+        if (conflict.isPresent()) {
+            var existing = conflict.get();
+            throw new BusinessRuleException(
+                    "CUSTOMER_OVERLAPPING_RESERVATION",
+                    "The customer has an overlapping reservation",
+                    Map.of(
+                            "code", existing.code(),
+                            "startTime", existing.startTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                            "endTime", existing.endTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)));
         }
         if (conflicts.countFutureReservations(customerId, now) >= maxFutureReservations) {
             throw new BusinessRuleException("ACTIVE_RESERVATION_LIMIT", "The customer has reached the future reservation limit");

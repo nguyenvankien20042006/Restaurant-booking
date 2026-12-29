@@ -16,6 +16,163 @@ type MenuFilterBarProps = {
   onReset: () => void
 }
 
+type DropdownOption = { value: string; label: string }
+
+function FilterDropdown({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: DropdownOption[]
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const labelId = useId()
+  const valueId = useId()
+  const listboxId = useId()
+
+  const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value))
+  const selectedLabel = options[selectedIndex]?.label ?? options[0]?.label ?? ''
+
+  useEffect(() => {
+    if (!open) return
+    const handlePointer = (event: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && containerRef.current?.contains(document.activeElement)) {
+        event.preventDefault()
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', handlePointer)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointer)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [open])
+
+  function openMenu(initialIndex = selectedIndex) {
+    setActiveIndex(initialIndex)
+    setOpen(true)
+  }
+
+  function selectOption(nextValue: string) {
+    setOpen(false)
+    if (nextValue !== value) onChange(nextValue)
+    triggerRef.current?.focus()
+  }
+
+  function handleTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!open) {
+        openMenu(selectedIndex)
+        return
+      }
+      setActiveIndex((current) => {
+        const delta = event.key === 'ArrowDown' ? 1 : -1
+        return (current + delta + options.length) % options.length
+      })
+    } else if (event.key === 'Home' && open) {
+      event.preventDefault()
+      setActiveIndex(0)
+    } else if (event.key === 'End' && open) {
+      event.preventDefault()
+      setActiveIndex(options.length - 1)
+    } else if ((event.key === 'Enter' || event.key === ' ') && open) {
+      event.preventDefault()
+      const option = options[activeIndex]
+      if (option) selectOption(option.value)
+    } else if (event.key === 'Tab' && open) {
+      setOpen(false)
+    }
+  }
+
+  return (
+    <div className="relative flex flex-col gap-1" ref={containerRef}>
+      <span id={labelId} className="font-label text-label-md text-light-on-surface">
+        {label}
+      </span>
+      <button
+        type="button"
+        ref={triggerRef}
+        aria-haspopup="listbox"
+        aria-labelledby={`${labelId} ${valueId}`}
+        aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={open ? `${listboxId}-opt-${activeIndex}` : undefined}
+        onClick={() => (open ? setOpen(false) : openMenu(selectedIndex))}
+        onKeyDown={handleTriggerKeyDown}
+        className={`w-full min-h-[44px] rounded-xl border bg-white px-3 py-2 text-body-md text-light-on-surface flex items-center justify-between gap-2 text-left cursor-pointer transition-colors focus-visible:outline-none focus-visible:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary/20 ${
+          open ? 'border-light-primary ring-2 ring-light-primary/20' : 'border-light-outline-variant hover:border-light-primary'
+        }`}
+      >
+        <span id={valueId} className="truncate">
+          {selectedLabel}
+        </span>
+        <span
+          className={`material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+          aria-hidden="true"
+        >
+          expand_more
+        </span>
+      </button>
+
+      {open && (
+        <ul
+          id={listboxId}
+          role="listbox"
+          aria-labelledby={labelId}
+          className="absolute left-0 top-full mt-2 z-40 w-full min-w-[12rem] max-w-[calc(100vw-3rem)] max-h-72 overflow-y-auto rounded-2xl border border-[#E2D6C3] bg-white p-1.5 shadow-xl list-none m-0 flex flex-col gap-0.5"
+        >
+          {options.map((option, index) => {
+            const isSelected = option.value === value
+            const isActive = index === activeIndex
+            return (
+              <li
+                key={option.value}
+                id={`${listboxId}-opt-${index}`}
+                role="option"
+                aria-selected={isSelected}
+                onMouseEnter={() => setActiveIndex(index)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => selectOption(option.value)}
+                className={`min-h-[42px] px-3 py-2 rounded-xl text-body-md flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                  isSelected
+                    ? 'bg-light-primary-container/75 text-light-on-primary-container font-medium'
+                    : isActive
+                      ? 'bg-light-surface-container-low text-light-on-surface'
+                      : 'text-light-on-surface'
+                }`}
+              >
+                <span className="truncate">{option.label}</span>
+                {isSelected && (
+                  <span className="material-symbols-outlined text-title-sm text-light-primary shrink-0" aria-hidden="true">
+                    check
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 const allergenEntries = Object.entries(allergenLabels) as Array<[MenuAllergen, string]>
 
 export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFilterBarProps) {
@@ -27,12 +184,25 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
   const [allergenOpen, setAllergenOpen] = useState(false)
   const popoverRef = useRef<HTMLDivElement>(null)
   const allergenTrigger = useRef<HTMLButtonElement>(null)
+  const searchTimerRef = useRef<number | null>(null)
+  const latestRef = useRef({ filters, onApply })
+  useEffect(() => {
+    latestRef.current = { filters, onApply }
+  }, [filters, onApply])
   const searchId = useId()
-  const categoryId = useId()
   const priceId = useId()
   const allergenPanelId = useId()
   const allergenLabelId = useId()
   const allergenSummaryId = useId()
+
+  function cancelPendingSearch() {
+    if (searchTimerRef.current !== null) {
+      window.clearTimeout(searchTimerRef.current)
+      searchTimerRef.current = null
+    }
+  }
+
+  useEffect(() => () => cancelPendingSearch(), [])
 
   useEffect(() => {
     if (!allergenOpen) return
@@ -66,8 +236,33 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
     || excluded.length > 0,
   )
 
+  function handleKeywordChange(value: string) {
+    setKeyword(value)
+    cancelPendingSearch()
+    const trimmed = value.trim()
+    const currentKeyword = latestRef.current.filters.keyword ?? ''
+    if (trimmed === currentKeyword) return
+    if (trimmed === '') {
+      latestRef.current.onApply({
+        ...latestRef.current.filters,
+        keyword: undefined,
+      })
+      return
+    }
+    searchTimerRef.current = window.setTimeout(() => {
+      searchTimerRef.current = null
+      const { filters: latestFilters, onApply: apply } = latestRef.current
+      if ((latestFilters.keyword ?? '') === trimmed) return
+      apply({
+        ...latestFilters,
+        keyword: trimmed,
+      })
+    }, 300)
+  }
+
   function submitSearch(event: FormEvent) {
     event.preventDefault()
+    cancelPendingSearch()
     const trimmed = keyword.trim()
     onApply({
       ...filters,
@@ -78,10 +273,12 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
   }
 
   function handleCategoryChange(value: string) {
+    cancelPendingSearch()
     onApply({ ...filters, keyword: keyword.trim() || undefined, categoryId: value || undefined })
   }
 
   function handlePriceChange(preset: PriceRangePreset) {
+    cancelPendingSearch()
     if (preset === 'custom') {
       setCustomPriceOpen(true)
       return
@@ -92,6 +289,7 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
   }
 
   function toggleAllergen(code: MenuAllergen) {
+    cancelPendingSearch()
     const nextExcluded = excluded.includes(code)
       ? excluded.filter((item) => item !== code)
       : [...excluded, code]
@@ -103,6 +301,7 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
   }
 
   function handleVegetarianChange(checked: boolean) {
+    cancelPendingSearch()
     onApply({
       ...filters,
       keyword: keyword.trim() || undefined,
@@ -111,6 +310,7 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
   }
 
   function handleReset() {
+    cancelPendingSearch()
     setKeyword('')
     setMinDraft('')
     setMaxDraft('')
@@ -123,9 +323,18 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
     ? 'Không loại trừ'
     : `Loại trừ ${excluded.length} chất`
 
+  const categoryOptions: DropdownOption[] = [
+    { value: '', label: 'Tất cả' },
+    ...categories.map((category) => ({ value: String(category.id), label: category.name })),
+  ]
+  const priceOptions: DropdownOption[] = [
+    ...priceRangePresets.map((preset) => ({ value: preset.value, label: preset.label })),
+    { value: 'custom', label: 'Nhập khoảng tùy chỉnh...' },
+  ]
+
   return (
     <form
-      className="bg-white/95 backdrop-blur-sm border border-[#E2D6C3] rounded-2xl p-gutter-md shadow-sm flex flex-col gap-gutter-md"
+      className="relative z-20 bg-[#FFFBF4]/88 backdrop-blur-md border border-[#E2D6C3]/90 rounded-2xl p-4 md:p-5 shadow-md flex flex-col gap-3.5"
       onSubmit={submitSearch}
     >
       <div className="flex items-end gap-2">
@@ -145,7 +354,8 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
                 id={searchId}
                 type="search"
                 value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
+                spellCheck={false}
+                onChange={(event) => handleKeywordChange(event.target.value)}
                 placeholder="Cơm gà, Trà đào, Phở..."
                 className="w-full min-h-[44px] rounded-xl border border-light-outline-variant bg-white pl-10 pr-3 py-2 text-body-md text-light-on-surface"
               />
@@ -173,47 +383,27 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
       </div>
 
       <div
-        className={`${mobileFiltersOpen ? 'grid' : 'hidden'} md:grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end`}
+        className={`${mobileFiltersOpen ? 'grid' : 'hidden'} md:grid grid-cols-1 md:grid-cols-[repeat(3,minmax(0,1fr))_auto] gap-3 md:gap-4 items-end`}
       >
-        <div className="md:col-span-3 flex flex-col gap-1">
-          <label htmlFor={categoryId} className="font-label text-label-md text-light-on-surface">
-            Danh mục
-          </label>
-          <select
-            id={categoryId}
+        <div>
+          <FilterDropdown
+            label="Danh mục"
             value={filters.categoryId ?? ''}
-            onChange={(event) => handleCategoryChange(event.target.value)}
-            className="w-full min-h-[44px] rounded-xl border border-light-outline-variant px-3 py-2 text-body-md bg-white"
-          >
-            <option value="">Tất cả</option>
-            {categories.map((category) => (
-              <option key={category.id} value={String(category.id)}>
-                {category.name}
-              </option>
-            ))}
-          </select>
+            options={categoryOptions}
+            onChange={handleCategoryChange}
+          />
         </div>
 
-        <div className="md:col-span-3 flex flex-col gap-1">
-          <label htmlFor={priceId} className="font-label text-label-md text-light-on-surface">
-            Khoảng giá
-          </label>
-          <select
-            id={priceId}
+        <div>
+          <FilterDropdown
+            label="Khoảng giá"
             value={detectedPreset}
-            onChange={(event) => handlePriceChange(event.target.value as PriceRangePreset)}
-            className="w-full min-h-[44px] rounded-xl border border-light-outline-variant px-3 py-2 text-body-md bg-white"
-          >
-            {priceRangePresets.map((preset) => (
-              <option key={preset.value} value={preset.value}>
-                {preset.label}
-              </option>
-            ))}
-            <option value="custom">Nhập khoảng tùy chỉnh...</option>
-          </select>
+            options={priceOptions}
+            onChange={(value) => handlePriceChange(value as PriceRangePreset)}
+          />
         </div>
 
-        <div className="md:col-span-3 relative flex flex-col gap-1" ref={popoverRef}>
+        <div className="relative flex flex-col gap-1" ref={popoverRef}>
           <span className="font-label text-label-md text-light-on-surface" id={allergenLabelId}>
             Loại trừ chất dị ứng
           </span>
@@ -224,12 +414,19 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
             aria-expanded={allergenOpen}
             aria-controls={allergenOpen ? allergenPanelId : undefined}
             onClick={() => setAllergenOpen((open) => !open)}
-            className="w-full min-h-[44px] rounded-xl border border-light-outline-variant px-3 py-2 text-body-md bg-white flex items-center justify-between gap-2 text-left cursor-pointer"
+            className={`w-full min-h-[44px] rounded-xl border bg-white px-3 py-2 text-body-md text-light-on-surface flex items-center justify-between gap-2 text-left cursor-pointer transition-colors focus-visible:outline-none focus-visible:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary/20 ${
+              allergenOpen ? 'border-light-primary ring-2 ring-light-primary/20' : 'border-light-outline-variant hover:border-light-primary'
+            }`}
           >
             <span id={allergenSummaryId} className="truncate">
               {allergenSummary}
             </span>
-            <span className="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">
+            <span
+              className={`material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0 transition-transform duration-150 ${
+                allergenOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            >
               expand_more
             </span>
           </button>
@@ -237,7 +434,7 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
           {allergenOpen && (
             <div
               id={allergenPanelId}
-              className="absolute left-0 top-full mt-2 z-20 w-72 max-w-[90vw] rounded-2xl border border-[#E2D6C3] bg-white p-3.5 shadow-xl flex flex-col gap-2.5"
+              className="absolute left-0 top-full mt-2 z-40 w-72 max-w-[calc(100vw-3rem)] max-h-[65svh] overflow-y-auto rounded-2xl border border-[#E2D6C3] bg-white p-3.5 shadow-xl flex flex-col gap-2.5"
               role="region"
               aria-label="Chọn chất dị ứng cần loại trừ"
             >
@@ -262,7 +459,10 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
                   <button
                     type="button"
                     className="px-2.5 py-1 text-label-sm font-label text-light-secondary underline cursor-pointer"
-                    onClick={() => onApply({ ...filters, excludeAllergens: undefined })}
+                    onClick={() => {
+                      cancelPendingSearch()
+                      onApply({ ...filters, keyword: keyword.trim() || undefined, excludeAllergens: undefined })
+                    }}
                   >
                     Bỏ chọn
                   </button>
@@ -282,20 +482,26 @@ export function MenuFilterBar({ categories, filters, onApply, onReset }: MenuFil
           )}
         </div>
 
-        <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-2 pb-2">
-          <label className="inline-flex items-center gap-2 font-label text-label-md cursor-pointer">
+        <div className="flex items-center gap-2.5 flex-wrap md:flex-nowrap">
+          <label
+            className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border font-label text-label-md whitespace-nowrap cursor-pointer transition-colors ${
+              filters.vegetarian
+                ? 'bg-light-primary-container border-light-primary text-light-on-primary-container'
+                : 'bg-white border-light-outline-variant text-light-on-surface hover:border-light-primary'
+            }`}
+          >
             <input
               type="checkbox"
               checked={Boolean(filters.vegetarian)}
               onChange={(event) => handleVegetarianChange(event.target.checked)}
-              className="w-4 h-4 rounded border-light-outline-variant text-light-primary"
+              className="w-4 h-4 rounded border-light-outline-variant text-light-primary accent-[#2F523B]"
             />
             <span>Chỉ món chay</span>
           </label>
           {hasActiveFilters && (
             <button
               type="button"
-              className="font-label text-label-sm text-light-primary underline cursor-pointer"
+              className="min-h-[44px] px-2 font-label text-label-sm text-light-primary underline whitespace-nowrap cursor-pointer"
               onClick={handleReset}
             >
               Xóa bộ lọc

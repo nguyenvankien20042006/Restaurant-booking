@@ -36,7 +36,7 @@ export default function SiteNavigation({ pathname, role, hasSession, onSignOut }
 
   if (inStaff || inAdmin) {
     return (
-      <aside className="w-full lg:w-64 bg-gradient-to-b from-[#1A2F22] via-[#223B2B] to-[#17281D] text-white border-b lg:border-b-0 lg:border-r border-white/10 p-gutter-md flex flex-col gap-gutter-md shrink-0 shadow-lg">
+      <aside className="relative z-20 w-full lg:w-64 bg-gradient-to-b from-[#1A2F22] via-[#223B2B] to-[#17281D] text-white border-b lg:border-b-0 lg:border-r border-white/10 p-gutter-md flex flex-col gap-gutter-md shrink-0 shadow-lg">
         <div className="flex items-center justify-between gap-3 pb-2 border-b border-white/10">
           <Link to="/" className="flex items-center gap-3 text-white no-underline">
             <span

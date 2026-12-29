@@ -41,6 +41,14 @@ export function ReservationFacts({ order }: { order: Reservation }) {
           <dt className="font-label text-label-sm text-light-on-surface-variant">Số điện thoại</dt>
           <dd className="font-mono text-body-md text-light-primary m-0 mt-0.5 tabular-nums">{order.contactPhone}</dd>
         </div>
+        {order.createdAt && (
+          <div className="bg-light-surface-container-low border border-[#E2D6C3] rounded-xl p-3">
+            <dt className="font-label text-label-sm text-light-on-surface-variant">Thời gian đặt đơn</dt>
+            <dd className="font-mono text-body-md text-light-on-surface m-0 mt-0.5 tabular-nums">
+              {bookingDateTime(order.createdAt)}
+            </dd>
+          </div>
+        )}
         {order.note && (
           <div className="sm:col-span-2 lg:col-span-3 bg-light-surface-container-low border border-[#E2D6C3] rounded-xl p-3">
             <dt className="font-label text-label-sm text-light-on-surface-variant">Ghi chú</dt>

@@ -1,9 +1,69 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ApiRequestError } from '../src/api/httpClient.ts'
-import { alternativeSlots, chatFailure, draftSelection, welcomePrompts, dishPresentation, receptionLinks, canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../src/utils/chat.ts'
+import { alternativeSlots, chatFailure, clearStoredChat, draftSelection, readStoredChat, saveStoredChat, welcomePrompts, dishPresentation, receptionLinks, canConfirmDraft, changeQuantity, chatCart, chatPrefill, confirmationAttempt, invalidateSelection, remainingSeconds } from '../src/utils/chat.ts'
 import { confirmChatDraft, sendChatMessage } from '../src/api/chatApi.ts'
+import { clearBookingProgress, readBookingProgress, saveBookingProgress } from '../src/utils/bookingCart.ts'
 import { formatVnd } from '../src/utils/format.ts'
+
+test('booking progress restores valid step/prefill within 30 minutes and clears cleanly', () => {
+  const store = new Map()
+  const prevWindow = globalThis.window
+  globalThis.window = {
+    sessionStorage: {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => { store.set(k, String(v)) },
+      removeItem: (k) => { store.delete(k) },
+    },
+  }
+  try {
+    const t0 = Date.parse('2026-12-28T10:00:00Z')
+    saveBookingProgress({
+      step: 3,
+      search: { date: '2026-12-29', time: '19:00', partySize: 4 },
+      prefill: { areaId: 2 },
+      result: { tables: [] },
+      choice: { startTime: '2026-12-29T19:00:00+07:00', endTime: '2026-12-29T21:00:00+07:00', table: { id: 1, code: 'SV-01', capacity: 4, areaId: 2, areaName: 'Sân vườn' } },
+    }, t0)
+    assert.equal(readBookingProgress(t0 + 10 * 60_000)?.step, 3)
+    assert.equal(readBookingProgress(t0 + 10 * 60_000)?.search?.time, '19:00')
+    assert.equal(readBookingProgress(t0 + 31 * 60_000), null)
+    saveBookingProgress({ step: 3, search: null, prefill: { date: '2026-12-29' }, result: null, choice: null }, t0)
+    assert.equal(readBookingProgress(t0)?.step, 0)
+    assert.equal(readBookingProgress(t0)?.prefill?.date, '2026-12-29')
+    clearBookingProgress()
+    assert.equal(readBookingProgress(t0), null)
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window
+    else globalThis.window = prevWindow
+  }
+})
+
+test('stored chat persists across navigation within 30 minutes and clears explicitly', () => {
+  const store = new Map()
+  const prevWindow = globalThis.window
+  globalThis.window = {
+    sessionStorage: {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => { store.set(k, String(v)) },
+      removeItem: (k) => { store.delete(k) },
+    },
+  }
+  try {
+    const t0 = Date.parse('2026-12-28T10:00:00Z')
+    const turn = { message: 'Gợi ý món', response: { sessionId: 's-1', language: 'vi', reply: 'OK', cards: [] } }
+    saveStoredChat('42', { sessionId: 's-1', turns: [turn], language: 'vi' }, t0)
+    assert.equal(readStoredChat('42', t0 + 29 * 60_000)?.sessionId, 's-1')
+    assert.equal(readStoredChat('99', t0), null)
+    assert.equal(readStoredChat('42', t0 + 31 * 60_000), null)
+    saveStoredChat('42', { sessionId: 's-1', turns: [turn], language: 'en' }, t0)
+    clearStoredChat('42')
+    assert.equal(readStoredChat('42', t0), null)
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window
+    else globalThis.window = prevWindow
+  }
+})
 
 test('welcome prompts follow restaurant time at the meal boundaries', () => {
   const suggestions = (time, en = false) => welcomePrompts(en, new Date('2026-12-28T' + time + ':00Z'))

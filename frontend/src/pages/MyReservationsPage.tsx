@@ -152,6 +152,11 @@ export default function MyReservationsPage() {
                         <small className="font-mono text-body-sm text-light-on-surface-variant block mt-0.5 tabular-nums">
                           {bookingDateTime(order.startTime)} · Bàn {order.tableCode} · {order.partySize} khách
                         </small>
+                        {order.createdAt && (
+                          <small className="font-mono text-label-sm text-light-on-surface-variant/80 block mt-0.5 tabular-nums">
+                            Đặt lúc {bookingDateTime(order.createdAt)}
+                          </small>
+                        )}
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         <ReservationStatusBadge status={order.status} />

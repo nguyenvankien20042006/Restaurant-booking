@@ -500,7 +500,16 @@ class ReservationCreationIntegrationTests {
         var overlapping = race(postRequest(customer, key(), body(table(), "18:00")),
                 postRequest(customer, key(), body(table(), "18:30")));
         assertEquals(List.of(201, 422), statuses(overlapping));
+        JSONObject winner = object(201, byStatus(overlapping, 201));
+        assertTrue(winner.has("createdAt") && !winner.isNull("createdAt"));
         assertError(422, "CUSTOMER_OVERLAPPING_RESERVATION", byStatus(overlapping, 422));
+        JSONObject conflictDetails = new JSONObject(byStatus(overlapping, 422).body()).getJSONObject("details");
+        assertEquals(winner.getString("code"), conflictDetails.getString("code"));
+        assertEquals(winner.getString("startTime"), conflictDetails.getString("startTime"));
+        assertEquals(winner.getString("endTime"), conflictDetails.getString("endTime"));
+        JSONObject myPage = object(200, get(customer, "/me?page=0"));
+        JSONObject summary = myPage.getJSONArray("items").getJSONObject(0);
+        assertEquals(winner.getString("createdAt"), summary.getString("createdAt"));
         assertEquals(1, orders(customer));
 
         Actor limited = actor("CUSTOMER");

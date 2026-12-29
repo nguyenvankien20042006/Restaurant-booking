@@ -22,7 +22,7 @@ const bookingErrors: Record<string, string> = {
   INVALID_TIME_STEP: 'Vui lòng chọn giờ đến theo các khung cách nhau 30 phút.',
   TABLE_NOT_AVAILABLE: 'Bàn đã chọn không còn phù hợp. Vui lòng tìm bàn khác.',
   TABLE_ALREADY_BOOKED: 'Bàn đã có đơn trùng giờ. Vui lòng tìm bàn khác.',
-  CUSTOMER_OVERLAPPING_RESERVATION: 'Bạn đã có đơn đặt bàn chồng lấn với khung giờ này.',
+  CUSTOMER_OVERLAPPING_RESERVATION: 'Bạn đã có đơn đặt bàn trùng khung giờ (mỗi lượt giữ 120 phút). Vui lòng chọn giờ cách đơn cũ ít nhất 2 tiếng hoặc sang ngày khác.',
   ACTIVE_RESERVATION_LIMIT: 'Bạn đã có tối đa số đơn đặt bàn sắp tới.',
   MENU_ITEM_SOLD_OUT: 'Có món đã hết. Vui lòng quay lại để chọn món.',
   MENU_ITEM_UNAVAILABLE: 'Có món không còn phục vụ. Vui lòng quay lại để chọn món.',
@@ -43,7 +43,20 @@ const bookingErrors: Record<string, string> = {
 
 export function bookingError(cause: unknown, fallback: string) {
   if (!(cause instanceof ApiRequestError)) return fallback
-  if (cause.payload?.details?.reason === 'APPROVAL_DEADLINE_PASSED') return 'Đơn đã qua hạn duyệt.'
+  const details = cause.payload?.details
+  if (details?.reason === 'APPROVAL_DEADLINE_PASSED') return 'Đơn đã qua hạn duyệt.'
+  if (
+    cause.code === 'CUSTOMER_OVERLAPPING_RESERVATION'
+    && typeof details?.code === 'string'
+    && typeof details?.startTime === 'string'
+    && typeof details?.endTime === 'string'
+  ) {
+    const start = bookingDateTime(details.startTime)
+    const end = bookingDateTime(details.endTime)
+    const sameDay = start.slice(0, 10) === end.slice(0, 10)
+    const window = sameDay ? `${start}–${end.slice(11)}` : `${start} – ${end}`
+    return `Bạn đã có đơn ${details.code} khung ${window} (mỗi lượt giữ 120 phút). Vui lòng chọn giờ cách đơn cũ ít nhất 2 tiếng hoặc sang ngày khác.`
+  }
   return rateLimitMessage(cause) ?? bookingErrors[cause.code] ?? fallback
 }
 

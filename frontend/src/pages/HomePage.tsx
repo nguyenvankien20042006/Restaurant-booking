@@ -6,7 +6,8 @@ import { RolePortalSection } from '../components/home/RolePortalSection'
 import { endAuthSession } from '../stores/authSession'
 import { useAuthStore } from '../stores/useAuthStore'
 import type { ConnectionStatus } from '../types/api'
-import { saveBookingCart } from '../utils/bookingCart'
+import { clearBookingProgress, saveBookingCart } from '../utils/bookingCart'
+import { clearStoredChat } from '../utils/chat'
 import { formatVnd } from '../utils/format'
 
 const messages: Record<ConnectionStatus, string> = {
@@ -38,6 +39,8 @@ export default function HomePage() {
 
   function handleSignOut() {
     saveBookingCart([])
+    clearBookingProgress()
+    clearStoredChat(user ? String(user.id) : 'guest')
     endAuthSession()
   }
 
@@ -279,7 +282,7 @@ export default function HomePage() {
           </details>
         </section>
 
-        <ChatPanel key={user?.id ?? 'guest'} />
+        <ChatPanel key={user?.id ?? 'guest'} ownerKey={user ? String(user.id) : 'guest'} />
       </div>
     </div>
   )

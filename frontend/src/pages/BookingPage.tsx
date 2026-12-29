@@ -14,7 +14,7 @@ import {
   type BookingDraft,
   type BookingItem,
 } from '../utils/booking'
-import { readBookingCart, saveBookingCart } from '../utils/bookingCart'
+import { clearBookingProgress, readBookingCart, readBookingProgress, saveBookingCart, saveBookingProgress } from '../utils/bookingCart'
 import { formatVnd } from '../utils/format'
 
 const steps = ['Giờ hẹn & khách', 'Chọn bàn', 'Đặt trước món', 'Xác nhận']
@@ -25,21 +25,71 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
   const navigate = useNavigate()
   const heading = useRef<HTMLHeadingElement>(null)
   const draftFromLogin = location.state?.bookingDraft as BookingDraft | undefined
-  const bookingPrefill = location.state?.bookingPrefill as Partial<BookingSearch> | undefined
+  const navPrefill = location.state?.bookingPrefill as Partial<BookingSearch> | undefined
+  const emptyChatCart = location.state?.emptyChatCart === true
+  const hasFullPrefill = Boolean(navPrefill && (navPrefill.date || navPrefill.time || navPrefill.partySize))
+  const hasAreaOnlyPrefill = Boolean(!hasFullPrefill && navPrefill?.areaId)
   const initial = draftFromLogin?.search && draftFromLogin.choice?.table && Array.isArray(draftFromLogin.items)
     ? draftFromLogin : undefined
-  const [step, setStep] = useState<Step>(initial ? 3 : 0)
-  const [search, setSearch] = useState<BookingSearch | null>(initial?.search ?? null)
-  const [result, setResult] = useState<Availability | null>(null)
-  const [choice, setChoice] = useState<BookingChoice | null>(initial?.choice ?? null)
-  const [items, setItems] = useState<BookingItem[]>(() => initial?.items
-    ?? (location.state?.emptyChatCart === true ? [] : readBookingCart()))
+  const [init] = useState(() => {
+    const saved = readBookingProgress()
+    if (initial) {
+      return {
+        step: 3 as Step,
+        search: initial.search,
+        prefill: null as Partial<BookingSearch> | null,
+        result: null as Availability | null,
+        choice: initial.choice,
+        items: initial.items,
+      }
+    }
+    if (hasFullPrefill) {
+      return {
+        step: 0 as Step,
+        search: null as BookingSearch | null,
+        prefill: { ...navPrefill },
+        result: null as Availability | null,
+        choice: null as BookingChoice | null,
+        items: emptyChatCart ? [] : readBookingCart(),
+      }
+    }
+    if (hasAreaOnlyPrefill) {
+      const base = saved?.search ?? saved?.prefill ?? {}
+      return {
+        step: 0 as Step,
+        search: null as BookingSearch | null,
+        prefill: { ...base, areaId: navPrefill?.areaId },
+        result: null as Availability | null,
+        choice: null as BookingChoice | null,
+        items: readBookingCart(),
+      }
+    }
+    return {
+      step: (saved?.step ?? 0) as Step,
+      search: saved?.search ?? null,
+      prefill: saved?.prefill ?? null,
+      result: saved?.result ?? null,
+      choice: saved?.choice ?? null,
+      items: emptyChatCart ? [] : readBookingCart(),
+    }
+  })
+  const [step, setStep] = useState<Step>(init.step)
+  const [search, setSearch] = useState<BookingSearch | null>(init.search)
+  const [prefill, setPrefill] = useState<Partial<BookingSearch> | null>(init.prefill)
+  const [result, setResult] = useState<Availability | null>(init.result)
+  const [choice, setChoice] = useState<BookingChoice | null>(init.choice)
+  const [items, setItems] = useState<BookingItem[]>(init.items)
   const [confirmed, setConfirmed] = useState<Reservation | null>(null)
 
   function changeItems(selected: BookingItem[]) {
     setItems(selected)
     saveBookingCart(selected)
   }
+
+  useEffect(() => {
+    if (confirmed) return
+    saveBookingProgress({ step, search, prefill, result, choice })
+  }, [step, search, prefill, result, choice, confirmed])
 
   useEffect(() => {
     heading.current?.focus()
@@ -49,10 +99,19 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
     if (initial) {
       saveBookingCart(initial.items)
       void navigate('/booking', { replace: true, state: null })
+    } else if (navPrefill || emptyChatCart) {
+      if (emptyChatCart) saveBookingCart([])
+      void navigate('/booking', { replace: true, state: null })
     }
-  }, [initial, navigate])
+  }, [initial, navPrefill, emptyChatCart, navigate])
 
   const subtotal = bookingTotal(items)
+  const summaryDate = search?.date ?? prefill?.date
+  const summaryTime = search?.time ?? prefill?.time
+  const summaryPartySize = search?.partySize ?? prefill?.partySize
+  const formattedSummaryDate = summaryDate && /^\d{4}-\d{2}-\d{2}$/.test(summaryDate)
+    ? `${summaryDate.slice(8, 10)}/${summaryDate.slice(5, 7)}/${summaryDate.slice(0, 4)}`
+    : summaryDate
 
   if (confirmed) {
     return (
@@ -72,6 +131,11 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
               Yêu cầu đặt bàn lúc <strong className="font-mono">{bookingDateTime(confirmed.startTime)}</strong> tại{' '}
               <strong>{confirmed.areaName} · {confirmed.tableCode}</strong> đã được ghi nhận.
             </p>
+            {confirmed.createdAt && (
+              <p className="text-body-sm text-light-on-surface-variant mt-1 m-0">
+                Thời gian tạo đơn: <span className="font-mono tabular-nums">{bookingDateTime(confirmed.createdAt)}</span>
+              </p>
+            )}
           </div>
           <div className="font-mono text-title-lg text-light-primary tabular-nums font-semibold">
             {formatVnd(confirmed.estimatedTotalExact ?? confirmed.estimatedTotal)}
@@ -97,11 +161,12 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
             onClick={() => {
               setConfirmed(null)
               setSearch(null)
+              setPrefill(null)
               setResult(null)
               setChoice(null)
               changeItems([])
+              clearBookingProgress()
               setStep(0)
-              if (bookingPrefill) void navigate('/booking', { replace: true, state: null })
             }}
           >
             Đặt bàn mới
@@ -187,9 +252,10 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
 
             {step === 0 && (
               <BookingSearchStep
-                previous={search ?? bookingPrefill}
+                previous={search ?? prefill}
                 found={(query, response) => {
                   setSearch(query)
+                  setPrefill(null)
                   setResult(response)
                   setChoice(null)
                   setStep(1)
@@ -227,6 +293,7 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
                 searchAgain={() => setStep(0)}
                 complete={(order) => {
                   changeItems([])
+                  clearBookingProgress()
                   setConfirmed(order)
                 }}
               />
@@ -249,15 +316,15 @@ export default function BookingPage({ user, sessionNotice }: { user: User | null
               <span className="font-mono text-mono-md text-light-on-surface tabular-nums">
                 {choice
                   ? bookingDateTime(choice.startTime)
-                  : search
-                    ? `${search.date} · ${search.time}`
-                    : 'Chưa chọn'}
+                  : formattedSummaryDate && summaryTime
+                    ? `${formattedSummaryDate} · ${summaryTime}`
+                    : formattedSummaryDate || summaryTime || 'Chưa chọn'}
               </span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-light-on-surface-variant">Số khách</span>
               <span className="font-mono text-mono-md text-light-on-surface tabular-nums">
-                {search?.partySize ? `${search.partySize} khách` : '—'}
+                {summaryPartySize ? `${summaryPartySize} khách` : '—'}
               </span>
             </div>
             <div className="flex justify-between gap-2">

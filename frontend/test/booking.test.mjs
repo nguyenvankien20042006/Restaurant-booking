@@ -3,7 +3,7 @@ import { afterEach, test } from 'node:test'
 import { createReservation, findAvailability, getReservation, listMyReservations, updateReservationItems } from '../src/api/bookingApi.ts'
 import { ApiRequestError } from '../src/api/httpClient.ts'
 import { endAuthSession, startAuthSession } from '../src/stores/authSession.ts'
-import { bookingDateTime, bookingTotal, reservationItemsWrite, reservationWrite, validateBookingMenuItems } from '../src/utils/booking.ts'
+import { bookingDateTime, bookingError, bookingTotal, reservationItemsWrite, reservationWrite, validateBookingMenuItems } from '../src/utils/booking.ts'
 import { bookingAttempt } from '../src/utils/bookingAttempt.ts'
 import { bookingPriceReview, itemsEditIssue, readBookingCart, saveBookingCart } from '../src/utils/bookingCart.ts'
 import { formatVnd } from '../src/utils/format.ts'
@@ -130,4 +130,31 @@ test('checks editable reservation statuses and the exact 120-minute boundary', (
   for (const status of ['PENDING', 'CONFIRMED']) assert.equal(itemsEditIssue({ startTime, status }, cutoff), '')
   assert.match(itemsEditIssue({ startTime, status: 'CONFIRMED' }, cutoff + 1), /120 phút/)
   assert.match(itemsEditIssue({ startTime, status: 'COMPLETED' }, cutoff), /Trạng thái/)
+})
+
+test('explains overlapping reservations with conflicting order details and fallback copy', () => {
+  const withDetails = new ApiRequestError(422, 'CUSTOMER_OVERLAPPING_RESERVATION', 'Overlap', null, {
+    details: {
+      code: 'RB261229-AADQ2',
+      startTime: '2026-12-29T19:00:00+07:00',
+      endTime: '2026-12-29T21:00:00+07:00',
+    },
+  })
+  assert.equal(
+    bookingError(withDetails, 'Fallback'),
+    'Bạn đã có đơn RB261229-AADQ2 khung 29/12/2026 19:00–21:00 (mỗi lượt giữ 120 phút). Vui lòng chọn giờ cách đơn cũ ít nhất 2 tiếng hoặc sang ngày khác.',
+  )
+  const crossDay = new ApiRequestError(422, 'CUSTOMER_OVERLAPPING_RESERVATION', 'Overlap', null, {
+    details: {
+      code: 'RB261229-CROSS',
+      startTime: '2026-12-29T23:00:00+07:00',
+      endTime: '2026-12-30T01:00:00+07:00',
+    },
+  })
+  assert.equal(
+    bookingError(crossDay, 'Fallback'),
+    'Bạn đã có đơn RB261229-CROSS khung 29/12/2026 23:00 – 30/12/2026 01:00 (mỗi lượt giữ 120 phút). Vui lòng chọn giờ cách đơn cũ ít nhất 2 tiếng hoặc sang ngày khác.',
+  )
+  const withoutDetails = new ApiRequestError(422, 'CUSTOMER_OVERLAPPING_RESERVATION', 'Overlap')
+  assert.match(bookingError(withoutDetails, 'Fallback'), /120 phút/)
 })

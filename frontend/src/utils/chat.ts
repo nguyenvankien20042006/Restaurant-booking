@@ -4,6 +4,86 @@ import type { Availability, AvailableTable } from '../api/bookingApi.ts'
 import { ApiRequestError } from '../api/httpClient.ts'
 import { resolveDishImageUrl } from './dishImages.ts'
 
+const CHAT_STORAGE_PREFIX = 'moc_chat_'
+const CHAT_STORAGE_TTL_MS = 30 * 60 * 1000
+
+export type StoredChatTurn = { message: string; response: ChatResponse }
+type StoredChatState = {
+  sessionId: string | null
+  turns: StoredChatTurn[]
+  language?: 'vi' | 'en'
+  savedAt: number
+}
+
+function getSessionStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage : null
+  } catch {
+    return null
+  }
+}
+
+export function readStoredChat(ownerKey: string, now = Date.now()): Omit<StoredChatState, 'savedAt'> | null {
+  const storage = getSessionStorage()
+  if (!storage) return null
+  try {
+    const raw = storage.getItem(CHAT_STORAGE_PREFIX + ownerKey)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<StoredChatState> | null
+    if (!parsed || typeof parsed.savedAt !== 'number' || now - parsed.savedAt > CHAT_STORAGE_TTL_MS) {
+      storage.removeItem(CHAT_STORAGE_PREFIX + ownerKey)
+      return null
+    }
+    const turns = Array.isArray(parsed.turns)
+      ? parsed.turns.filter((t): t is StoredChatTurn => Boolean(t && typeof t.message === 'string' && t.response && typeof t.response.sessionId === 'string'))
+      : []
+    const sessionId = typeof parsed.sessionId === 'string' ? parsed.sessionId : null
+    if (!sessionId && !turns.length) return null
+    return {
+      sessionId,
+      turns,
+      language: parsed.language === 'en' || parsed.language === 'vi' ? parsed.language : undefined,
+    }
+  } catch {
+    storage.removeItem(CHAT_STORAGE_PREFIX + ownerKey)
+    return null
+  }
+}
+
+export function saveStoredChat(
+  ownerKey: string,
+  state: { sessionId: string | null; turns: StoredChatTurn[]; language?: 'vi' | 'en' },
+  now = Date.now(),
+) {
+  const storage = getSessionStorage()
+  if (!storage) return
+  try {
+    if (!state.sessionId && !state.turns.length) {
+      storage.removeItem(CHAT_STORAGE_PREFIX + ownerKey)
+      return
+    }
+    const payload: StoredChatState = {
+      sessionId: state.sessionId,
+      turns: state.turns,
+      language: state.language,
+      savedAt: now,
+    }
+    storage.setItem(CHAT_STORAGE_PREFIX + ownerKey, JSON.stringify(payload))
+  } catch {
+    // Ignore storage quota errors so chat still works in-memory.
+  }
+}
+
+export function clearStoredChat(ownerKey: string) {
+  const storage = getSessionStorage()
+  if (!storage) return
+  try {
+    storage.removeItem(CHAT_STORAGE_PREFIX + ownerKey)
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 const localHour = new Intl.DateTimeFormat('en-GB', {
   timeZone: restaurantZone, hour: '2-digit', hourCycle: 'h23',
 })

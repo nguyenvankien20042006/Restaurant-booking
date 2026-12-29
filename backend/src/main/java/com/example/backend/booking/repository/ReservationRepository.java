@@ -88,6 +88,9 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long>,
     boolean existsByCustomerIdAndStatusInAndStartTimeLessThanAndEndTimeGreaterThan(
             long customerId, Collection<ReservationStatus> statuses, LocalDateTime end, LocalDateTime start);
 
+    Optional<Reservation> findFirstByCustomerIdAndStatusInAndStartTimeLessThanAndEndTimeGreaterThanOrderByStartTimeAscIdAsc(
+            long customerId, Collection<ReservationStatus> statuses, LocalDateTime end, LocalDateTime start);
+
     @Query("""
             select r.tableId as tableId, r.startTime as startTime, r.endTime as endTime
             from Reservation r

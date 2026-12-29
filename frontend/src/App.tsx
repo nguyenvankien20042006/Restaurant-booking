@@ -16,7 +16,8 @@ import ReservationDetailPage from './pages/ReservationDetailPage'
 import { endAuthSession, updateAuthUser } from './stores/authSession'
 import { useAuthStore } from './stores/useAuthStore'
 import type { UserRole } from './types/auth'
-import { saveBookingCart } from './utils/bookingCart'
+import { clearBookingProgress, saveBookingCart } from './utils/bookingCart'
+import { clearStoredChat } from './utils/chat'
 import './App.css'
 import './components/account/AccountPages.css'
 import './components/menu/MenuPages.css'
@@ -40,7 +41,7 @@ function destination(role: UserRole, from: unknown) {
       || (typeof from === 'string' && /^\/staff\/reservations\/[0-9]+$/.test(from))) && role !== 'CUSTOMER')) return from
   if (role === 'ADMIN') return '/admin/users'
   if (role === 'RECEPTIONIST') return '/staff'
-  return '/profile'
+  return '/menu'
 }
 
 function App() {
@@ -92,6 +93,8 @@ function App() {
   function signOut() {
     setSignedOutPath(location.pathname)
     saveBookingCart([])
+    clearBookingProgress()
+    clearStoredChat(user ? String(user.id) : 'guest')
     endAuthSession()
     void navigate('/login', { replace: true, state: null })
   }
@@ -156,7 +159,25 @@ function App() {
   )
 
   return (
-    <div className={inStaffOrAdmin ? 'min-h-screen flex flex-col lg:flex-row' : 'min-h-screen flex flex-col'}>
+    <div className={inStaffOrAdmin ? 'min-h-screen flex flex-col lg:flex-row relative' : 'min-h-screen flex flex-col relative'}>
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none"
+      >
+        <img
+          src="/images/bg_nha_hang_moc_warm.jpg"
+          alt=""
+          decoding="async"
+          className="w-full h-full object-cover object-center scale-105 blur-[7px]"
+        />
+        <div
+          className={
+            inStaffOrAdmin
+              ? 'absolute inset-0 bg-[#FAF5EC]/80'
+              : 'absolute inset-0 bg-gradient-to-b from-[#F5ECE0]/50 via-[#EFE3D2]/45 to-[#E7D9C6]/55'
+          }
+        />
+      </div>
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
       <SiteNavigation key={location.pathname} pathname={location.pathname}
         role={user?.role} hasSession={Boolean(session)} onSignOut={signOut} />
@@ -164,10 +185,10 @@ function App() {
         ref={main}
         className={
           isHome
-            ? 'flex-1 flex flex-col focus:outline-none'
+            ? 'relative z-10 flex-1 flex flex-col focus:outline-none'
             : inStaffOrAdmin
-              ? 'flex-1 p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md min-w-0 focus:outline-none'
-              : 'flex-1 max-w-7xl w-full mx-auto px-4 md:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md focus:outline-none'
+              ? 'relative z-10 flex-1 p-gutter-md lg:p-gutter-lg flex flex-col gap-gutter-md min-w-0 focus:outline-none'
+              : 'relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 md:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-md focus:outline-none'
         }
         id="main-content"
         tabIndex={-1}
@@ -176,7 +197,7 @@ function App() {
           <Suspense fallback={<p className="account-feedback" role="status">Đang tải trang…</p>}>
             <Routes>
               <Route path="/" element={<HomePage />} />
-              <Route path="/chat" element={session && !user ? restoreNotice() : <ChatPanel key={user?.id ?? 'guest'} />} />
+              <Route path="/chat" element={session && !user ? restoreNotice() : <ChatPanel key={user?.id ?? 'guest'} ownerKey={user ? String(user.id) : 'guest'} />} />
               <Route path="/menu" element={<MenuPage />} />
               <Route path="/tables" element={<FloorPage />} />
               <Route path="/booking" element={<BookingPage user={user} sessionNotice={session && !user ? restoreNotice() : null} />} />
